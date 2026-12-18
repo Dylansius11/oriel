@@ -155,7 +155,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [ ] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT |
 | [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula |
 | [ ] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | Wallet-signed call accepted on testnet from the browser |
-| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr listed; rejection, locked and missing-wallet states handled |
+| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr either listed with an honest "cannot authorize Oriel actions" note (they reject `signAuthEntry`) or hidden, as the S4 proof decides; rejection, locked and missing-wallet states handled |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
