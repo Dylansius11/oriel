@@ -86,4 +86,16 @@ fn deterministic_address_and_market_binding() {
             .unwrap(),
         FactoryError::AlreadyBound
     );
+
+    // Verify off-chain salt formula: SHA-256(owner ScVal XDR) matches factory address_of
+    let expected_salt: BytesN<32> = env.crypto().sha256(&alice.to_xdr(&env)).into();
+    let manual_pred = env
+        .deployer()
+        .with_address(factory_id.clone(), expected_salt)
+        .deployed_address();
+    assert_eq!(alice_pred, manual_pred);
+
+    // Bump works both with and without account arg
+    client.bump(&None);
+    client.bump(&Some(alice_pred));
 }

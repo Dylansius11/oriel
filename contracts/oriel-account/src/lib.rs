@@ -363,6 +363,39 @@ impl OrielAccount {
     }
 }
 
+pub(crate) fn enforce_auth_contexts(
+    env: &Env,
+    init: &AccountInit,
+    auth_contexts: &Vec<Context>,
+) -> Result<(), AccountError> {
+    let lien_count = load_lien_count(env);
+    let self_addr = env.current_contract_address();
+
+    for ctx in auth_contexts.iter() {
+        match ctx {
+            Context::Contract(c) => {
+                if env
+                    .storage()
+                    .persistent()
+                    .has(&AccountKey::Lien(c.contract.clone()))
+                {
+                    return Err(AccountError::LienActive);
+                }
+                if c.contract == self_addr && lien_count > 0 {
+                    return Err(AccountError::AccountLocked);
+                }
+                if c.fn_name == symbol_short!("approve") && c.contract != init.stablecoin {
+                    return Err(AccountError::ApprovalDisabled);
+                }
+            }
+            Context::CreateContractHostFn(_) | Context::CreateContractWithCtorHostFn(_) => {
+                return Err(AccountError::UnsupportedContext);
+            }
+        }
+    }
+    Ok(())
+}
+
 #[contractimpl]
 impl CustomAccountInterface for OrielAccount {
     type Signature = AccountAuth;
@@ -399,37 +432,14 @@ impl CustomAccountInterface for OrielAccount {
             }
         }
 
-        let lien_count = load_lien_count(&env);
-        let self_addr = env.current_contract_address();
-
-        for ctx in auth_contexts.iter() {
-            match ctx {
-                Context::Contract(c) => {
-                    if env
-                        .storage()
-                        .persistent()
-                        .has(&AccountKey::Lien(c.contract.clone()))
-                    {
-                        return Err(AccountError::LienActive);
-                    }
-                    if c.contract == self_addr && lien_count > 0 {
-                        return Err(AccountError::AccountLocked);
-                    }
-                    if c.fn_name == symbol_short!("approve") && c.contract != init.stablecoin {
-                        return Err(AccountError::ApprovalDisabled);
-                    }
-                }
-                Context::CreateContractHostFn(_) | Context::CreateContractWithCtorHostFn(_) => {
-                    return Err(AccountError::UnsupportedContext);
-                }
-            }
-        }
+        enforce_auth_contexts(&env, &init, &auth_contexts)?;
 
         // Optional compile-time spike probe (S2): verify whether a cross-contract read
         // inside __check_auth succeeds under Soroban Protocol 30 without conflating it
         // with the static lien guard above.
         #[cfg(feature = "spike-read-probe")]
         {
+            let self_addr = env.current_contract_address();
             let _bal = token::TokenClient::new(&env, &init.stablecoin).balance(&self_addr);
         }
 
