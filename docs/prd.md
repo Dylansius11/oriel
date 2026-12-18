@@ -1,6 +1,6 @@
 # Oriel: product requirements
 
-> Owner: Dylan. Status: **draft for scope lock** (2026-12-18). Derived from the founder-approved brief `ideas/oriel/IDEA.md` v2 (ideation workspace). Where this PRD and a technical spec disagree, the technical spec owns interfaces and numbers, this PRD owns scope and behavior, and the contradiction goes to `docs/OPEN-DECISIONS.md`.
+> Owner: Dylan. Status: **scope locked 2026-12-19** by Dylan (Tier 0, 1 and 2 as listed in D-03; later changes are logged in `docs/OPEN-DECISIONS.md`). Derived from the founder-approved brief `ideas/oriel/IDEA.md` v2 (ideation workspace). Where this PRD and a technical spec disagree, the technical spec owns interfaces and numbers, this PRD owns scope and behavior, and the contradiction goes to `docs/OPEN-DECISIONS.md`.
 > Labels: **[V]** verified (source named), **[I]** our design or inference, **[U]** unknown. Decision ids (D-xx) and blocker ids (B-xx) live in `docs/OPEN-DECISIONS.md`. Feature ids F1 to F21, spike ids S1 to S9 and gate ids G0 to G5 are shared by every doc.
 
 ## TL;DR
@@ -9,7 +9,7 @@
 - **Tagline:** Your shares stay home. You get dollars.
 - **What it is:** Oriel turns a holder's account into a programmable, self-custodied vault on Stellar. The first module, **Borrow**, lends USDC against tokenized money-market and treasury fund shares while the shares never leave the holder's own Oriel account. The account itself refuses every outgoing move of pledged shares. The lender gets exactly one power: past a loan-to-value limit, sell just enough shares to an approved buyer in one transaction and return the rest.
 - **Genre:** DeFi protocol with a consumer-grade web app (borrower first, lender and operator surfaces second).
-- **Scope:** full tiered scope, never reduced for team size (D-03). Tier 0 (F1 to F10) must work end to end on testnet before any Tier 1 work. Tier 1 (F11 to F16) should ship. Tier 2 (F17 to F21) is stretch.
+- **Scope:** full tiered scope, never reduced for team size (D-03), locked 2026-12-19. Tiers set the order of work, not what is in: Tier 0 (F1 to F10) must work end to end on testnet first (reached G2 on 2026-12-18), then Tier 1 (F11 to F16), then Tier 2 (F17 to F21) as time allows.
 - **Primary success condition:** a judge clones the repo, runs one command, and watches the never-cut flow on testnet: connect, Move in, borrow 1,000,000 test USDC in one signature, a refused share transfer (`LienActive`) and a refused lookalike token (`UnknownIssuer`), a NAV mark-down, a one-transaction foreclosure, and a receipt, every step backed by a contract ID or transaction hash on the proof page.
 
 ## 1. Problem, users and buyer
@@ -161,7 +161,7 @@ Each feature lists: outcome, behavior, rejections, dependencies, acceptance, wha
 - **Behavior:** the feed stores price, timestamp and publisher per asset (7 decimals). Only the registered publisher updates. An update that moves the price more than the step limit (default 5%) is rejected unless an explicit override flag is set. Every read returns the price's age; past the asset's max age (default 72 hours, covering weekends) the market pauses that asset: no new borrows and no foreclosure. Collateral is always valued at `min(pledged amount, account balance)`, so an issuer clawback shows in health at once.
 - **Rejections:** `NotPublisher`, `StepTooLarge`, market-side `NavStale`.
 - **Depends on:** nothing.
-- **Acceptance:** the issuer console's mark-down from 1.0000 to 0.9550 lands; the next mark-down to 0.9000 (a 5.76% move) is refused with `StepTooLarge` unless sent with the override flag, which the console shows explicitly; a stale NAV blocks a borrow with `NavStale`.
+- **Acceptance:** the issuer console's mark-down from 1.0000 to 0.9550 lands; the next mark-down to 0.9000 (a 5.76% move) is refused with `StepTooLarge` (#401) unless sent with the override flag, which the console shows explicitly; a stale NAV blocks a borrow with `NavStale`. Observed live on testnet 2026-12-18 (receipts B06 to B08).
 - **Earns:** Innovation and Market fit (the 10.2M USD thin-market exploit lesson, FINDINGS section 4), Working product.
 - **Real or simulated:** real contract; the NAV values and the publisher are simulated and labelled.
 - **Decisions and spikes:** D-10.
@@ -287,9 +287,9 @@ Each step names its screen. Failure branches are part of the flow, not an aftert
 - **Failures:** withdrawal above available cash (max shown).
 
 ### UF-7. Stress, foreclosure and receipt (SC-07, SC-06, SC-03)
-1. SC-07 (simulated issuer, labelled): mark NAV down to 0.9550. Health turns amber.
+1. SC-07 (simulated issuer, labelled): mark NAV down to 0.9550. Health turns amber (`AtRisk`).
 2. (Tier 1) Autopilot rescue repays from the buffer; the loan stays open (UF-10).
-3. SC-07: mark NAV down to 0.9000 with the explicit override flag (the move is above the 5% step limit). Health turns red.
+3. SC-07: try 0.9000 without the override flag and show the `StepTooLarge` refusal, then send it with the explicit override flag (the move is 5.76%, above the 5% step limit). Health turns red (`Foreclosable`).
 4. SC-06: the keeper sees the loan as foreclosable with expected proceeds and presses **Foreclose** (the demo liquidator authorizes the payment).
 5. SC-03 receipt: debt cleared, shares sold, price, fee, shares returned to the owner, tx hash.
 - **Failures:** NAV stale (foreclosure paused, explained), loan healthy (`NotForeclosable`), liquidator not allowed.
@@ -345,15 +345,15 @@ Core run 90 seconds; video 2 to 3 minutes. Numbers from the brief; exact values 
 | 0:00 | Clock "Sunday 03:12", redemptions "closed", wallet with 1,200,000 shares | "Sunday night. I need dollars and I will not sell." | |
 | 0:08 | Connect wallet, Oriel account appears, tap Move in; (Tier 1) Autopilot armed with a 20,000 buffer before borrowing | "My main wallet stays untouched." | Move-in tx hash |
 | 0:15 | Tap Borrow; USDC balance rises by 1,000,000 in about 5 seconds | "1,000,000 dollars in 5 seconds. The shares never moved." | Borrow tx hash |
-| 0:30 | "Try to move my shares" | "Now I try to take them out." | Refusal `LienActive` |
-| 0:38 | "Try a lookalike token" | "A scam token with the same ticker." | Refusal `UnknownIssuer` |
+| 0:30 | "Try to move my shares" | "Now I try to take them out." | Refusal `LienActive`, with the hash of the failed transaction (it lands on-chain as FAILED) |
+| 0:38 | "Try a lookalike token" | "A scam token with the same ticker." | Refusal `UnknownIssuer` (a simulation result: no transaction hash is claimed) |
 | 0:46 | Issuer console marks NAV to 0.9550; health amber | "A stress scenario. This is simulated." | NAV update tx |
 | 0:56 | (Tier 1) Autopilot repays from the buffer; loan stays open | "Autopilot caught it while I slept." | Rescue tx hash |
-| 1:06 | NAV to 0.9000 (override shown), health red; keeper presses Foreclose | "Anyone can trigger it, but only one thing can happen." | Foreclosure tx |
+| 1:06 | NAV to 0.9000 (first refused with `StepTooLarge`, then the override shown), health red; keeper presses Foreclose | "Anyone can trigger it, but only one thing can happen." | Foreclosure tx |
 | 1:20 | Receipt: debt cleared, remaining shares stay with Alice | "Alice keeps what is left." | Receipt |
 | 1:30 | (Tier 1) Net carry panel, then roadmap | "And her borrowed money can work for her." | Strategy position (labelled) |
 
-**Tier 0 version** (if Tier 1 is not ready): skip the Autopilot beats. Mark NAV from 1.0000 to 0.9550, then to 0.9250; both steps stay inside the 5% step limit, so no override is needed. With the 1,000,000 draw plus the 0.25% origination fee, debt is about 1,002,500 and LTV reaches about 90.3%, so the loan becomes foreclosable. Selling at 0.89725 clears it with roughly 1,128,500 shares sold and about 71,500 returned to the owner (SMART-CONTRACT.md worked examples; the script prints the exact values after interest). Never mark straight from 1.0000 to 0.9250: that is a 7.5% step and is refused with `StepTooLarge` unless sent with the override flag.
+**Tier 0 version** (if Tier 1 is not ready): skip the Autopilot beats. This is the exact sequence recorded live on testnet on 2026-12-18 (`deployments/testnet-demo-receipts.json`, 12 beats). Alice moves in 1,200,000 simulated fund shares and draws 1,000,000 USDC; debt is 1,002,500 including the 0.25% origination fee and LTV is 83.54%. NAV 1.0000 to 0.9550 lands (LTV 87.47%, `AtRisk`). NAV 0.9550 to 0.9000 is refused with `StepTooLarge` (#401), then lands with the override flag (LTV 92.82%, `Foreclosable`). The keeper forecloses: about 1,159,822.55 shares are sold, about 1,012,525.09 USDC proceeds, 10,025.00 USDC fee, bad debt 0, and 40,177.45 shares go back to Alice, who moves them out. Amounts are 7-decimal integers on chain; the script prints exact values. Never mark straight from 1.0000 to 0.9000: that is a 10% step and is refused unless the override flag is set.
 
 **Alternative ending:** repay and close; the lock lifts; the shares were never anywhere else.
 
@@ -410,7 +410,7 @@ Do not add features outside this PRD without a decision from Dylan (D-03).
 | NAV values and mark-downs | Simulated; labelled |
 | Issuer | Simulated by us; real issuer onboarding is step one of a pilot |
 | Liquidator | A demo key we control, authorized by our simulated issuer; labelled |
-| USDC | Real testnet USDC if spike S6 passes, else a labelled stand-in |
+| USDC | Simulated USDC (a Stellar Asset Contract we issue, labelled). Circle's testnet faucet releases only 20 USDC per 2 hours, too little to seed the pool (S6 fallback, reported by Bagas 2026-12-18) |
 | Strategy yield (Tier 1) | Real testnet venue if spike S8 passes, else a labelled stand-in |
 | Audits | None. Testnet only |
 
