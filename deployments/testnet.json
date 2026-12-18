@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "1.0.0",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "protocol": 30,
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
+  "gitCommit": "d985c2d8ee3a9abb5ec0404f0eca79aae451b9a0",
+  "bindingRevision": "g2-d985c2d",
+  "deployedAt": "2026-12-18T15:32:53Z",
+  "deploymentLedger": 6316862,
+  "contracts": {
+    "nav-feed": {
+      "contractId": "CCG5FE7DX4VCSAWFQNQQN4Y5PYFIGYZIIWBUO3OPHOJL2AYXV3XZ6ND4",
+      "wasmHash": "c43e4de320fb337099ec9fde1fa3c0870b700db846d3ece6061671299d9dc950",
+      "deployedLedger": 6316848,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "d7e7d6ed9874322ff9a65c43f4cc3d566ec4cca7b598bbb1c4a68292275bebb2"
+    },
+    "oriel-factory": {
+      "contractId": "CBICM4PIPOJPU6L74YJWVYANG74LWH3UWCARFVNO7OIQDIEDRF53PS75",
+      "wasmHash": "78d1bb263ec6d06e7aaba2efad57d225e1472ca5917e9abb215254800cc448e6",
+      "deployedLedger": 6316850,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "5224be863cab0f427b1e697c8081da65857a7c7a1c2bb31a57a07a2f43b70c0a"
+    },
+    "oriel-market": {
+      "contractId": "CCSF5EYLASUU2INWLPHEH2JGTZXTBKTOELX5D6KJTPTQPIUO6IO7ZFCO",
+      "wasmHash": "f8faf38f6fe967827996a78a3da88e7c7f37451fffda51fa2287d84ece0da8cc",
+      "deployedLedger": 6316852,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "f812bb4d25cbb32aca852c30be734d2f9edb40721d1c3b71e018d442decad821"
+    }
+  },
+  "accountTemplate": {
+    "wasmHash": "5d67ef01d7729fe479fb184502df08636d49f832bd47338013159af92dad4be6",
+    "localWasmSha256": "5d67ef01d7729fe479fb184502df08636d49f832bd47338013159af92dad4be6",
+    "factoryContractId": "CBICM4PIPOJPU6L74YJWVYANG74LWH3UWCARFVNO7OIQDIEDRF53PS75",
+    "uploadLedger": null,
+    "uploadTxHash": null
+  },
+  "assets": {
+    "fundShare": {
+      "contractId": "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+      "code": "ORSH",
+      "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac",
+      "flags": {
+        "auth_required": true,
+        "auth_revocable": true,
+        "auth_clawback_enabled": true
+      }
+    },
+    "usdc": {
+      "contractId": "CCZYXQNIQTZURMTRLPOFVJFL77QBICCDAKPOAODRSFWQ5KQTGODU6FEL",
+      "code": "USDC",
+      "issuer": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac",
+      "s6Decision": "Simulated testnet USDC SAC per INTEGRATIONS.md 3.7 fallback (Circle testnet faucet caps at 20 USDC / 2h vs 2,000,000 USDC demo pool scale)."
+    },
+    "lookalike": {
+      "contractId": "CDGD5H246NMEIH7KDTPTFPBTN7XJANDDSALX56K7PUKJKJFXQS4Z2GVQ",
+      "code": "ORSH",
+      "issuer": "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac"
+    }
+  },
+  "roles": {
+    "deployer": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+    "admin": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+    "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "navPublisher": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "lp": "GBTRW6COQNWOFSUXGFOGOP6IVBIX4HMNAQU6JVNJFG3ITNLENDISHMQP",
+    "liquidator": "GCUTWVWX4QOHXKMVA36CQLEZOOW55YECGT32TF5B5JWCMQG6PYMFZVI5",
+    "keeper": "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ",
+    "alice": "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+    "lookalikeIssuer": "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3"
+  },
+  "setupTransactions": {
+    "bindMarket": {
+      "hash": "d97aefb1efeed64bb119e6a97de4b81ee21d7704f89db06b46f890edf67c27cb",
+      "ledger": 6316855
+    },
+    "setPublisher": {
+      "hash": "d1cfe99227a9de32c88da3c4386f2eb9286a97487fe9bee346189a4d130e60a6",
+      "ledger": 6316857
+    },
+    "initialNav": {
+      "hash": "af96e52bdd9805548e057f8ebe2f641aceea6c39a6ec096da0ff1be1c58b6b2e",
+      "ledger": 6316859,
+      "price": "10000000"
+    },
+    "setAsset": {
+      "hash": "96c3db7122e2a485770fae5535d4b6f592ce31f3a15206a09f9b29ab685f4001",
+      "ledger": 6316861
+    },
+    "setLiquidator": {
+      "hash": "b07ae36e1d9a29a98e0b2f22ceb98afb564176711a000e5dce452d5491b1ce44",
+      "ledger": 6316862
+    }
+  },
+  "params": {
+    "origination_bps": 25,
+    "reserve_bps": 1000,
+    "base_bps": 200,
+    "slope1_bps": 600,
+    "kink_bps": 8000,
+    "slope2_bps": 6000
+  },
+  "assetConfig": {
+    "token": "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+    "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "nav_feed": "CCG5FE7DX4VCSAWFQNQQN4Y5PYFIGYZIIWBUO3OPHOJL2AYXV3XZ6ND4",
+    "code": "ORSH",
+    "decimals": 7,
+    "max_ltv_bps": 8500,
+    "warning_bps": 8700,
+    "liquidation_bps": 9000,
+    "discount_bps": 300,
+    "foreclosure_fee_bps": 100,
+    "max_age_secs": 259200,
+    "enabled": true
+  }
+}

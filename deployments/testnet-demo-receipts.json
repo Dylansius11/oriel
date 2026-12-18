@@ -1,0 +1,284 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "g2-tier0-20261218-153631",
+  "network": "testnet",
+  "deploymentFingerprint": "g2-d985c2d:CCSF5EYL",
+  "capturedAt": "2026-12-18T15:36:31Z",
+  "marketContractId": "CCSF5EYLASUU2INWLPHEH2JGTZXTBKTOELX5D6KJTPTQPIUO6IO7ZFCO",
+  "factoryContractId": "CBICM4PIPOJPU6L74YJWVYANG74LWH3UWCARFVNO7OIQDIEDRF53PS75",
+  "navFeedContractId": "CCG5FE7DX4VCSAWFQNQQN4Y5PYFIGYZIIWBUO3OPHOJL2AYXV3XZ6ND4",
+  "aliceOrielAccount": "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
+  "beats": [
+    {
+      "beatId": "B01",
+      "action": "lp_deposit",
+      "screen": "SC-05",
+      "feature": "F6",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_usdc_sac"
+      ],
+      "refusalName": "",
+      "txHash": "4ffb7de6754cca05666b4434cdd3f2b654d14587555fdb7dd80cff3de687c5db",
+      "ledger": 6316881,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4ffb7de6754cca05666b4434cdd3f2b654d14587555fdb7dd80cff3de687c5db",
+      "values": {
+        "amount": "20000000000000",
+        "lpShares": "20000000000000",
+        "poolCash": "20000000000000"
+      }
+    },
+    {
+      "beatId": "B02a",
+      "action": "preauthorize_oriel_account",
+      "screen": "SC-01",
+      "feature": "F2",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_fund_share",
+        "simulated_issuer"
+      ],
+      "refusalName": "",
+      "txHash": "246b2056aef92cf3016dd8397a2a0d5b014e0d3438db4a795156694e0b50a982",
+      "ledger": 6316883,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/246b2056aef92cf3016dd8397a2a0d5b014e0d3438db4a795156694e0b50a982",
+      "values": {
+        "account": "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
+        "preDeployAuthorized": "true"
+      }
+    },
+    {
+      "beatId": "B02b",
+      "action": "deploy_oriel_account",
+      "screen": "SC-01",
+      "feature": "F2",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [],
+      "refusalName": "",
+      "txHash": "1ef675b7ca44c646a78bd317d5c9e30ec3499a31671a34e3d679f922e35feef0",
+      "ledger": 6316885,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/1ef675b7ca44c646a78bd317d5c9e30ec3499a31671a34e3d679f922e35feef0",
+      "values": {
+        "account": "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
+        "owner": "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+        "matchesPredicted": "true"
+      }
+    },
+    {
+      "beatId": "B02c",
+      "action": "move_in_fund_shares",
+      "screen": "SC-01",
+      "feature": "F3",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_fund_share"
+      ],
+      "refusalName": "",
+      "txHash": "2a4d590051ec193e2d754a65c7cfa6f5d93199088001296badcdc9c273ce026a",
+      "ledger": 6316887,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/2a4d590051ec193e2d754a65c7cfa6f5d93199088001296badcdc9c273ce026a",
+      "values": {
+        "amount": "12000000000000",
+        "from": "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+        "to": "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
+        "balanceAfter": "12000000000000"
+      }
+    },
+    {
+      "beatId": "B03",
+      "action": "quote_lookalike_refusal",
+      "screen": "SC-02",
+      "feature": "F4",
+      "mode": "testnet",
+      "stage": "simulation",
+      "outcome": "REFUSED",
+      "simulatedInputs": [
+        "simulated_lookalike_token"
+      ],
+      "refusalName": "UnknownIssuer",
+      "txHash": "",
+      "ledger": null,
+      "explorerUrl": null,
+      "values": {
+        "refusalCode": "300",
+        "code": "ORSH",
+        "issuer": "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3",
+        "lookalikeAsset": "CDGD5H246NMEIH7KDTPTFPBTN7XJANDDSALX56K7PUKJKJFXQS4Z2GVQ"
+      }
+    },
+    {
+      "beatId": "B04",
+      "action": "open_loan",
+      "screen": "SC-02",
+      "feature": "F7",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_fund_share",
+        "simulated_usdc_sac",
+        "simulated_nav"
+      ],
+      "refusalName": "",
+      "txHash": "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
+      "ledger": 6316889,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
+      "values": {
+        "debt": "10025000000000",
+        "loanId": "1",
+        "draw": "10000000000000",
+        "accountUsdc": "10000000000000",
+        "pledged": "12000000000000",
+        "ltvBps": "8354"
+      }
+    },
+    {
+      "beatId": "B05",
+      "action": "try_move_pledged_shares",
+      "screen": "SC-03",
+      "feature": "F1",
+      "mode": "testnet",
+      "stage": "landed_failed",
+      "outcome": "REFUSED",
+      "simulatedInputs": [
+        "simulated_fund_share"
+      ],
+      "refusalName": "LienActive",
+      "txHash": "2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c",
+      "ledger": 6316891,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c",
+      "values": {
+        "attemptedAmount": "1000000000000",
+        "balanceAfter": "12000000000000",
+        "refusalCode": "100"
+      }
+    },
+    {
+      "beatId": "B06",
+      "action": "mark_nav_warning",
+      "screen": "SC-07",
+      "feature": "F5",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_nav",
+        "simulated_issuer"
+      ],
+      "refusalName": "",
+      "txHash": "d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
+      "ledger": 6316893,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
+      "values": {
+        "price": "9550000",
+        "loanState": "AtRisk",
+        "overrideStep": "false",
+        "ltvBps": "8747"
+      }
+    },
+    {
+      "beatId": "B07",
+      "action": "mark_nav_step_refusal",
+      "screen": "SC-07",
+      "feature": "F5",
+      "mode": "testnet",
+      "stage": "simulation",
+      "outcome": "REFUSED",
+      "simulatedInputs": [
+        "simulated_nav",
+        "simulated_issuer"
+      ],
+      "refusalName": "StepTooLarge",
+      "txHash": "",
+      "ledger": null,
+      "explorerUrl": null,
+      "values": {
+        "overrideStep": "false",
+        "attemptedPrice": "9000000",
+        "refusalCode": "401"
+      }
+    },
+    {
+      "beatId": "B08",
+      "action": "mark_nav_stress_override",
+      "screen": "SC-07",
+      "feature": "F5",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_nav",
+        "simulated_issuer"
+      ],
+      "refusalName": "",
+      "txHash": "3f3ca7dbb336f1294c5b162d3554da5ae6ebe7a38711f53e6dd6dfdb5fb9bf61",
+      "ledger": 6316895,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/3f3ca7dbb336f1294c5b162d3554da5ae6ebe7a38711f53e6dd6dfdb5fb9bf61",
+      "values": {
+        "price": "9000000",
+        "loanState": "Foreclosable",
+        "overrideStep": "true",
+        "ltvBps": "9282"
+      }
+    },
+    {
+      "beatId": "B09",
+      "action": "keeper_foreclose",
+      "screen": "SC-06",
+      "feature": "F8",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_fund_share",
+        "simulated_usdc_sac",
+        "simulated_nav",
+        "simulated_liquidator"
+      ],
+      "refusalName": "",
+      "txHash": "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
+      "ledger": 6316900,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
+      "values": {
+        "residualBalance": "401774473415",
+        "proceeds": "10125250884708",
+        "loanId": "1",
+        "liquidatorShares": "16598225526585",
+        "sharesSold": "11598225526585",
+        "lienCleared": "True",
+        "sharesUnsold": "401774473415",
+        "feeCollected": "100250008760",
+        "badDebt": "0"
+      }
+    },
+    {
+      "beatId": "B10",
+      "action": "move_out_residual_shares",
+      "screen": "SC-03",
+      "feature": "F3",
+      "mode": "testnet",
+      "stage": "landed",
+      "outcome": "SUCCESS",
+      "simulatedInputs": [
+        "simulated_fund_share"
+      ],
+      "refusalName": "",
+      "txHash": "0b17e0856e106e8de6cd5c3a002d15a3ffb81051002562e03146259b39e0f492",
+      "ledger": 6316902,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0b17e0856e106e8de6cd5c3a002d15a3ffb81051002562e03146259b39e0f492",
+      "values": {
+        "amount": "401774473415",
+        "to": "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+        "accountBalanceAfter": "0"
+      }
+    }
+  ]
+}
