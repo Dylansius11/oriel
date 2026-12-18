@@ -1,0 +1,29 @@
+name: Contracts CI
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/contracts-ci.yml'
+  pull_request:
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/contracts-ci.yml'
+
+jobs:
+  test-and-wasm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable + wasm32v1-none
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Run Soroban unit and property tests
+        run: cargo test --workspace --lib --locked
+      - name: Check WASM target compilation
+        run: cargo check --workspace --target wasm32v1-none --locked
