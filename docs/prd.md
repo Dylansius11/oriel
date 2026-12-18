@@ -302,7 +302,7 @@ Each step names its screen. Failure branches are part of the flow, not an aftert
 1. Every contract ID with explorer links, every demo transaction hash grouped by story beat, the real vs simulated table, network and commit.
 
 ### UF-10. Autopilot (SC-04, Tier 1)
-1. Arm Protect: warning LTV, buffer amount (20,000 in the demo), caps, helper key. One signature.
+1. Arm Protect **before opening a loan** (policy changes are locked while a lien exists, `AccountLocked`): warning LTV, buffer amount (20,000 in the demo), caps, helper key. One signature. Whether Protect may also be armed or tightened during a live loan is open for Bagas (SMART-CONTRACT.md section 6).
 2. A rescue happens at or above 87%; the log shows each rescue with its tx.
 3. Earn: choose allowed strategies and caps; see net carry, labelled.
 
@@ -343,17 +343,17 @@ Core run 90 seconds; video 2 to 3 minutes. Numbers from the brief; exact values 
 | Time | On screen | Say | Proof shown |
 | --- | --- | --- | --- |
 | 0:00 | Clock "Sunday 03:12", redemptions "closed", wallet with 1,200,000 shares | "Sunday night. I need dollars and I will not sell." | |
-| 0:08 | Connect wallet, Oriel account appears, tap Move in | "My main wallet stays untouched." | Move-in tx hash |
+| 0:08 | Connect wallet, Oriel account appears, tap Move in; (Tier 1) Autopilot armed with a 20,000 buffer before borrowing | "My main wallet stays untouched." | Move-in tx hash |
 | 0:15 | Tap Borrow; USDC balance rises by 1,000,000 in about 5 seconds | "1,000,000 dollars in 5 seconds. The shares never moved." | Borrow tx hash |
 | 0:30 | "Try to move my shares" | "Now I try to take them out." | Refusal `LienActive` |
 | 0:38 | "Try a lookalike token" | "A scam token with the same ticker." | Refusal `UnknownIssuer` |
-| 0:46 | (Tier 1) Arm Autopilot with a 20,000 buffer; issuer console marks NAV to 0.9550; health amber | "A stress scenario. This is simulated." | NAV update tx |
+| 0:46 | Issuer console marks NAV to 0.9550; health amber | "A stress scenario. This is simulated." | NAV update tx |
 | 0:56 | (Tier 1) Autopilot repays from the buffer; loan stays open | "Autopilot caught it while I slept." | Rescue tx hash |
 | 1:06 | NAV to 0.9000 (override shown), health red; keeper presses Foreclose | "Anyone can trigger it, but only one thing can happen." | Foreclosure tx |
 | 1:20 | Receipt: debt cleared, remaining shares stay with Alice | "Alice keeps what is left." | Receipt |
 | 1:30 | (Tier 1) Net carry panel, then roadmap | "And her borrowed money can work for her." | Strategy position (labelled) |
 
-**Tier 0 version** (if Tier 1 is not ready): skip the Autopilot beats; a single mark-down from 1.0000 to 0.9250 (within the step limit) makes LTV about 90.1% and triggers the foreclosure. In the brief's worked example (no interest or fees on the debt), about 1,125,700 shares are sold and about 74,300 return to the owner [V, IDEA section 7.7]; the script prints the exact values.
+**Tier 0 version** (if Tier 1 is not ready): skip the Autopilot beats. Mark NAV from 1.0000 to 0.9550, then to 0.9250; both steps stay inside the 5% step limit, so no override is needed. With the 1,000,000 draw plus the 0.25% origination fee, debt is about 1,002,500 and LTV reaches about 90.3%, so the loan becomes foreclosable. Selling at 0.89725 clears it with roughly 1,128,500 shares sold and about 71,500 returned to the owner (SMART-CONTRACT.md worked examples; the script prints the exact values after interest). Never mark straight from 1.0000 to 0.9250: that is a 7.5% step and is refused with `StepTooLarge` unless sent with the override flag.
 
 **Alternative ending:** repay and close; the lock lifts; the shares were never anywhere else.
 

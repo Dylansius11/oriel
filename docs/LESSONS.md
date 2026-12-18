@@ -2,6 +2,11 @@
 
 Read the headlines before you start work. Record real surprises only, newest first. Each entry: what happened, root cause with evidence, and the rule going forward. Update this file in the same commit as the behavior change it caused.
 
+### 2026-12-18: Autopilot must be armed before the loan opens
+- What happened: the brief's demo arms Autopilot after borrowing, but the lien policy refuses every policy change while a lien exists (`AccountLocked`), so arming mid-loan would be refused by our own account.
+- Root cause: the demo script and the account's control-plane lock were designed in separate sections of the brief.
+- Rule: arm Protect before `open_loan` (demo and UF-10 updated). Any future "tighten-only" exception during a live loan is Bagas's design call and needs its own deny-rule test.
+
 ### 2026-12-18: The brief's demo stress beat breaks our own NAV step limit
 - What happened: while specifying the NAV feed, the second demo mark-down (0.9550 to 0.9000) turned out to be a 5.76% move, above the 5% step limit the same brief sets. Without care, the scripted demo would be refused by our own contract.
 - Root cause: demo numbers and protocol parameters were chosen in different sections of `IDEA.md` and never cross-checked.
