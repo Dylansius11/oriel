@@ -67,7 +67,7 @@ gantt
 - [x] `docs/OPEN-DECISIONS.md` with D-01 to D-13 and B-01 to B-06.
 - [x] Frontend stack locked by Dylan (D-04).
 - [x] Technical specs: `docs/technical/ARCHITECTURE.md`, `SMART-CONTRACT.md`, `INTEGRATIONS.md` (draft for Bagas).
-- [x] Project skills installed and committed, `skills-lock.json`, `.omp/config.yml`.
+- [x] Project skills installed and committed, `skills-lock.json`.
 - [x] `CLAUDE.md` shared working guide.
 - [x] First prior-art refresh and name check (FINDINGS section 11; name decision is B-03).
 - [ ] Dylan locks PRD scope.
@@ -232,4 +232,4 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 | `services/keeper/`, `services/relayer/` (D-07), `docs/technical/SMART-CONTRACT.md` | Bagas |
 | `docs/technical/ARCHITECTURE.md`, `INTEGRATIONS.md` | Shared: each edits own sections |
 | `docs/BUILD-PLAN.md`, `OPEN-DECISIONS.md`, `LESSONS.md` | Shared: each ticks only own tasks |
-| `CLAUDE.md`, `AGENTS.md`, `.claude/skills/`, `.omp/config.yml`, `skills-lock.json` | Dylan (changes announced to Bagas) |
+| `CLAUDE.md`, `AGENTS.md`, `.claude/skills/`, `skills-lock.json` | Dylan (changes announced to Bagas) |

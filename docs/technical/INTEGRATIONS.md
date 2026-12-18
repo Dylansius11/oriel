@@ -262,7 +262,7 @@ NEXT_PUBLIC_ORIEL_HORIZON_URL
 
 ## 5. Project skills
 
-**Recipe owner: Dylan; Bagas uses the contract lane. Env: none.** [V, 2026-12-18] nine skill folders, notices and two license files are committed; no symlinks were observed. Claude Code reads `.claude/skills/`; any Claude-compatible agent can use these skills from the committed directory, or read the relevant `SKILL.md` manually if it does not auto-discover them. No additional install is needed after cloning. `.omp/config.yml` is an optional allowlist for agents that read it.
+**Recipe owner: Dylan; Bagas uses the contract lane. Env: none.** [V, 2026-12-18] nine skill folders, notices and two license files are committed; no symlinks were observed. Claude Code reads `.claude/skills/`; any Claude-compatible agent can use these skills from the committed directory, or read the relevant `SKILL.md` manually if it does not auto-discover them. No additional install is needed after cloning.
 
 Revisions in the table are exact: **Stellar pin** `92434af940354a671979c17f89471ee24432dfab`; **Trail of Bits pin** `c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5`. See [the lock](../../skills-lock.json), [notices and licenses](../../.claude/skills/NOTICE.md), [stellar/stellar-dev-skill][stellar-skills], [trailofbits/skills][tob] and [Skills CLI][skills-cli].
 
