@@ -25,7 +25,7 @@
 | D-08 | Repository workflow: foundation on `main`, project skills committed | Dylan | resolved | | 2026-12-18 |
 | D-09 | Demo actors (issuer, liquidator, keeper) through server-only testnet routes | Dylan + Bagas | proposed | Before SC-06 and SC-07 are wired | Recommendation below |
 | D-10 | Default protocol parameters | Bagas | proposed | G0 | IDEA section 8 values, all [I] |
-| D-11 | Branching after the foundation (`dev` and feature branches) | Dylan | open | Before parallel coding starts | Dylan's call; light rules |
+| D-11 | Branching after the foundation | Dylan | resolved | | 2026-12-18: `main` + `dev` + `d/...` and `b/...` branches, light rules |
 | D-12 | Agent settings in `AGENTS.md` (`mode: hack`, `max_agents: 3`) | Dylan | resolved | | 2026-12-18 |
 | D-13 | May Autopilot Protect be armed or tightened while a loan is open? | Bagas | open | Before LB-30 (F11) | Today: arm before `open_loan` (LESSONS 2026-12-18) |
 
@@ -88,7 +88,7 @@ Dylan, 2026-12-18: foundation commits go directly on `main`; project skills in `
 Max LTV 85%, warning 87%, liquidation 90%, foreclosure discount 3%, foreclosure fee 1%, origination 0.25%, reserve factor 10%, rate base 2% / slope 6% / kink 80% / steep slope 60%, NAV max age 72 hours, NAV step limit 5% (override flag), guardian delay 10 minutes on testnet, clawback delay 24 hours. All [I] until measured. Note: the demo's second mark-down (0.9550 to 0.9000) is a 5.76% move and needs the override flag.
 
 ### D-11. Branching after the foundation
-Open, Dylan's call. A light default to consider: `dev` as the integration branch, short feature branches per lane (`d/...`, `b/...`), merges only when Dylan asks.
+Resolved by Dylan, 2026-12-18. `main` holds checkpoint states (G2, G3, G5). `dev` is the integration branch. Each person may use short branches (`d/...`, `b/...`) and merge into `dev` when ready. No review or commit-size rules.
 
 ### D-12. Agent settings
 `AGENTS.md` carries two settings read by Dylan's agent tooling: `mode: hack` (focus on the demo path) and `max_agents: 3` (at most three parallel helpers). They change nothing in the code; anyone can ignore them.

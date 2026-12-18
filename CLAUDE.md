@@ -77,7 +77,7 @@ Need a change in the other lane's path? Ask its owner. Service owners and the ac
 - Keep modules small with one job; no speculative abstractions or dependencies. Optional visual libraries (Motion, GSAP, three) go in only when a screen needs them.
 - UX bar: few wallet prompts (signature budget in PRD section 4), real pending, success and failure states, readable on mobile, keyboard reachable, reduced motion respected.
 - Docs are in English. Label facts: [V] verified with a source and date, [I] inference or design choice, [U] unknown. Planned commands say "planned, not run" until someone runs them. When behavior changes, update the doc that describes it in the same change.
-- Commits: clear `type(scope): outcome` messages, nothing temporary or secret. Branching after the foundation is Dylan's call (D-11).
+- Commits: clear `type(scope): outcome` messages, nothing temporary or secret. Branches: `main` holds checkpoint states only (G2, G3, G5); daily work goes on `dev`, or on short branches per person (`d/...` Dylan, `b/...` Bagas) that merge into `dev` when ready. No strict rules beyond that (D-11).
 
 ## Project skills
 
