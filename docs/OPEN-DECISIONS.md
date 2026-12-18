@@ -9,7 +9,7 @@
 - **Locked by Dylan:** Oriel as the single build, full tiered scope with no cut for team size, frontend stack (Next.js 16.5.3, React 19.3.1, TypeScript 7.1.2 + Biome 2.6.11, Tailwind 4.3.5, Stellar Wallets Kit 2.8.0), foundation on `main`, project skills committed.
 - **Confirmed by Bagas (2026-12-18, G0):** account base Option B (D-05), TypeScript + pnpm + Cargo workspace (D-06), `services/*` split (D-07), server-only testnet demo actors (D-09), default protocol parameters (D-10), strict v0 Autopilot arming (D-13). Spikes S1 to S4 are next.
 - **Founder blockers (Dylan):** Bagas's age (B-01), payee (B-02), name check (B-03), GitHub remote and Bagas's access (B-06). None blocks the spikes.
-- **Build blocker:** spikes S1 to S3 must pass (B-04) before contract code beyond the spikes is worth writing.
+- **Build blocker B-04 (RESOLVED for S1–S3 + S4 contract CAP-71 side on 2026-12-18):** All core testnet spikes passed on Stellar Testnet Protocol 30 (`deployments/spike-s1-s4.json`). Tier 0 contract work (`LB-10`..`LB-16`) is unblocked; S4 browser Freighter pairing (`LD-13`) runs once Dylan's `LD-10` scaffold lands.
 
 ## Decisions
 
@@ -103,7 +103,7 @@ Resolved by Dylan, 2026-12-18. `main` holds checkpoint states (G2, G3, G5) manag
 | B-01 | Bagas is 18 or older | Dylan | open | SH-08 (submission) | Dylan confirms; record date here (LD-03) |
 | B-02 | Payee chosen (Didit, tax form, Stellar address within 14 days) | Dylan | open | Payout after results | Dylan names the payee (LD-03) |
 | B-03 | Name check for "Oriel" (web, domains, X, trademarks) | Dylan | open | SH-06, SH-08 | Result of the 2026-12-18 refresh recorded in `docs/research/FINDINGS.md` section 11; Dylan decides (LD-03) |
-| B-04 | Spikes S1 to S3 pass (core design stands) | Bagas | open | LB-10 to LB-24, gate G1 | Spike evidence rows below and in SMART-CONTRACT.md (LB-02 to LB-04) |
+| B-04 | Spikes S1 to S3 pass (core design stands) | Bagas | resolved | LB-10 to LB-24, gate G1 | [V 2026-12-18] S1, S2 (+ read probe), S3, and S4 contract CAP-71 side all PASSED on live testnet Protocol 30 (`deployments/spike-s1-s4.json`); browser Freighter pairing tracks under LD-13 |
 | B-05 | Bagas confirms D-05 and D-06 | Bagas | resolved | LB-10, LB-24, gate G0 | 2026-12-18: Bagas confirmed D-05 Option B, D-06 TS+pnpm+Cargo, D-07, D-09, D-10, D-13 |
 | B-06 | GitHub remote created and Bagas invited | Dylan | resolved | Every push from either lane | 2026-12-18: Bagas cloned `origin` (`Dylansius11/oriel`) and pushed Lane B onboarding to `dev` |
 
@@ -117,14 +117,14 @@ One payee per project must pass Didit (ID plus live selfie), submit a tax form a
 Raven showed no exact Stellar match during ideation. A web, domain, X and trademark sweep runs 2026-12-18; Dylan decides whether the result changes anything.
 
 ### B-04. Spikes S1 to S3
-The ideation plan set the go or no-go gate for 2026-12-18, but no spike has run yet [V]. The gate moves to the moment S1 to S3 report. If S2 and its fallback both fail, stop and revisit the design before more building [V, IDEA section 13].
+Resolved by Bagas, 2026-12-18 [V]: S1, S2 (including cross-contract read probe inside `__check_auth`), S3, and S4 contract-side CAP-71 delegated auth all PASSED on live Stellar Testnet Protocol 30 (`rustc 1.100.1`, `soroban-sdk 30.1.0`, `stellar-cli 30.1.0`). Full machine-readable evidence in `deployments/spike-s1-s4.json`. **Go decision:** keep canonical regulated classic SAC (`AUTH_REQUIRED | AUTH_REVOCABLE | AUTH_CLAWBACK_ENABLED`), Option B custom `oriel-account`, and direct market-invoker `release_to_liquidator`.
 
 | Spike | Result | Evidence (tx hashes, output) | Date |
 | --- | --- | --- | --- |
-| S1 | not run | | |
-| S2 | not run | | |
-| S3 | not run | | |
-| S4 | not run | | |
+| S1 | **PASS (Go)** | Regulated SAC `ORSH` (`CAN35HV6...DXWR`, flags all true); factory `CDRKJ52X...EBNF`; predicted == off-chain == deployed `CCUBCXR6...QLUS`; preauth BEFORE deploy ledger `6315902` (`586830b5...513f`) < deploy ledger `6315911` (`596b5b8f...d682`); move-in `15000000000000` ledger `6315912` (`eb8f517c...0ef`); unapproved LP refused | 2026-12-18 |
+| S2 | **PASS (Go)** | Unpledged CAP-71 transfer landed ledger `6315916` (`5174b30d...38b`); non-stable `approve` refused `Contract(#102)`; lien `14000000000000` ledger `6315918` (`04bf3356...af7`); direct pledged transfer refused `Contract(#100)` & landed on-chain `FAILED` ledger `6315920` (`f2257902...ff3`); nested forwarder (`CCHTLPOU...PEOX`) refused `Contract(#100)`; balance unchanged; S2f cross-contract read in `__check_auth` landed `SUCCESS` ledger `6315925` (`1d242381...867`) | 2026-12-18 |
+| S3 | **PASS (Go)** | Wrong market refused `Contract(#103)`; spoofed real market from wallet refused enforcing `Error(Auth, InvalidAction)`; frozen liquidator refused `Contract(#117)` with rollback; authorized market foreclosure (`5000000000000`) without owner auth landed `SUCCESS` ledger `6315930` (`e8a587a7...5e92`), residual `9999000000000`, lien cleared; post-foreclose move-out landed ledger `6315932` (`e29a4032...2ae7`) | 2026-12-18 |
+| S4 | **PASS (Contract CAP-71); Browser pending LD-13** | Owner CAP-71 delegated `spike_owner_gated` landed `SUCCESS` ledger `6315914` (`c98f46b0...c50`, `minResourceFee=12549`); wrong delegate refused `Contract(#105)`; no delegates refused `Contract(#106)`; expired entry refused `Error(Auth, InvalidInput)`. Browser Freighter `signAuthEntry` pairing pending Dylan `LD-10`/`LD-13` | 2026-12-18 |
 
 ### B-05. Bagas's stack confirmation
 Resolved by Bagas, 2026-12-18: confirmed D-05 Option B (custom `oriel-account` on `soroban-sdk = "=30.1.0"`), D-06 (TypeScript on Node + pnpm workspaces + one Cargo workspace under `contracts/`), D-07, D-09, D-10, and D-13.

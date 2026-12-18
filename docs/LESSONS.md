@@ -2,6 +2,16 @@
 
 Read the headlines before you start work. Record real surprises only, newest first. Each entry: what happened, root cause with evidence, and the rule going forward. Update this file in the same commit as the behavior change it caused.
 
+### 2026-12-18: `__check_auth` contract error numbers live in RPC diagnostic events, not the top-level error string
+- What happened: during live testnet Spike S2/S4, when `oriel-account::__check_auth` returned `Err(AccountError::LienActive)` (`#100`), `#102`, `#105`, or `#106`, Soroban RPC `simulateTransaction` returned top-level `error: "HostError: Error(Auth, InvalidAction)"`, while the exact numeric contract error (`Contract(#100)`, `#102`, `#105`, `#106`) appeared inside `simulateTransaction.events` (diagnostic events). Additionally, submitting a signed CAP-71 transfer using the recorded footprint WAS accepted onto testnet ledger `6315920` as a real `FAILED` transaction (`f2257902575ddd33012ace91fd8e95abffc4411770180c79c13348bb87c36ff3`).
+- Root cause: the Soroban host wraps custom-account `__check_auth` contract errors as `Error(Auth, InvalidAction)` at the outer transaction level while emitting the inner contract error in the diagnostic event stream.
+- Rule: `packages/sdk` refusal decoder MUST inspect `simulateTransaction.events` (decoded `DiagnosticEvent`s) in addition to the top-level error string to classify `#100`–`#118` refusals accurately; and `/proof` (`SC-08`) can link a real on-chain `FAILED` explorer receipt for the `LienActive` demo beat.
+
+### 2026-12-18: Cross-contract `#[contractclient]` return types must match callee ABI exactly (even if ignored)
+- What happened: in Spike S2, `spike-market`'s `AccountInterface::register_lien` declared return type `()` while `oriel-account::register_lien` returned `Lien`, causing a live VM trap (`Error(WasmVm, InvalidAction): UnreachableCodeReached`).
+- Root cause: Soroban's generated client macro decodes the callee's return `Val` into the declared Rust return type and traps when a non-void `ScVal::Map` is decoded as `()`.
+- Rule: every cross-contract `#[contractclient]` signature in `oriel-market` / `oriel-factory` MUST match the callee's exact return type (or `soroban_sdk::Val` for spike stand-ins), and always run WASM-level or live-testnet integration checks alongside unit tests.
+
 ### 2026-12-18: Autopilot must be armed before the loan opens
 - What happened: the brief's demo arms Autopilot after borrowing, but the lien policy refuses every policy change while a lien exists (`AccountLocked`), so arming mid-loan would be refused by our own account.
 - Root cause: the demo script and the account's control-plane lock were designed in separate sections of the brief.

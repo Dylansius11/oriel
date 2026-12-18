@@ -1,0 +1,167 @@
+﻿{
+    "date":  "2026-12-18T21:11:50Z",
+    "network":  "testnet",
+    "passphrase":  "Test SDF Network ; September 2015",
+    "rpcUrl":  "https://soroban-testnet.stellar.org",
+    "actors":  {
+                   "deployer":  "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+                   "issuer":  "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+                   "alice":  "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+                   "lp":  "GBTRW6COQNWOFSUXGFOGOP6IVBIX4HMNAQU6JVNJFG3ITNLENDISHMQP",
+                   "liquidator":  "GCUTWVWX4QOHXKMVA36CQLEZOOW55YECGT32TF5B5JWCMQG6PYMFZVI5",
+                   "keeper":  "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ",
+                   "lookalike-issuer":  "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3"
+               },
+    "s1":  {
+               "issuerFlags":  {
+                                   "auth_required":  true,
+                                   "auth_revocable":  true,
+                                   "auth_immutable":  false,
+                                   "auth_clawback_enabled":  true
+                               },
+               "fundAsset":  "ORSH:GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+               "fundSacId":  "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+               "stableAsset":  "OUSDC:GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+               "stableSacId":  "CBZ3RKXJGUOEWYWJAAQMWW6IC4GGKBKWNTSMSEGCL5ZGOAEEOY75V2YA",
+               "accountWasmHash":  "98e7263d25c9353367ae6e32fcf54fd9a423ca87db862f5111eb356a73bc5628",
+               "factoryId":  "CDRKJ52XKQYUSERS7L5L7XTQHFLNSRLC3W7LRLCLSY3NBBAFUPDVEBNF",
+               "spikeMarketId":  "CAUNHUXOQJHVFCVU5GTAIGY6HZ6CNT22EPDQB7NCPUH7Z5G2MSTRT5TV",
+               "spikeForwarderId":  "CCHTLPOURDQ2J65B4SQ346Z2OUHOZCIWUCY4MMBFPWGHBUQSYKN7PEOX",
+               "predictedAliceOriel":  "CCUBCXR64OZU75RUJ3GRUG7PTAILYIJRB6ECFCRYNPVA73C7KETXQLUS",
+               "offchainMatchesOnchain":  true,
+               "preauthLedger":  6315902,
+               "preauthHash":  "586830b5fc3e087c31770d3738935e7cf45ce128b7c333b3d85b427a0b66513f",
+               "preauthConfirmed":  "true",
+               "deployedAliceOriel":  "CCUBCXR64OZU75RUJ3GRUG7PTAILYIJRB6ECFCRYNPVA73C7KETXQLUS",
+               "deployLedger":  6315911,
+               "deployHash":  "596b5b8f4a225c1c92564d229852e6fa8a534b912598625a899b008210fdd682",
+               "moveInLedger":  6315912,
+               "moveInHash":  "eb8f517cc310927fdb7322f38cf6df7321671e97464b14b2e0e3e10c53a0f0ef",
+               "aliceOrielBalanceAfterMoveIn":  "\"15000000000000\"",
+               "unapprovedHolderRefused":  true
+           },
+    "s4":  {
+               "ownerDelegatedCall":  {
+                                          "label":  "S4a owner delegated call",
+                                          "mode":  "owner",
+                                          "stage":  "landed",
+                                          "status":  "SUCCESS",
+                                          "hash":  "c98f46b055904c018b64e0dcaba4332f266cd083e3a59c7024a92ed027f54c50",
+                                          "ledger":  6315914,
+                                          "minResourceFee":  "12549"
+                                      },
+               "wrongDelegate":  {
+                                     "label":  "S4b wrong delegate (#105)",
+                                     "mode":  "wrong-delegate",
+                                     "stage":  "enforce",
+                                     "status":  "REFUSED",
+                                     "error":  "HostError: Error(Auth, InvalidAction)",
+                                     "diagContractErrors":  "Contract(#105)",
+                                     "sendAttempt":  null,
+                                     "ledger":  6315914
+                                 },
+               "noDelegates":  {
+                                   "label":  "S4c no delegates (#106)",
+                                   "mode":  "no-delegates",
+                                   "stage":  "enforce",
+                                   "status":  "REFUSED",
+                                   "error":  "HostError: Error(Auth, InvalidAction)",
+                                   "diagContractErrors":  "Contract(#106)",
+                                   "sendAttempt":  null,
+                                   "ledger":  6315914
+                               },
+               "expiredEntry":  {
+                                    "label":  "S4d expired auth entry",
+                                    "mode":  "expired",
+                                    "stage":  "enforce",
+                                    "status":  "REFUSED",
+                                    "error":  "HostError: Error(Auth, InvalidInput)",
+                                    "diagContractErrors":  {
+
+                                                           },
+                                    "sendAttempt":  null,
+                                    "ledger":  6315915
+                                }
+           },
+    "s2":  {
+               "unpledgedTransferControl":  {
+                                                "label":  "S2a unpledged control transfer",
+                                                "mode":  "owner",
+                                                "stage":  "landed",
+                                                "status":  "SUCCESS",
+                                                "hash":  "5174b30d04924dace06a656a5988becd36d1f3c80b851fa9b4cdde11cfb7138b",
+                                                "ledger":  6315916,
+                                                "minResourceFee":  "17144"
+                                            },
+               "approvalDisabledGuard":  {
+                                             "label":  "S2b non-stable approve (#102)",
+                                             "mode":  "owner",
+                                             "stage":  "enforce",
+                                             "status":  "REFUSED",
+                                             "error":  "HostError: Error(Auth, InvalidAction)",
+                                             "diagContractErrors":  "Contract(#102)",
+                                             "sendAttempt":  null,
+                                             "ledger":  6315916
+                                         },
+               "lienRegistered":  "{\"loan_id\":1,\"pledged\":\"14000000000000\"}",
+               "registerLienLedger":  6315918,
+               "registerLienHash":  "04bf33569085c81929e014aaf7b2c079686a6b9731960aec1fafe9e50086aaf7",
+               "directPledgedTransferRefusal":  {
+                                                    "label":  "S2d direct pledged transfer (#100 LienActive)",
+                                                    "mode":  "owner",
+                                                    "stage":  "enforce",
+                                                    "status":  "REFUSED",
+                                                    "error":  "HostError: Error(Auth, InvalidAction)",
+                                                    "diagContractErrors":  "Contract(#100)",
+                                                    "sendAttempt":  {
+                                                                        "status":  "PENDING",
+                                                                        "hash":  "f2257902575ddd33012ace91fd8e95abffc4411770180c79c13348bb87c36ff3",
+                                                                        "finalStatus":  "FAILED",
+                                                                        "finalLedger":  6315920
+                                                                    },
+                                                    "ledger":  6315918
+                                                },
+               "nestedPledgedTransferRefusal":  {
+                                                    "label":  "S2e nested forwarder pledged transfer (#100 LienActive)",
+                                                    "mode":  "owner",
+                                                    "stage":  "enforce",
+                                                    "status":  "REFUSED",
+                                                    "error":  "HostError: Error(Auth, InvalidAction)",
+                                                    "diagContractErrors":  "Contract(#100)",
+                                                    "sendAttempt":  null,
+                                                    "ledger":  6315920
+                                                },
+               "balanceAfterRefusals":  "\"14999000000000\"",
+               "readProbeAccount":  "CBAY3VXUF3G6OSAONIZMMZWKYXGLJ3TQVI6OGXSOC3F6BPFICRPQBNMY",
+               "readProbeResult":  {
+                                       "label":  "S2f cross-contract read in __check_auth",
+                                       "mode":  "owner",
+                                       "stage":  "landed",
+                                       "status":  "SUCCESS",
+                                       "hash":  "1d242381b581ba8c73b219ad3558933cb847f3beb5de709f9e97837aeb714867",
+                                       "ledger":  6315925,
+                                       "minResourceFee":  "12546"
+                                   }
+           },
+    "s3":  {
+               "wrongMarketRefusal":  "    + FullyQualifiedErrorId : NativeCommandError |   | Error(Contract, #103): escalating Ok(ScErrorType::Contract) frame-exit to Err",
+               "spoofedMarketRefusal":  "HostError: Error(Auth, InvalidAction) (enforcing simulateTransaction without market invoker auth)",
+               "frozenLiquidatorRefusal":  "Error(Contract, #117): [contract call failed, release_to_liquidator,  | [CAUNHUXOQJHVFCVU5GTAIGY6HZ6CNT22EPDQB7NCPUH7Z5G2MSTRT5TV, CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR,  | {\"u64\":\"1\"}, {\"i128\":\"5000000000000\"}, GCUTWVWX4QOHXKMVA36CQLEZOOW55YECGT32TF5B5JWCMQG6PYMFZVI5]] | Error(Contract, #117): escalating error to VM trap from failed host function call: call",
+               "forecloseLedger":  6315930,
+               "forecloseHash":  "e8a587a7609728105b30eaa80db57d43aa0a30c78c58f6bcfb46c7874e3f5e92",
+               "forecloseSoldReturn":  "\"5000000000000\"",
+               "liquidatorBalanceBefore":  "\"0\"",
+               "liquidatorBalanceAfter":  "\"5000000000000\"",
+               "aliceOrielResidualBalance":  "\"9999000000000\"",
+               "lienAfterForeclose":  "null",
+               "postForecloseMoveOut":  {
+                                            "label":  "S3e post-foreclose move-out",
+                                            "mode":  "owner",
+                                            "stage":  "landed",
+                                            "status":  "SUCCESS",
+                                            "hash":  "e29a403258e3c827904f31e63f6ed2c25429dcd1f759510450c4dad262902ae7",
+                                            "ledger":  6315932,
+                                            "minResourceFee":  "17144"
+                                        }
+           }
+}
