@@ -1417,4 +1417,6 @@ impl OrielMarket {
 }
 
 #[cfg(test)]
+mod accounting_fuzz;
+#[cfg(test)]
 mod tests;
