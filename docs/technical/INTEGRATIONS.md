@@ -217,6 +217,20 @@ Source check dates are in [Sources](#8-sources) (2026-12-18 unless specified). C
 3. **Verify:** Dylan checks the submitted BUIDL and confirmation in his own UI; nothing is submitted until that confirmation exists. Stop if eligibility remains unconfirmed, public proofs don't match, or the submission UI has not confirmed acceptance.
 4. **Env:** none. **Evidence:** SH-08 confirmation screenshot/link without private data, and B-01/B-02/B-03 decisions with dates (no ID, selfie or tax form).
 
+### 3.21 Deploy and demo scripts | Bagas runs them, Dylan reads them
+
+Observed in the repo on 2026-12-19 [V, read of `scripts/`]. These scripts are PowerShell with thin Bash launchers, written for Bagas's machine and his local Stellar CLI keystore (funded identities `deployer`, `issuer`, `alice`, `lp`, `liquidator`, `keeper`, `lookalike-issuer`). They write to the live testnet, so only the owner of those identities runs them.
+
+| Script | What it does | Who runs it | Notes |
+| --- | --- | --- | --- |
+| `scripts/deploy.ps1` (`deploy.sh` launches it) | Builds WASM, ensures the simulated assets, deploys and wires nav-feed, oriel-account, oriel-factory and oriel-market, regenerates `packages/contracts-client/`, writes `deployments/testnet.json` | Bagas | Needs the funded CLI identities above. Dylan never needs to run it; a redeploy changes contract IDs, so Bagas announces it first (SH-04). |
+| `scripts/seed-and-demo.ps1` (`seed.sh` launches it) | Seeds the pool, liquidator and Alice's account, runs every never-cut beat live, writes `deployments/testnet-demo-receipts.json`; resets to a fresh state by default | Bagas | Consumes the testnet demo state. Run only before a rehearsal or recording, never while Dylan is testing the UI. |
+| `scripts/export-demo-env.ps1` | Copies the D-09 demo actor secrets from the local CLI keystore into the gitignored `.env.local`; refuses to run if the target is not ignored; never prints a secret | Bagas, on Dylan's request | This is how Dylan gets `ORIEL_*_SECRET` values for the server routes. Send the file privately; never through Git, chat history or screenshots. |
+| `scripts/run-spikes-s1-s4.ps1` | The spike harness behind B-04 | Bagas | Evidence is already in `deployments/spike-s1-s4.json`. |
+
+Dylan's laptop does not need Rust or the Stellar CLI for the UI work: the app reads the committed manifest and bindings and signs with a browser wallet. [I] The Bash launchers need `pwsh` or `powershell.exe`, so they run on Windows or on any machine with PowerShell 7.
+
+
 ## 4. Canonical environment and root `.env.example` specification
 
 ARCHITECTURE defines `ORIEL_NETWORK`, `ORIEL_DEMO_MODE` and `NEXT_PUBLIC_ORIEL_SDK_MODE`; the other names below fill its unnamed transport/credential slots. `ORIEL_NETWORK` and `ORIEL_DEMO_MODE` are server-only guard inputs, not secrets; use the exact guard settings in [D-09](../OPEN-DECISIONS.md#d-09-demo-actors-to-finalize-with-bagas) for privileged routes. `NEXT_PUBLIC_ORIEL_SDK_MODE` selects fixture or testnet mode, with the mode names in [Architecture section 6](ARCHITECTURE.md#6-frontend-architecture--owner-dylan). Use the manifest and SDK to validate the passphrase; **no `ORIEL_NETWORK_PASSPHRASE` override**, no second browser network switch, no env copies of canonical issuer, contract IDs or WASM hashes. Public URLs must be token-free; put authenticated provider endpoints only in server overrides. Build-time `NEXT_PUBLIC_` values in Next may be baked into the client; never put secrets in that namespace. Leave secrets unset on a judge or CI machine.
