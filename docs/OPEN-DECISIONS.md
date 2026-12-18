@@ -140,3 +140,4 @@ Bagas records every change to the contract interface here, in the same commit as
 | --- | --- | --- | --- |
 | 2026-12-18 | v0 draft | Initial interface published as a recommendation | all |
 | 2026-12-18 | v0 | Confirmed by Bagas (G0): D-05 Option B, D-10 defaults, no ABI changes from v0 draft | all (unchanged) |
+| 2026-12-18 | v0.1 | `Loan.close_reason` uses `CloseReason` (`None \| Repaid \| Foreclosed \| ForeclosedBadDebt`) and `Health.nav` uses `MaybeNavReading` (`None \| Some(NavReading)`) due to `soroban-sdk 30.1.0` `testutils` `Option<CustomType>` macro constraint | `get_loan`, `health` |

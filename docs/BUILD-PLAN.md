@@ -93,13 +93,13 @@ Owned paths: `contracts/`, `scripts/`, `deployments/`, `packages/contracts-clien
 
 | | Id | Task | Feature | After | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LB-10 | Cargo workspace, shared error ranges and types, CI job for `cargo test` | all | LB-06 | `cargo test` green on an empty test per crate |
-| [ ] | LB-11 | `nav-feed`: publisher, step limit with override, staleness | F5 | LB-10 | Tests: `NotPublisher`, `StepTooLarge`, override path, age read |
-| [ ] | LB-12 | `oriel-account`: delegated signer, lien storage, default-deny policy, market-only functions | F1 | LB-10 | Tests for every deny rule (`LienActive`, `AccountLocked`, `ApprovalDisabled`, `NotMarket`, `LienExceedsBalance`) and the allow path |
-| [ ] | LB-13 | `oriel-factory`: deterministic address, idempotent deploy, `is_oriel_account` | F2 | LB-12 | Address computed off-chain equals deployed address in a test |
-| [ ] | LB-14 | `oriel-market` registry and pool: asset config, issuer pinning, deposits, withdrawals, interest index, reserves | F4, F6 | LB-11 | Tests for `UnknownIssuer`, `AssetDisabled`, `PoolCashLow`; property test for pool accounting |
-| [ ] | LB-15 | `oriel-market` loans: open, borrow more, add and release collateral, repay, close | F7 | LB-12, LB-14 | Worked example from SMART-CONTRACT reproduced in a test; `OverMaxLtv`, `NavStale` |
-| [ ] | LB-16 | `oriel-market` foreclosure and bad debt | F8 | LB-15 | Demo numbers reproduced; `NotForeclosable`, `LiquidatorNotAllowed`; never sells more than needed |
+| [x] | LB-10 | Cargo workspace, shared error ranges and types, CI job for `cargo test` | all | LB-06 | [V 2026-12-18] `contracts/Cargo.toml` (6 crates, `soroban-sdk = "=30.1.0"`), `.github/workflows/contracts-ci.yml`, `cargo test --workspace --lib --locked` green (14/14) |
+| [x] | LB-11 | `nav-feed`: publisher, step limit with override, staleness | F5 | LB-10 | [V 2026-12-18] `nav_feed.wasm` (4,714 B), `nav-feed::tests::publisher_and_steps` green (`NotPublisher`, `StepTooLarge`, override, age, clock regression) |
+| [x] | LB-12 | `oriel-account`: delegated signer, lien storage, default-deny policy, market-only functions | F1 | LB-10 | [V 2026-12-18] `oriel_account.wasm` (12,577 B), 6/6 unit tests green (`LienActive`, `AccountLocked`, `ApprovalDisabled`, `NotMarket`, `LienExceedsBalance`, `CollateralFrozen`, zero-collateral clawback) |
+| [x] | LB-13 | `oriel-factory`: deterministic address, idempotent deploy, `is_oriel_account` | F2 | LB-12 | [V 2026-12-18] `oriel_factory.wasm` (4,141 B), off-chain salt formula == `address_of` verified in unit test & live testnet S1 |
+| [x] | LB-14 | `oriel-market` registry and pool: asset config, issuer pinning, deposits, withdrawals, interest index, reserves | F4, F6 | LB-11 | [V 2026-12-18] `registry_issuer_pinning_and_pool_book` + `accounting_fuzz` (12 seeds x 35 steps) green (`UnknownIssuer`, `AssetDisabled`, `PoolCashLow`, kink 680 bps / 100% 1880 bps, INV-4 conservation) |
+| [x] | LB-15 | `oriel-market` loans: open, borrow more, add and release collateral, repay, close | F7 | LB-12, LB-14 | [V 2026-12-18] `worked_example_full_lifecycle_and_foreclosure` & `adjustments_repay_and_close_and_stale_or_frozen_exit` green (exact 60s/120s debt & LTV match to `10^-7`, `OverMaxLtv`, `NavStale`, `PayoffChanged`) |
+| [x] | LB-16 | `oriel-market` foreclosure and bad debt | F8 | LB-15 | [V 2026-12-18] `oriel_market.wasm` (42,964 B), `worked_example` (`1,136,684.1096626` sold / `63,315.8903374` residual), `bad_debt_waterfall_and_zero_collateral_foreclosure`, and 400-case `foreclosure_math_fuzz` green |
 
 ### B3. Scripts, deployment and keeper (2026-12-21 to 2026-12-23)
 

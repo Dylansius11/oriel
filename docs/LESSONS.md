@@ -2,6 +2,11 @@
 
 Read the headlines before you start work. Record real surprises only, newest first. Each entry: what happened, root cause with evidence, and the rule going forward. Update this file in the same commit as the behavior change it caused.
 
+### 2026-12-18: `soroban-sdk 30.1.0` `#[contracttype]` structs cannot embed `Option<CustomContractType>` under `testutils`
+- What happened: `Loan { close_reason: Option<CloseReason> }` and `Health { nav: Option<NavReading> }` failed to compile under `cargo test` (`testutils`) with `ScVal: TryFrom<&Option<T>> is not satisfied`.
+- Root cause: `stellar-xdr` implements `From<&Option<T>> for ScVal` only when `ScVal: From<T>` (infallible), while `#[contracttype]` generates `TryFrom<T> for ScVal` (fallible).
+- Rule: inside `#[contracttype]` structs, represent optional custom enums by adding a `None` variant (`CloseReason::None`) and optional custom structs via an explicit wrapper enum (`MaybeNavReading::{None, Some(NavReading)}`); recorded as ABI `v0.1` in `OPEN-DECISIONS.md`.
+
 ### 2026-12-18: `__check_auth` contract error numbers live in RPC diagnostic events, not the top-level error string
 - What happened: during live testnet Spike S2/S4, when `oriel-account::__check_auth` returned `Err(AccountError::LienActive)` (`#100`), `#102`, `#105`, or `#106`, Soroban RPC `simulateTransaction` returned top-level `error: "HostError: Error(Auth, InvalidAction)"`, while the exact numeric contract error (`Contract(#100)`, `#102`, `#105`, `#106`) appeared inside `simulateTransaction.events` (diagnostic events). Additionally, submitting a signed CAP-71 transfer using the recorded footprint WAS accepted onto testnet ledger `6315920` as a real `FAILED` transaction (`f2257902575ddd33012ace91fd8e95abffc4411770180c79c13348bb87c36ff3`).
 - Root cause: the Soroban host wraps custom-account `__check_auth` contract errors as `Error(Auth, InvalidAction)` at the outer transaction level while emitting the inner contract error in the diagnostic event stream.
