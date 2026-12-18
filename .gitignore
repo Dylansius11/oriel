@@ -2,8 +2,10 @@
 scratch/
 .scratch/
 
-# Project skills install tree (restored from skills-lock.json, see docs/technical/INTEGRATIONS.md)
-.claude/skills/
+# Project skills in .claude/skills/ ARE committed so every teammate gets them on clone
+# (provenance and restore: docs/technical/INTEGRATIONS.md). The skills CLI may also
+# write a universal copy to .agents/skills/ during restore; that copy is not used.
+.agents/
 
 # Secrets and local keys
 .env

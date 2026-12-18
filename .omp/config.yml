@@ -1,0 +1,26 @@
+skills:
+  includeSkills:
+    # Project skills committed in .claude/skills (provenance: skills-lock.json)
+    - smart-contracts
+    - dapp
+    - assets
+    - data
+    - standards
+    - audit-context-building
+    - variant-analysis
+    - fp-check
+    - supply-chain-risk-auditor
+    # Global skills this project relies on (live in the owner's global skill directory)
+    - hackathon-winning
+    - squad-hub
+    - squad-product
+    - squad-frontend
+    - squad-backend
+    - squad-contracts
+    - squad-audit
+    - squad-qa
+    - squad-ops
+    - squad-content
+    - squad-video
+    - humanizer
+    - motion-video

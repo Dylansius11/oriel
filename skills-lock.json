@@ -1,0 +1,114 @@
+{
+  "skills": {
+    "assets": {
+      "commit": "92434af940354a671979c17f89471ee24432dfab",
+      "computedHash": "7dc8b2d3b57829adfed9b01f088eceee52f57b310eb8ea746eb9d6aebdc91c8e",
+      "installMode": "copy",
+      "skillPath": "skills/assets/SKILL.md",
+      "source": "stellar/stellar-dev-skill",
+      "sourceType": "github",
+      "license": "Apache-2.0",
+      "skillMdSha256": "0212c21805d5fa50f6a59660f69c59e410dca6fac94124117f1725b234f9ddf6"
+    },
+    "dapp": {
+      "commit": "92434af940354a671979c17f89471ee24432dfab",
+      "computedHash": "6cd65e2d9568305fcb6eebd7f13f055a4326360541d043c66ae428bfd645bb7b",
+      "installMode": "copy",
+      "skillPath": "skills/dapp/SKILL.md",
+      "source": "stellar/stellar-dev-skill",
+      "sourceType": "github",
+      "license": "Apache-2.0",
+      "skillMdSha256": "575121bb1fe525e1837c287f96fb515f9f1f028cad654d8c553bc4127c57adaf"
+    },
+    "data": {
+      "commit": "92434af940354a671979c17f89471ee24432dfab",
+      "computedHash": "5a899dc44903d3fed0cadec56f847e34b22352169d147ba6afe00dce4f3f517d",
+      "installMode": "copy",
+      "skillPath": "skills/data/SKILL.md",
+      "source": "stellar/stellar-dev-skill",
+      "sourceType": "github",
+      "license": "Apache-2.0",
+      "skillMdSha256": "e86af1fe7f14d06b72752c90d77b830c27e0dc116c172df5383296788042e04d"
+    },
+    "smart-contracts": {
+      "commit": "92434af940354a671979c17f89471ee24432dfab",
+      "computedHash": "b4e9fc68a9f36c9df02c17fcd7ba0c1770416beb718d8d6a5ff704aad612d5a7",
+      "installMode": "copy",
+      "skillPath": "skills/smart-contracts/SKILL.md",
+      "source": "stellar/stellar-dev-skill",
+      "sourceType": "github",
+      "license": "Apache-2.0",
+      "skillMdSha256": "647f4e7ee27e0aa012f3f3e916c66afefa740fecb7d3066d0330e208967d67f3"
+    }
+  },
+  "version": 2,
+  "oriel": {
+    "note": "The skills block above is written and restored by the skills CLI (npx skills@1.11.0 install). The CLI preserves the extra license and skillMdSha256 fields and this oriel block (observed 2026-12-18 on a temp copy). Entries under localSkills are committed in .claude/skills/ and are NOT restorable by the CLI: restore them by git checkout or by copying from the named source, then verify with the hashes recorded here. Hashes are of the working-tree file; normalize CRLF to LF before comparing across machines.",
+    "localSkills": {
+      "standards": {
+        "source": "stellar/stellar-dev-skill",
+        "sourceType": "github",
+        "commit": "92434af940354a671979c17f89471ee24432dfab",
+        "skillPath": "skills/standards/SKILL.md",
+        "license": "Apache-2.0",
+        "skillMdSha256": "0d8fef877e309a4342eeab771832fd63830cdf191fc5995f47913a2438c34ab3",
+        "contentHash": "3da52e5fcd86494ca46e6c0d659ec39483d8199a1f332ee18f79675095547a00",
+        "upstreamContentHash": "e7629e4d50d9bd2ece79e94af181d1ffe76f3d9767214f015b8e4685382080e7",
+        "restore": "local",
+        "patch": "ecosystem.md line 82: removed the instruction to fetch and follow a remote skill file from an unpinned third-party branch. SKILL.md and the other files are identical to upstream."
+      },
+      "audit-context-building": {
+        "source": "trailofbits/skills",
+        "sourceType": "github",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "skillPath": "plugins/audit-context-building/skills/audit-context-building/SKILL.md",
+        "license": "CC-BY-SA-4.0",
+        "skillMdSha256": "a28f78b28601ff6babc007da0579408b6afaec4b5935e5b78436603a3387c972",
+        "skillMdSha256LfNormalized": "33fa693dc6e166cfa4919e4373cb6578c009d296234c2ae7cb3cd4e79b443765",
+        "contentHash": "1943e09d2db4f1829e9f9f39e21b0f7feaa12dbaedb88694cb519ffd77fac6c3",
+        "restore": "local",
+        "via": "agent hub vendor/trailofbits, verified against vendor/SOURCES.lock.json trailofbits.skills.audit-context-building.sha256",
+        "patch": "hub patch P2: two zero-width spaces removed from resources/ANALYSIS_FORMAT.md"
+      },
+      "variant-analysis": {
+        "source": "trailofbits/skills",
+        "sourceType": "github",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "skillPath": "plugins/variant-analysis/skills/variant-analysis/SKILL.md",
+        "license": "CC-BY-SA-4.0",
+        "skillMdSha256": "4d7dfdf8ec8f8260e3b52f5742253332bd6adde8a10bb77f5557da510957f89e",
+        "skillMdSha256LfNormalized": "7b6b78e499bcb88d05c68254ffc91ebc28edabf4e9808adcc40e2628ebb9407e",
+        "contentHash": "3ec9c49ed7d71c732de360696f76a26252143077b293c063532de579c6a47e95",
+        "restore": "local",
+        "via": "agent hub vendor/trailofbits, verified against vendor/SOURCES.lock.json trailofbits.skills.variant-analysis.sha256",
+        "patch": "none"
+      },
+      "fp-check": {
+        "source": "trailofbits/skills",
+        "sourceType": "github",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "skillPath": "plugins/fp-check/skills/fp-check/SKILL.md",
+        "license": "CC-BY-SA-4.0",
+        "skillMdSha256": "d207c410783445bafc96bf6bc3221f02babbb80bfc7d021ffc9f97c8c06707de",
+        "skillMdSha256LfNormalized": "129223b79b8cb1e7c289c90cbe4ba288d9b210e318a0d1464f319e30329481b3",
+        "contentHash": "364313e5f7c4ae2c1116f5934bb9722ccfa45afc008a7824c24d8820f09f37c0",
+        "restore": "local",
+        "via": "agent hub vendor/trailofbits, verified against vendor/SOURCES.lock.json trailofbits.skills.fp-check.sha256",
+        "patch": "none (the upstream plugin hooks.json was not imported)"
+      },
+      "supply-chain-risk-auditor": {
+        "source": "trailofbits/skills",
+        "sourceType": "github",
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "skillPath": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
+        "license": "CC-BY-SA-4.0",
+        "skillMdSha256": "2616110471497c8e366930dca14864754d1b2972b72231a875eb57722426f578",
+        "skillMdSha256LfNormalized": "a1254b7f8d3a1731a9a7e1f9cd6c67b59cf84ed6ef7c7fb455db9a14c528ceb4",
+        "contentHash": "8bf96c76df0302940c0334f915681064261eb1684daa31ca1b852da33aec61ca",
+        "restore": "local",
+        "via": "agent hub vendor/trailofbits, verified against vendor/SOURCES.lock.json trailofbits.skills.supply-chain-risk-auditor.sha256",
+        "patch": "none (scripts/ reads `gh auth token` and sends it only to api.github.com; see report)"
+      }
+    }
+  }
+}
