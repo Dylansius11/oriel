@@ -2,6 +2,11 @@
 
 Read the headlines before you start work. Record real surprises only, newest first. Each entry: what happened, root cause with evidence, and the rule going forward. Update this file in the same commit as the behavior change it caused.
 
+### 2026-12-18: Soroban `transfer` auth sub-invocations break across 5-second ledgers when per-second interest accrues
+- What happened: during live testnet Gate G2 smoke testing, `@oriel/keeper` simulated `oriel_market.foreclose(1, liquidator)` cleanly, signed the recorded `liquidator` auth entry, and submitted tx `2f07a304...6b99`, which landed `FAILED` on ledger `6316800` with `Unauthorized function call for address <liquidator>` on `usdc.transfer(liquidator, market, 10125251608560)`.
+- Root cause: `foreclose` computed `receipt.proceeds` from per-second accrued debt and called `stable.transfer(&liquidator, &market, &receipt.proceeds)`. Between simulation and ledger inclusion (1-2 ledgers, ~5-10s), interest ticked up by a few stroops, so the execution-ledger `transfer` amount no longer matched the exact `i128` argument embedded in the signed `SorobanAuthorizationEntry` sub-invocation.
+- Rule: in `oriel-market` (`foreclose` and `execute_full_repay` / `repay_and_close`), check `stable.allowance(&payer, &self_addr) >= amount` first and use `stable.transfer_from(&self_addr, &payer, &self_addr, &amount)` when pre-approved (falling back to `transfer` only when no allowance is set). Because `oriel-account` explicitly permits `approve` on `stablecoin`, both liquidators and borrowers can approve a bounded USDC ceiling so the signed auth tree has constant arguments `(loan_id, actor)` and never drifts across ledgers.
+
 ### 2026-12-18: `soroban-sdk 30.1.0` `#[contracttype]` structs cannot embed `Option<CustomContractType>` under `testutils`
 - What happened: `Loan { close_reason: Option<CloseReason> }` and `Health { nav: Option<NavReading> }` failed to compile under `cargo test` (`testutils`) with `ScVal: TryFrom<&Option<T>> is not satisfied`.
 - Root cause: `stellar-xdr` implements `From<&Option<T>> for ScVal` only when `ScVal: From<T>` (infallible), while `#[contracttype]` generates `TryFrom<T> for ScVal` (fallible).

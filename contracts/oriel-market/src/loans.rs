@@ -55,8 +55,12 @@ fn execute_full_repay(
     }
 
     if ctx.debt > 0 {
-        token::TokenClient::new(env, &ctx.init.stablecoin)
-            .transfer(ctx.payer, &self_addr, &ctx.debt);
+        let stable = token::TokenClient::new(env, &ctx.init.stablecoin);
+        if stable.allowance(ctx.payer, &self_addr) >= ctx.debt {
+            stable.transfer_from(&self_addr, ctx.payer, &self_addr, &ctx.debt);
+        } else {
+            stable.transfer(ctx.payer, &self_addr, &ctx.debt);
+        }
     }
 
     let burned_units = loan.debt_units;

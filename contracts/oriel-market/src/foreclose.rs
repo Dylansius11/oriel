@@ -77,11 +77,12 @@ pub fn foreclose(
     }
 
     if receipt.proceeds > 0 {
-        token::TokenClient::new(env, &init.stablecoin).transfer(
-            &liquidator,
-            &self_addr,
-            &receipt.proceeds,
-        );
+        let stable = token::TokenClient::new(env, &init.stablecoin);
+        if stable.allowance(&liquidator, &self_addr) >= receipt.proceeds {
+            stable.transfer_from(&self_addr, &liquidator, &self_addr, &receipt.proceeds);
+        } else {
+            stable.transfer(&liquidator, &self_addr, &receipt.proceeds);
+        }
     }
 
     let u_sc = u_scale(env);
