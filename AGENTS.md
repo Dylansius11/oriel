@@ -10,6 +10,7 @@ These lines are read by the `/hub` router (`hub-router/references/project-config
 
 mode: hack
 max_agents: 3
+generators: gpt-image
 
 ## Map
 
