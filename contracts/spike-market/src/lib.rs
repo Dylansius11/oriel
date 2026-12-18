@@ -76,7 +76,11 @@ impl SpikeMarket {
         loan_id: u64,
         amount: i128,
     ) -> Result<(), SpikeMarketError> {
-        let expected: Address = env.storage().instance().get(&SpikeMarketKey::Admin).unwrap();
+        let expected: Address = env
+            .storage()
+            .instance()
+            .get(&SpikeMarketKey::Admin)
+            .unwrap();
         if admin != expected {
             return Err(SpikeMarketError::NotAdmin);
         }
@@ -94,7 +98,11 @@ impl SpikeMarket {
         loan_id: u64,
         amount: i128,
     ) -> Result<i128, SpikeMarketError> {
-        let expected: Address = env.storage().instance().get(&SpikeMarketKey::Admin).unwrap();
+        let expected: Address = env
+            .storage()
+            .instance()
+            .get(&SpikeMarketKey::Admin)
+            .unwrap();
         if admin != expected {
             return Err(SpikeMarketError::NotAdmin);
         }
@@ -114,7 +122,11 @@ impl SpikeMarket {
         amount: i128,
         liquidator: Address,
     ) -> Result<i128, SpikeMarketError> {
-        let expected: Address = env.storage().instance().get(&SpikeMarketKey::Admin).unwrap();
+        let expected: Address = env
+            .storage()
+            .instance()
+            .get(&SpikeMarketKey::Admin)
+            .unwrap();
         if admin != expected {
             return Err(SpikeMarketError::NotAdmin);
         }

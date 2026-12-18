@@ -76,9 +76,12 @@ fn deterministic_address_and_market_binding() {
         FactoryError::InvalidMarket
     );
 
-    // Valid market binds once; repeat returns AlreadyBound (#202)
+    // Valid market binds once and requires admin auth; repeat returns AlreadyBound (#202)
     let valid_market = env.register(MockMarket, (factory_id.clone(), stable.clone()));
     client.bind_market(&admin, &valid_market);
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, admin);
     assert_eq!(
         client
             .try_bind_market(&admin, &valid_market)

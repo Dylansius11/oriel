@@ -2,12 +2,14 @@
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
-    contract, contracterror, contractimpl, contracttype,
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype,
     crypto::Hash,
     panic_with_error, symbol_short, token,
     xdr::ToXdr,
-    Address, Bytes, BytesN, Env, Symbol, Vec,
+    Address, Bytes, BytesN, Env, Vec,
 };
+
+contractmeta!(key = "ver", val = "0.1.0");
 
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 17_280;
 const INSTANCE_BUMP_AMOUNT: u32 = 120_960;
@@ -76,6 +78,40 @@ pub enum AccountKey {
     Init,
     LienCount,
     Lien(Address),
+}
+
+#[contractevent(topics = ["LienRegistered"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LienRegistered {
+    #[topic]
+    pub asset: Address,
+    #[topic]
+    pub loan_id: u64,
+    pub amount: i128,
+    pub total_pledged: i128,
+}
+
+#[contractevent(topics = ["LienReleased"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LienReleased {
+    #[topic]
+    pub asset: Address,
+    #[topic]
+    pub loan_id: u64,
+    pub amount: i128,
+    pub residual: i128,
+}
+
+#[contractevent(topics = ["LienForeclosed"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LienForeclosed {
+    #[topic]
+    pub asset: Address,
+    #[topic]
+    pub loan_id: u64,
+    pub liquidator: Address,
+    pub sold: i128,
+    pub cleared_pledge: i128,
 }
 
 fn is_account_address(env: &Env, addr: &Address) -> bool {
@@ -215,11 +251,13 @@ impl OrielAccount {
         }
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "LienRegistered"), asset, loan_id),
-            (amount, new_pledged),
-        );
+        LienRegistered {
+            asset,
+            loan_id,
+            amount,
+            total_pledged: new_pledged,
+        }
+        .publish(&env);
 
         Ok(updated)
     }
@@ -252,7 +290,10 @@ impl OrielAccount {
             return Err(AccountError::InvalidLien);
         }
 
-        let residual = existing.pledged - amount;
+        let residual = existing
+            .pledged
+            .checked_sub(amount)
+            .ok_or(AccountError::InvalidLien)?;
         if residual == 0 {
             env.storage().persistent().remove(&key);
             let count = load_lien_count(&env).saturating_sub(1);
@@ -267,11 +308,13 @@ impl OrielAccount {
         }
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "LienReleased"), asset, loan_id),
-            (amount, residual),
-        );
+        LienReleased {
+            asset,
+            loan_id,
+            amount,
+            residual,
+        }
+        .publish(&env);
 
         Ok(residual)
     }
@@ -333,11 +376,14 @@ impl OrielAccount {
         env.storage().instance().set(&AccountKey::LienCount, &count);
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "LienForeclosed"), asset, loan_id),
-            (liquidator, amount, cleared_pledge),
-        );
+        LienForeclosed {
+            asset,
+            loan_id,
+            liquidator,
+            sold: amount,
+            cleared_pledge,
+        }
+        .publish(&env);
 
         Ok(amount)
     }
@@ -347,11 +393,15 @@ impl OrielAccount {
     }
 
     pub fn owner(env: Env) -> Address {
-        load_init(&env).unwrap_or_else(|e| panic_with_error!(&env, e)).owner
+        load_init(&env)
+            .unwrap_or_else(|e| panic_with_error!(&env, e))
+            .owner
     }
 
     pub fn market(env: Env) -> Address {
-        load_init(&env).unwrap_or_else(|e| panic_with_error!(&env, e)).market
+        load_init(&env)
+            .unwrap_or_else(|e| panic_with_error!(&env, e))
+            .market
     }
 
     pub fn bump(env: Env, asset: Address, _strategy: Option<Address>, _queue_id: Option<u64>) {

@@ -11,7 +11,7 @@ use soroban_sdk::{
         SorobanAddressCredentialsWithDelegates, SorobanAuthorizationEntry,
         SorobanAuthorizedFunction, SorobanAuthorizedInvocation, SorobanCredentials, StringM, VecM,
     },
-    Address, BytesN, Env, IntoVal, TryFromVal,
+    Address, BytesN, Env, IntoVal, Symbol, TryFromVal,
 };
 
 const ALICE_G: &str = "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI";
@@ -21,7 +21,13 @@ pub struct DummyMarket;
 
 #[contractimpl]
 impl DummyMarket {
-    pub fn register(env: Env, account: Address, asset: Address, loan_id: u64, amount: i128) -> Lien {
+    pub fn register(
+        env: Env,
+        account: Address,
+        asset: Address,
+        loan_id: u64,
+        amount: i128,
+    ) -> Lien {
         OrielAccountClient::new(&env, &account).register_lien(
             &env.current_contract_address(),
             &asset,
@@ -101,7 +107,9 @@ fn setup() -> (
     fund_sac.mint(&account, &1_500_000_0000000);
     StellarAssetClient::new(&env, &stable).mint(&account, &500_000_0000000);
 
-    (env, owner, liquidator, issuer, fund, stable, market, account)
+    (
+        env, owner, liquidator, issuer, fund, stable, market, account,
+    )
 }
 
 #[test]
@@ -214,7 +222,9 @@ fn check_auth_policy_denials_and_release_lifecycle() {
     assert_eq!(residual, 300_0000000);
     let residual = mkt_client.release(&account, &fund, &2u64, &300_0000000);
     assert_eq!(residual, 0);
-    assert!(OrielAccountClient::new(&env, &account).liens(&fund).is_none());
+    assert!(OrielAccountClient::new(&env, &account)
+        .liens(&fund)
+        .is_none());
 
     // CAP-71 empty delegates via set_auths fails with NoDelegates (#106)
     let account_sc: ScAddress = account.clone().try_into().unwrap();
@@ -245,7 +255,9 @@ fn check_auth_policy_denials_and_release_lifecycle() {
     assert!(no_del_res.is_err());
 
     let _create_ctx = Context::CreateContractHostFn(CreateContractHostFnContext {
-        executable: soroban_sdk::auth::ContractExecutable::Wasm(BytesN::from_array(&env, &[0u8; 32])),
+        executable: soroban_sdk::auth::ContractExecutable::Wasm(BytesN::from_array(
+            &env, &[0u8; 32],
+        )),
         salt: BytesN::from_array(&env, &[0u8; 32]),
     });
 }

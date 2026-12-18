@@ -1,9 +1,11 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractimpl, contracttype, panic_with_error,
-    xdr::ToXdr, Address, BytesN, Env, Symbol,
+    contract, contractclient, contracterror, contractevent, contractimpl, contractmeta,
+    contracttype, panic_with_error, xdr::ToXdr, Address, BytesN, Env,
 };
+
+contractmeta!(key = "ver", val = "0.1.0");
 
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 17_280;
 const INSTANCE_BUMP_AMOUNT: u32 = 120_960;
@@ -35,6 +37,22 @@ pub enum FactoryKey {
     Init,
     Market,
     Created(Address),
+}
+
+#[contractevent(topics = ["MarketBound"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarketBound {
+    #[topic]
+    pub market: Address,
+}
+
+#[contractevent(topics = ["AccountDeployed"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AccountDeployed {
+    #[topic]
+    pub owner: Address,
+    #[topic]
+    pub account: Address,
 }
 
 #[contractclient(name = "MarketProbeClient")]
@@ -137,8 +155,7 @@ impl OrielFactory {
         let probe = MarketProbeClient::new(&env, &market);
         let reported_factory = probe.factory();
         let reported_stable = probe.stablecoin();
-        if reported_factory != env.current_contract_address()
-            || reported_stable != init.stablecoin
+        if reported_factory != env.current_contract_address() || reported_stable != init.stablecoin
         {
             return Err(FactoryError::InvalidMarket);
         }
@@ -146,16 +163,17 @@ impl OrielFactory {
         env.storage().instance().set(&FactoryKey::Market, &market);
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events()
-            .publish((Symbol::new(&env, "MarketBound"), market), ());
+        MarketBound { market }.publish(&env);
 
         Ok(())
     }
 
     pub fn address_of(env: Env, owner: Address) -> Result<Address, FactoryError> {
         let salt = owner_salt(&env, &owner)?;
-        Ok(env.deployer().with_current_contract(salt).deployed_address())
+        Ok(env
+            .deployer()
+            .with_current_contract(salt)
+            .deployed_address())
     }
 
     pub fn get_or_deploy(env: Env, owner: Address) -> Result<Address, FactoryError> {
@@ -192,11 +210,11 @@ impl OrielFactory {
         bump_persistent(&env, &created_key);
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "AccountDeployed"), owner, deployed.clone()),
-            (),
-        );
+        AccountDeployed {
+            owner,
+            account: deployed.clone(),
+        }
+        .publish(&env);
 
         Ok(deployed)
     }

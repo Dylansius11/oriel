@@ -69,8 +69,11 @@ fn publisher_and_steps() {
         NavError::InvalidConfig
     );
 
-    // Configure publisher with 500 bps (5%) step limit
+    // Configure publisher with 500 bps (5%) step limit and verify admin auth
     client.set_publisher(&admin, &asset, &publisher, &500);
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, admin);
 
     // Wrong publisher rejected (#400)
     assert_eq!(
@@ -104,8 +107,11 @@ fn publisher_and_steps() {
         NavError::InvalidNav
     );
 
-    // First mark: 1.0000000
+    // First mark: 1.0000000 and verify publisher auth
     let r1 = client.set_nav(&publisher, &asset, &1_0000000, &false);
+    let auths = env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, publisher);
     assert_eq!(
         r1,
         NavReading {

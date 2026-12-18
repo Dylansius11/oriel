@@ -1,9 +1,11 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, xdr::ToXdr, Address, BytesN, Env, Symbol,
-    I256,
+    contract, contracterror, contractevent, contractimpl, contractmeta, contracttype, xdr::ToXdr,
+    Address, BytesN, Env, I256,
 };
+
+contractmeta!(key = "ver", val = "0.1.0");
 
 const INSTANCE_LIFETIME_THRESHOLD: u32 = 17_280;
 const INSTANCE_BUMP_AMOUNT: u32 = 120_960;
@@ -55,14 +57,36 @@ pub enum NavKey {
     Mark(Address),
 }
 
+#[contractevent(topics = ["PublisherSet"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PublisherSet {
+    #[topic]
+    pub asset: Address,
+    #[topic]
+    pub publisher: Address,
+    pub step_bps: u32,
+}
+
+#[contractevent(topics = ["NavSet"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NavSet {
+    #[topic]
+    pub asset: Address,
+    #[topic]
+    pub publisher: Address,
+    pub old_price: Option<i128>,
+    pub price: i128,
+    pub timestamp: u64,
+    pub override_step: bool,
+}
+
 fn is_contract_address(env: &Env, addr: &Address) -> bool {
     let xdr = addr.to_xdr(env);
     if xdr.len() != 40 {
         return false;
     }
-    let header: BytesN<8> = match xdr.slice(0..8).try_into() {
-        Ok(h) => h,
-        Err(_) => return false,
+    let Ok(header): Result<BytesN<8>, _> = xdr.slice(0..8).try_into() else {
+        return false;
     };
     header.to_array() == [0, 0, 0, 18, 0, 0, 0, 1]
 }
@@ -123,11 +147,12 @@ impl NavFeed {
         bump_persistent(&env, &key);
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "PublisherSet"), asset, publisher),
-            (step_bps,),
-        );
+        PublisherSet {
+            asset,
+            publisher,
+            step_bps,
+        }
+        .publish(&env);
 
         Ok(())
     }
@@ -159,20 +184,20 @@ impl NavFeed {
         let mark_key = NavKey::Mark(asset.clone());
         let prev: Option<NavMark> = env.storage().persistent().get(&mark_key);
 
-        let old_price_opt: Option<i128> = match prev {
+        let old_price = match prev {
             Some(ref m) => {
                 if now < m.observed_at {
                     return Err(NavError::InvalidNav);
                 }
                 if !override_step {
-                    let diff = if price >= m.price {
-                        price - m.price
-                    } else {
-                        m.price - price
-                    };
-                    let lhs = I256::from_i128(&env, diff).mul(&I256::from_i128(&env, BPS_DENOM));
+                    let diff = price.abs_diff(m.price);
+                    let diff_i128 = i128::try_from(diff).map_err(|_| NavError::InvalidNav)?;
+                    let lhs = I256::from_i128(&env, diff_i128)
+                        .checked_mul(&I256::from_i128(&env, BPS_DENOM))
+                        .ok_or(NavError::InvalidNav)?;
                     let rhs = I256::from_i128(&env, m.price)
-                        .mul(&I256::from_i128(&env, cfg.step_bps as i128));
+                        .checked_mul(&I256::from_i128(&env, i128::from(cfg.step_bps)))
+                        .ok_or(NavError::InvalidNav)?;
                     if lhs > rhs {
                         return Err(NavError::StepTooLarge);
                     }
@@ -191,11 +216,15 @@ impl NavFeed {
         bump_persistent(&env, &mark_key);
         bump_instance(&env);
 
-        #[allow(deprecated)]
-        env.events().publish(
-            (Symbol::new(&env, "NavSet"), asset, publisher),
-            (old_price_opt, price, now, override_step),
-        );
+        NavSet {
+            asset,
+            publisher,
+            old_price,
+            price,
+            timestamp: now,
+            override_step,
+        }
+        .publish(&env);
 
         Ok(NavReading {
             price,
@@ -211,13 +240,13 @@ impl NavFeed {
             .get(&NavKey::Mark(asset))
             .ok_or(NavError::NavMissing)?;
         let now = env.ledger().timestamp();
-        if now < mark.observed_at {
-            return Err(NavError::InvalidNav);
-        }
+        let age = now
+            .checked_sub(mark.observed_at)
+            .ok_or(NavError::InvalidNav)?;
         Ok(NavReading {
             price: mark.price,
             timestamp: mark.observed_at,
-            age: now - mark.observed_at,
+            age,
         })
     }
 

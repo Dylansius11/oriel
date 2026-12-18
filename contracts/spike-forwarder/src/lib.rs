@@ -9,13 +9,7 @@ pub struct SpikeForwarder;
 
 #[contractimpl]
 impl SpikeForwarder {
-    pub fn forward_transfer(
-        env: Env,
-        token: Address,
-        from: Address,
-        to: Address,
-        amount: i128,
-    ) {
+    pub fn forward_transfer(env: Env, token: Address, from: Address, to: Address, amount: i128) {
         token::TokenClient::new(&env, &token).transfer(&from, &to, &amount);
     }
 }
