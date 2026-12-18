@@ -1,0 +1,12 @@
+[package]
+name = "cap71-tool"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+ed25519-dalek = "2.2.0"
+sha2 = "0.10.9"
+stellar-strkey = "1.0.0"
+stellar-xdr = { version = "=30.0.0", features = ["base64"] }
