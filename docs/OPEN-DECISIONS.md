@@ -7,7 +7,7 @@
 ## TL;DR
 
 - **Locked by Dylan:** Oriel as the single build, full tiered scope with no cut for team size, frontend stack (Next.js 16.5.3, React 19.3.1, TypeScript 7.1.2 + Biome 2.6.11, Tailwind 4.3.5, Stellar Wallets Kit 2.8.0), foundation on `main`, project skills committed.
-- **To finalize with Bagas (all technical backend and contract choices are recommendations until he confirms):** account base (D-05), services language and monorepo tooling (D-06), lane owners for `services/*` (D-07), demo actor design (D-09), default parameters (D-10). Everything is written so he can start spikes S1 to S4 immediately, whatever he picks.
+- **Confirmed by Bagas (2026-12-18, G0):** account base Option B (D-05), TypeScript + pnpm + Cargo workspace (D-06), `services/*` split (D-07), server-only testnet demo actors (D-09), default protocol parameters (D-10), strict v0 Autopilot arming (D-13). Spikes S1 to S4 are next.
 - **Founder blockers (Dylan):** Bagas's age (B-01), payee (B-02), name check (B-03), GitHub remote and Bagas's access (B-06). None blocks the spikes.
 - **Build blocker:** spikes S1 to S3 must pass (B-04) before contract code beyond the spikes is worth writing.
 
@@ -19,15 +19,15 @@
 | D-02 | Product name "Oriel" | Dylan | resolved, check pending | | Locked 2026-12-16; collision check is B-03 |
 | D-03 | Scope: full tiered scope F1 to F21, never reduced for team size | Dylan | resolved | | 2026-12-18 |
 | D-04 | Frontend stack and exact versions | Dylan | resolved | | Locked 2026-12-18 via form |
-| D-05 | Smart account base for `oriel-account` | Bagas | proposed | G0 (before contract code), ideally right after S2 | Recommendation in `docs/technical/SMART-CONTRACT.md` |
-| D-06 | Off-chain services language, monorepo tooling, test stack | Bagas | proposed | Before `services/keeper` starts | Recommend TypeScript on Node + pnpm workspaces |
-| D-07 | Owners of `services/agent`, `services/keeper`, `services/relayer` | Dylan + Bagas | proposed | Before Tier 1 | Recommend agent: Dylan; keeper and relayer: Bagas |
+| D-05 | Smart account base for `oriel-account` | Bagas | resolved | G0 (before contract code) | 2026-12-18: Option B (custom `oriel-account` on `soroban-sdk = "=30.1.0"`). Flip to Option A only if S4 blocks B's wallet path |
+| D-06 | Off-chain services language, monorepo tooling, test stack | Bagas | resolved | Before `services/keeper` starts | 2026-12-18: TypeScript on Node (`@stellar/stellar-sdk`) + pnpm workspaces + one Cargo workspace under `contracts/` |
+| D-07 | Owners of `services/agent`, `services/keeper`, `services/relayer` | Dylan + Bagas | resolved | Before Tier 1 | 2026-12-18: `services/agent` to Dylan; `services/keeper` and `services/relayer` to Bagas |
 | D-08 | Repository workflow: foundation on `main`, project skills committed | Dylan | resolved | | 2026-12-18 |
-| D-09 | Demo actors (issuer, liquidator, keeper) through server-only testnet routes | Dylan + Bagas | proposed | Before SC-06 and SC-07 are wired | Recommendation below |
-| D-10 | Default protocol parameters | Bagas | proposed | G0 | IDEA section 8 values, all [I] |
-| D-11 | Branching after the foundation | Dylan | resolved | | 2026-12-18: `main` + `dev` + `d/...` and `b/...` branches, light rules |
+| D-09 | Demo actors (issuer, liquidator, keeper) through server-only testnet routes | Dylan + Bagas | resolved | Before SC-06 and SC-07 are wired | 2026-12-18: Bagas generates testnet-only keys via `scripts/` into gitignored `.env.local`; Dylan exposes via server-only `apps/web/app/api/demo/*` |
+| D-10 | Default protocol parameters | Bagas | resolved | G0 | 2026-12-18: Confirmed v0 defaults (`maxLTV 85%`, `warning 87%`, `liq 90%`, `discount 3%`, `foreclosureFee 1%`, `origination 0.25%`, `reserve 10%`, `stepLimit 5%` with explicit `override_step`) |
+| D-11 | Branching after the foundation | Dylan | resolved | | 2026-12-18: `main` (Dylan checkpoints) + `dev` integration; Bagas uses standard prefixes (`feat/`, `fix/`, `chore/`, `docs/`, `test/`) into `dev` |
 | D-12 | Agent settings in `AGENTS.md` (`mode: hack`, `max_agents: 3`) | Dylan | resolved | | 2026-12-18 |
-| D-13 | May Autopilot Protect be armed or tightened while a loan is open? | Bagas | open | Before LB-30 (F11) | Today: arm before `open_loan` (LESSONS 2026-12-18) |
+| D-13 | May Autopilot Protect be armed or tightened while a loan is open? | Bagas | resolved | Before LB-30 (F11) | 2026-12-18: Keep strict v0 (`AccountLocked` refuses policy changes under lien; arm before `open_loan`); revisit tighten-only only after G4 if time permits |
 
 ### D-01. Oriel is the single build
 Chosen by Dylan on 2026-12-16 after seven ideation rounds. Why: it answers the organizer's own prompt in a nearly empty part of the field, it shows a refusal and a guarantee on-chain, and it mirrors a product institutions already pay for off-chain. Dead alternatives and their reasons: `docs/research/FINDINGS.md` section 8. Do not re-select the idea.
@@ -69,32 +69,32 @@ Options that were offered: TypeScript 7 + Biome (chosen; the Next.js team now pa
 
 **Recommendation [I]:** B for `oriel-account`, because the lien check must be unconditional and the interface is ours either way; reuse OZ verifier contracts or Smart Account Kit pieces for passkeys in Tier 1 where versions allow. What would flip it: if spike S4 shows wallets sign CAP-71 delegated auth only through the Smart Account Kit path, prefer A with a git pin.
 
-**Owner response:** waiting for Bagas. Until he confirms, ARCHITECTURE and SMART-CONTRACT stay marked DRAFT for the backend part.
+**Owner response:** Resolved by Bagas, 2026-12-18: **Option B** (custom `oriel-account` on `soroban-sdk = "=30.1.0"`, following official `delegate-auth` and `complex-account` patterns). Rationale: OZ `stellar-accounts 0.8.0` pins `soroban-sdk ^28` (incompatible with Protocol 30 / SDK 30.1.0) and the lien guard in `__check_auth` must be unconditional either way. Only flip to Option A (pinned OZ v30 git revision) if Spike S4 proves wallets can only sign CAP-71 delegated auth via Smart Account Kit.
 
-### D-06. Services language and tooling (to finalize with Bagas)
-**Recommendation [I]:** TypeScript on Node with `@stellar/stellar-sdk` for `services/keeper`, `services/relayer` and `services/agent`, sharing `packages/sdk` with the web app (one language, one SDK copy, one test runner); pnpm workspaces for TypeScript plus one Cargo workspace under `contracts/`; tests: `cargo test` with Soroban test utilities and property tests for pool math, Vitest for SDK and services, Playwright for the never-cut flow. **Alternative:** Rust services sharing contract types, at the cost of a second SDK surface and slower UI integration. **Owner response:** waiting for Bagas.
+### D-06. Services language and tooling (resolved)
+**Resolved by Bagas, 2026-12-18:** TypeScript on Node with `@stellar/stellar-sdk` for `services/keeper`, `services/relayer` and `services/agent`, sharing `packages/sdk` and `packages/contracts-client` with the web app; pnpm workspaces for TypeScript plus one Cargo workspace under `contracts/`; tests: `cargo test` with Soroban test utilities and property tests for pool math, Vitest for SDK and services, Playwright for the never-cut flow.
 
-### D-07. Lane owners for services
-**Recommendation [I]:** `services/agent` (MCP tools on top of the SDK) to Dylan, because it is the SDK's second consumer; `services/keeper` and `services/relayer` to Bagas, because they sign with operator keys and mirror contract rules. **Owner response:** confirm in the next Dylan and Bagas sync.
+### D-07. Lane owners for services (resolved)
+**Resolved by Bagas, 2026-12-18 (confirming Dylan's proposal):** `services/agent` (MCP tools on top of the SDK) to Dylan; `services/keeper` and `services/relayer` to Bagas.
 
 ### D-08. Repository workflow
 Dylan, 2026-12-18: foundation commits go directly on `main`; project skills in `.claude/skills/` are committed (not gitignored) so Bagas gets them on clone; the GitHub remote is added later by Dylan, who also invites Bagas (B-06).
 
-### D-09. Demo actors (to finalize with Bagas)
+### D-09. Demo actors (resolved)
 **Problem.** The demo needs a simulated issuer (NAV updates, holder authorization, test shares), a liquidator and a keeper, and judges must be able to press those buttons in the browser.
-**Recommendation [I]:** testnet-only keys generated by `scripts/` into a gitignored `.env.local`; the web app reaches them only through server-side Next.js route handlers under `apps/web/app/api/demo/`, which refuse to run unless `ORIEL_NETWORK=testnet` and `ORIEL_DEMO_MODE=1`. No secret reaches the browser bundle; owners always sign in their own wallet. **Alternative:** a small demo-actor service owned by Bagas, called by the app. **Owner response:** waiting for Dylan and Bagas.
+**Resolved by Bagas, 2026-12-18 (confirming Dylan's proposal):** testnet-only keys generated by `scripts/` into a gitignored `.env.local` (plus server-side helper functions in Lane B); the web app reaches them only through server-side Next.js route handlers under `apps/web/app/api/demo/`, which refuse to run unless `ORIEL_NETWORK=testnet`, `ORIEL_DEMO_MODE=1`, and operator token checks pass. No secret reaches the browser bundle; owners always sign in their own wallet.
 
-### D-10. Default parameters (to finalize with Bagas)
-Max LTV 85%, warning 87%, liquidation 90%, foreclosure discount 3%, foreclosure fee 1%, origination 0.25%, reserve factor 10%, rate base 2% / slope 6% / kink 80% / steep slope 60%, NAV max age 72 hours, NAV step limit 5% (override flag), guardian delay 10 minutes on testnet, clawback delay 24 hours. All [I] until measured. Note: the demo's second mark-down (0.9550 to 0.9000) is a 5.76% move and needs the override flag.
+### D-10. Default parameters (resolved)
+**Resolved by Bagas, 2026-12-18:** Confirmed v0 defaults: Max LTV 85%, warning 87%, liquidation 90%, foreclosure discount 3%, foreclosure fee 1%, origination 0.25%, reserve factor 10%, rate base 2% / slope 6% / kink 80% / steep slope 60%, NAV max age 72 hours, NAV step limit 5% (explicit `override_step` flag), guardian delay 10 minutes on testnet, clawback delay 24 hours. Note: the demo's second mark-down (0.9550 to 0.9000) is a 5.76% move and uses the explicit `override_step` flag.
 
 ### D-11. Branching after the foundation
-Resolved by Dylan, 2026-12-18. `main` holds checkpoint states (G2, G3, G5). `dev` is the integration branch. Each person may use short branches (`d/...`, `b/...`) and merge into `dev` when ready. No review or commit-size rules.
+Resolved by Dylan, 2026-12-18. `main` holds checkpoint states (G2, G3, G5) managed by Dylan. `dev` is the integration branch. Bagas uses standard prefixes (`feat/`, `fix/`, `chore/`, `docs/`, `test/`) branched off `dev` and merged back into `dev` when ready. No review or commit-size rules.
 
 ### D-12. Agent settings
 `AGENTS.md` carries two settings read by Dylan's agent tooling: `mode: hack` (focus on the demo path) and `max_agents: 3` (at most three parallel helpers). They change nothing in the code; anyone can ignore them.
 
-### D-13. Arming Autopilot during a live loan
-The lien policy refuses every policy change while a lien exists (`AccountLocked`), so in v0 Protect must be armed before `open_loan`, and the demo now does that. Option for Bagas: allow a narrow "tighten-only" change (add buffer, lower caps, never widen helper powers) during a live loan, with its own deny-rule tests. Recommendation [I]: keep v0 as is for Tier 0 and decide when F11 starts.
+### D-13. Arming Autopilot during a live loan (resolved)
+**Resolved by Bagas, 2026-12-18:** Keep strict v0 (`AccountLocked` refuses every policy change while a lien exists; Autopilot Protect is armed before `open_loan`) for Tier 0 and initial F11 so the `__check_auth` boundary stays minimal. Only revisit narrow "tighten-only" updates after G4 if spare schedule remains.
 
 ## BLOCKERS
 
@@ -104,8 +104,8 @@ The lien policy refuses every policy change while a lien exists (`AccountLocked`
 | B-02 | Payee chosen (Didit, tax form, Stellar address within 14 days) | Dylan | open | Payout after results | Dylan names the payee (LD-03) |
 | B-03 | Name check for "Oriel" (web, domains, X, trademarks) | Dylan | open | SH-06, SH-08 | Result of the 2026-12-18 refresh recorded in `docs/research/FINDINGS.md` section 11; Dylan decides (LD-03) |
 | B-04 | Spikes S1 to S3 pass (core design stands) | Bagas | open | LB-10 to LB-24, gate G1 | Spike evidence rows below and in SMART-CONTRACT.md (LB-02 to LB-04) |
-| B-05 | Bagas confirms D-05 and D-06 | Bagas | open | LB-10, LB-24, gate G0 | Bagas edits D-05 and D-06 here (LB-06) |
-| B-06 | GitHub remote created and Bagas invited | Dylan | open | Every push from either lane | Dylan adds the remote and invites Bagas (LD-02) |
+| B-05 | Bagas confirms D-05 and D-06 | Bagas | resolved | LB-10, LB-24, gate G0 | 2026-12-18: Bagas confirmed D-05 Option B, D-06 TS+pnpm+Cargo, D-07, D-09, D-10, D-13 |
+| B-06 | GitHub remote created and Bagas invited | Dylan | resolved | Every push from either lane | 2026-12-18: Bagas cloned `origin` (`Dylansius11/oriel`) and pushed Lane B onboarding to `dev` |
 
 ### B-01. Bagas's age
 Every team member must be 18 or older and of age of majority [V, rules S4]. Dylan is over 18 [V]. Bagas's age is unconfirmed. Does not block building; blocks submitting with him named.
@@ -127,10 +127,10 @@ The ideation plan set the go or no-go gate for 2026-12-18, but no spike has run 
 | S4 | not run | | |
 
 ### B-05. Bagas's stack confirmation
-Bagas reads D-05 and D-06 and the SMART-CONTRACT options section, then writes his choice and date here. The recommendation is not an approval.
+Resolved by Bagas, 2026-12-18: confirmed D-05 Option B (custom `oriel-account` on `soroban-sdk = "=30.1.0"`), D-06 (TypeScript on Node + pnpm workspaces + one Cargo workspace under `contracts/`), D-07, D-09, D-10, and D-13.
 
 ### B-06. Remote and access
-No remote exists yet. Dylan creates the GitHub repository, adds it as `origin`, and invites Bagas. Agents never push.
+Resolved 2026-12-18: GitHub remote `Dylansius11/oriel` created by Dylan; Bagas verified clone access and synced `dev`.
 
 ## Interface change log
 
@@ -139,3 +139,4 @@ Bagas records every change to the contract interface here, in the same commit as
 | Date | Version | Change | Affected SDK functions |
 | --- | --- | --- | --- |
 | 2026-12-18 | v0 draft | Initial interface published as a recommendation | all |
+| 2026-12-18 | v0 | Confirmed by Bagas (G0): D-05 Option B, D-10 defaults, no ABI changes from v0 draft | all (unchanged) |

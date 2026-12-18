@@ -80,7 +80,7 @@ Owned paths: `contracts/`, `scripts/`, `deployments/`, `packages/contracts-clien
 
 | | Id | Task | After | Done when |
 | --- | --- | --- | --- | --- |
-| [ ] | LB-01 | Toolchain and testnet identities per INTEGRATIONS.md (Rust, `wasm32v1-none` target, Stellar CLI 30.1.0, funded testnet keys kept outside the repo) | | `stellar --version` and `cargo --version` recorded; test account funded via Friendbot |
+| [x] | LB-01 | Toolchain and testnet identities per INTEGRATIONS.md (Rust, `wasm32v1-none` target, Stellar CLI 30.1.0, funded testnet keys kept outside the repo) | | [V 2026-12-18] Windows x86_64 MSVC: `rustc 1.96.0`, `cargo 1.96.0`, target `wasm32v1-none`, `stellar 30.1.0 (91ab0ef30c)` (SHA256 verified); RPC/Horizon testnet protocol 30 healthy; 7 CLI keys in `~/.config/stellar` funded 10,000 XLM each via Friendbot (`deployer`: `GBYLPY...WGH6W`, `issuer`: `GAE6AR...JIVFO`, `alice`: `GBUI2Z...KUWBI`, `lp`: `GBTRW6...SHMQP`, `liquidator`: `GCUTWV...FZVI5`, `keeper`: `GDCTCC...XTGEZ`, `lookalike-issuer`: `GB6HRE...Z4EL3`) |
 | [ ] | LB-02 | **S1** contract address holds an allowlisted asset; issuer authorizes an address before deployment | LB-01 | Shares visible in a contract balance; tx hashes in B-04 |
 | [ ] | LB-03 | **S2** account `__check_auth` refuses a transfer of that asset with our error; cross-contract read works | LB-02 | Owner-signed transfer refused with `LienActive`; refusal visible on-chain or explained |
 | [ ] | LB-04 | **S3** account releases its own shares to a liquidator while S2 blocks everyone else | LB-03 | Release succeeds when called by the market stand-in, fails otherwise |
