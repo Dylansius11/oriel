@@ -1,6 +1,4 @@
-use soroban_sdk::{
-    contractclient, contracterror, contracttype, Address, Env, String, I256,
-};
+use soroban_sdk::{contractclient, contracterror, contracttype, Address, Env, String, I256};
 
 pub const T_SCALE: i128 = 10_000_000; // 10^7 token/NAV base units
 pub const BPS_DENOM: i128 = 10_000; // 100.00%
@@ -241,7 +239,8 @@ pub trait FactoryInterface {
 
 #[contractclient(name = "AccountClient")]
 pub trait AccountInterface {
-    fn register_lien(env: Env, market: Address, asset: Address, loan_id: u64, amount: i128) -> Lien;
+    fn register_lien(env: Env, market: Address, asset: Address, loan_id: u64, amount: i128)
+        -> Lien;
     fn release_lien(env: Env, market: Address, asset: Address, loan_id: u64, amount: i128) -> i128;
     fn release_to_liquidator(
         env: Env,

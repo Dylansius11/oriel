@@ -1,7 +1,10 @@
 extern crate std;
 
-use crate::math::{compute_foreclosure, debt_due, i256, lp_nav_num, u_scale};
-use crate::tests::{default_asset_config, default_params, TestAccount, TestAccountClient, TestFactory, TestFactoryClient, TestNavFeed, TestNavFeedClient};
+use crate::math::{compute_foreclosure, debt_due, i256, lp_nav_num, u_scale, ForeclosureInput};
+use crate::tests::{
+    default_asset_config, default_params, TestAccount, TestAccountClient, TestFactory,
+    TestFactoryClient, TestNavFeed, TestNavFeedClient,
+};
 use crate::types::{
     CollateralMode, Lien, MarketInit, MarketKey, Pool, RepayMode, MAX_AMOUNT, R_SCALE, T_SCALE,
 };
@@ -276,7 +279,8 @@ fn accounting_fuzz_stateful_pool_and_multi_loan_conservation() {
                 market.repay_and_close(&lid, acct, &5_000_000_0000000);
             }
         }
-        prev_index = assert_pool_invariants(&env, &market_id, &stable, &fund, &accounts, prev_index);
+        prev_index =
+            assert_pool_invariants(&env, &market_id, &stable, &fund, &accounts, prev_index);
 
         for lp in [&lp1, &lp2] {
             let bal = market.lp_balance(lp);
@@ -301,8 +305,8 @@ fn foreclosure_math_fuzz_minimality_and_waterfall() {
 
     for _ in 0..400 {
         let debt_target = match rng.next_u64() % 4 {
-            0 => rng.range(1, 10_000),                           // dust
-            1 => rng.range(10_000_0000000, 1_000_000_0000000),   // medium
+            0 => rng.range(1, 10_000),                             // dust
+            1 => rng.range(10_000_0000000, 1_000_000_0000000),     // medium
             2 => rng.range(1_000_000_0000000, 50_000_000_0000000), // large
             _ => rng.range(100_0000000, 5_000_000_0000000),
         };
@@ -320,21 +324,23 @@ fn foreclosure_math_fuzz_minimality_and_waterfall() {
         let discount_bps = rng.range(0, 2000) as u32;
         let fee_bps = rng.range(0, 1000) as u32;
         let effective = match rng.next_u64() % 4 {
-            0 => 0,                                               // full clawback
-            1 => rng.range(1, 500_000_0000000),                   // often capped
-            _ => rng.range(100_000_0000000, 20_000_000_0000000),  // often uncapped
+            0 => 0,                                              // full clawback
+            1 => rng.range(1, 500_000_0000000),                  // often capped
+            _ => rng.range(100_000_0000000, 20_000_000_0000000), // often uncapped
         };
         let existing_res = i256(&env, rng.range(0, 500_000_0000000)).mul(&u_sc);
 
         let rec = compute_foreclosure(
             &env,
-            loan_units,
-            index,
-            effective,
-            nav,
-            discount_bps,
-            fee_bps,
-            &existing_res,
+            &ForeclosureInput {
+                loan_units,
+                index,
+                effective,
+                nav,
+                discount_bps,
+                fee_bps,
+                existing_reserve_num: &existing_res,
+            },
         )
         .unwrap();
 
@@ -353,8 +359,8 @@ fn foreclosure_math_fuzz_minimality_and_waterfall() {
             assert_eq!(rec.lp_loss_num, zero);
             if rec.shares_sold > 0 {
                 // Selling 1 fewer share base unit must yield strictly less than payoff
-                let prev_proceeds = i256(&env, rec.shares_sold - 1)
-                    .mul(&i256(&env, rec.price_to_liquidator));
+                let prev_proceeds =
+                    i256(&env, rec.shares_sold - 1).mul(&i256(&env, rec.price_to_liquidator));
                 assert!(prev_proceeds < i256(&env, payoff).mul(&i256(&env, T_SCALE)));
             }
         } else if rec.bad_debt > 0 {

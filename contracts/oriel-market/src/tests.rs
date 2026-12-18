@@ -1,5 +1,7 @@
 use super::*;
-use crate::types::{AssetConfig, Lien, MarketError, MarketInit, NavReading, Params, T_SCALE};
+use crate::types::{
+    AssetConfig, CloseReason, Lien, LoanState, MarketError, MarketInit, NavReading, Params, T_SCALE,
+};
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, IssuerFlags, Ledger},
@@ -199,10 +201,7 @@ fn registry_issuer_pinning_and_pool_book() {
     // Lookalike token (same code, wrong issuer/contract) rejected with UnknownIssuer (#300)
     let bad_cfg = default_asset_config(&env, lookalike.clone(), other.clone(), feed_id.clone());
     assert_eq!(
-        market
-            .try_set_asset(&admin, &bad_cfg)
-            .unwrap_err()
-            .unwrap(),
+        market.try_set_asset(&admin, &bad_cfg).unwrap_err().unwrap(),
         MarketError::UnknownIssuer
     );
     let bad_quote = market.quote_loan(&lookalike, &1_200_000_0000000, &1_000_000_0000000);
@@ -258,7 +257,10 @@ fn registry_issuer_pinning_and_pool_book() {
     let out = market.withdraw(&lp, &500_000_0000000, &500_000_0000000);
     assert_eq!(out, 500_000_0000000);
     assert_eq!(market.lp_balance(&lp), 1_000_000_0000000);
-    assert_eq!(TokenClient::new(&env, &stable).balance(&lp), 1_000_000_0000000);
+    assert_eq!(
+        TokenClient::new(&env, &stable).balance(&lp),
+        1_000_000_0000000
+    );
 
     // Withdraw more than LP holds -> LpSharesLow (#316)
     assert_eq!(
@@ -411,12 +413,7 @@ fn worked_example_full_lifecycle_and_foreclosure() {
     );
 
     // 3. Repay 20,000 -> debt = 982,500.1146314, LTV = 8573 bps, state = Open, rate = 593 bps
-    let rep = market.repay(
-        &loan_id,
-        &f.account,
-        &20_000_0000000,
-        &RepayMode::Ordinary,
-    );
+    let rep = market.repay(&loan_id, &f.account, &20_000_0000000, &RepayMode::Ordinary);
     assert_eq!(rep.paid, 20_000_0000000);
     assert_eq!(rep.debt_remaining, 982_500_1146314);
     assert!(!rep.closed);
@@ -457,7 +454,9 @@ fn worked_example_full_lifecycle_and_foreclosure() {
     // Liquidator received exact sold shares, residual stayed in Alice's Oriel account, lien cleared
     assert_eq!(fund_tok.balance(&f.liquidator), 1_136_684_1096626);
     assert_eq!(fund_tok.balance(&f.account), 63_315_8903374);
-    assert!(TestAccountClient::new(&f.env, &f.account).liens(&f.fund).is_none());
+    assert!(TestAccountClient::new(&f.env, &f.account)
+        .liens(&f.fund)
+        .is_none());
     assert_eq!(market.active_loan(&f.account), None);
     let closed_loan = market.get_loan(&loan_id);
     assert_eq!(closed_loan.close_reason, CloseReason::Foreclosed);
@@ -483,6 +482,9 @@ fn adjustments_repay_and_close_and_stale_or_frozen_exit() {
 
     // Open with 1,000,000 pledged (leaving 200,000 free in account), draw 500,000
     let loan_id = market.open_loan(&f.account, &f.fund, &1_000_000_0000000, &500_000_0000000);
+    let open_auths = f.env.auths();
+    assert_eq!(open_auths.len(), 1);
+    assert_eq!(open_auths[0].0, f.account);
     // Second loan on same account rejected (#311 LoanAlreadyOpen)
     assert_eq!(
         market
@@ -495,6 +497,7 @@ fn adjustments_repay_and_close_and_stale_or_frozen_exit() {
     // borrow_more 100,000 -> total debt = 501,250 + 100,250 = 601,500
     let debt_after = market.borrow_more(&loan_id, &100_000_0000000);
     assert_eq!(debt_after, 601_500_0000000);
+    assert_eq!(f.env.auths()[0].0, f.account);
 
     // release_collateral 200,000 -> 800,000 pledged (LTV = 601.5k / 800k = 75.18% <= 85%)
     let rem_pledge = market.release_collateral(&loan_id, &200_000_0000000);
@@ -558,7 +561,9 @@ fn adjustments_repay_and_close_and_stale_or_frozen_exit() {
     let closed = market.repay_and_close(&loan_id, &f.account, &700_000_0000000);
     assert!(closed.closed);
     assert_eq!(closed.debt_remaining, 0);
-    assert!(TestAccountClient::new(&f.env, &f.account).liens(&f.fund).is_none());
+    assert!(TestAccountClient::new(&f.env, &f.account)
+        .liens(&f.fund)
+        .is_none());
     assert_eq!(market.active_loan(&f.account), None);
     assert_eq!(
         market.try_borrow_more(&loan_id, &100).unwrap_err().unwrap(),
@@ -577,13 +582,15 @@ fn bad_debt_waterfall_and_zero_collateral_foreclosure() {
     let existing_res = math::i256(&env_m, 25_000_0000000).mul(&u_sc);
     let rec = math::compute_foreclosure(
         &env_m,
-        980_000_0000000 * R_SCALE,
-        R_SCALE,
-        1_000_000_0000000,
-        9_000_000,
-        300,
-        100,
-        &existing_res,
+        &math::ForeclosureInput {
+            loan_units: 980_000_0000000 * R_SCALE,
+            index: R_SCALE,
+            effective: 1_000_000_0000000,
+            nav: 9_000_000,
+            discount_bps: 300,
+            fee_bps: 100,
+            existing_reserve_num: &existing_res,
+        },
     )
     .unwrap();
     assert_eq!(rec.shares_sold, 1_000_000_0000000);
@@ -591,8 +598,14 @@ fn bad_debt_waterfall_and_zero_collateral_foreclosure() {
     assert_eq!(rec.proceeds, 873_000_0000000);
     assert_eq!(rec.bad_debt, 107_000_0000000);
     assert_eq!(rec.fee_collected, 0);
-    assert_eq!(rec.reserve_loss_num, math::i256(&env_m, 25_000_0000000).mul(&u_sc));
-    assert_eq!(rec.lp_loss_num, math::i256(&env_m, 82_000_0000000).mul(&u_sc));
+    assert_eq!(
+        rec.reserve_loss_num,
+        math::i256(&env_m, 25_000_0000000).mul(&u_sc)
+    );
+    assert_eq!(
+        rec.lp_loss_num,
+        math::i256(&env_m, 82_000_0000000).mul(&u_sc)
+    );
 
     // 2. End-to-end contract bad-debt & zero-collateral clawback foreclosure
     let f = setup_full();
@@ -613,11 +626,17 @@ fn bad_debt_waterfall_and_zero_collateral_foreclosure() {
     assert_eq!(h.ltv_bps, u32::MAX);
 
     let r0 = market.foreclose(&loan_id, &f.liquidator);
+    let foreclose_auths = f.env.auths();
+    assert_eq!(foreclose_auths.len(), 1);
+    assert_eq!(foreclose_auths[0].0, f.liquidator);
     assert_eq!(r0.shares_sold, 0);
     assert_eq!(r0.proceeds, 0);
     assert_eq!(r0.bad_debt, 1_002_500_0000000);
     assert_eq!(r0.fee_collected, 0);
-    assert_eq!(market.get_loan(&loan_id).close_reason, CloseReason::ForeclosedBadDebt);
+    assert_eq!(
+        market.get_loan(&loan_id).close_reason,
+        CloseReason::ForeclosedBadDebt
+    );
 
     // Reserves absorbed 2,500 (now 0); LP assets absorbed 1,000,000 (1,500,000 -> 500,000)
     let pv = market.pool_state();

@@ -4,6 +4,17 @@ use crate::types::{
 };
 use soroban_sdk::{Env, I256};
 
+/// Grouped inputs for foreclosure calculation (avoids long positional argument lists).
+pub struct ForeclosureInput<'a> {
+    pub loan_units: i128,
+    pub index: i128,
+    pub effective: i128,
+    pub nav: i128,
+    pub discount_bps: u32,
+    pub fee_bps: u32,
+    pub existing_reserve_num: &'a I256,
+}
+
 #[inline]
 pub fn i256(env: &Env, v: i128) -> I256 {
     I256::from_i128(env, v)
@@ -15,6 +26,21 @@ pub fn u_scale(env: &Env) -> I256 {
     r.mul(&r)
 }
 
+#[inline]
+fn checked_add(a: &I256, b: &I256) -> Result<I256, MarketError> {
+    a.checked_add(b).ok_or(MarketError::ArithmeticLimit)
+}
+
+#[inline]
+fn checked_sub(a: &I256, b: &I256) -> Result<I256, MarketError> {
+    a.checked_sub(b).ok_or(MarketError::ArithmeticLimit)
+}
+
+#[inline]
+fn checked_mul(a: &I256, b: &I256) -> Result<I256, MarketError> {
+    a.checked_mul(b).ok_or(MarketError::ArithmeticLimit)
+}
+
 pub fn ceil_div(env: &Env, n: &I256, d: &I256) -> Result<I256, MarketError> {
     let zero = i256(env, 0);
     if *d <= zero || *n < zero {
@@ -23,10 +49,12 @@ pub fn ceil_div(env: &Env, n: &I256, d: &I256) -> Result<I256, MarketError> {
     if *n == zero {
         return Ok(zero);
     }
-    let q = n.div(d);
-    let rem = n.rem_euclid(d);
+    let q = n.checked_div(d).ok_or(MarketError::ArithmeticLimit)?;
+    let rem = n
+        .checked_rem_euclid(d)
+        .ok_or(MarketError::ArithmeticLimit)?;
     if rem > zero {
-        Ok(q.add(&i256(env, 1)))
+        checked_add(&q, &i256(env, 1))
     } else {
         Ok(q)
     }
@@ -37,12 +65,12 @@ pub fn floor_div(env: &Env, n: &I256, d: &I256) -> Result<I256, MarketError> {
     if *d <= zero || *n < zero {
         return Err(MarketError::ArithmeticLimit);
     }
-    Ok(n.div(d))
+    n.checked_div(d).ok_or(MarketError::ArithmeticLimit)
 }
 
 pub fn to_i128_bounded(v: &I256, max_bound: i128) -> Result<i128, MarketError> {
     let raw = v.to_i128().ok_or(MarketError::ArithmeticLimit)?;
-    if raw < 0 || raw > max_bound {
+    if !(0..=max_bound).contains(&raw) {
         return Err(MarketError::ArithmeticLimit);
     }
     Ok(raw)
@@ -74,38 +102,39 @@ pub fn compute_rate_bps(
 ) -> Result<(u32, u32), MarketError> {
     let zero = i256(env, 0);
     let u_sc = u_scale(env);
-    let d_num = i256(env, debt_units).mul(&i256(env, index));
-    let denom = i256(env, cash).mul(&u_sc).add(&d_num);
+    let d_num = checked_mul(&i256(env, debt_units), &i256(env, index))?;
+    let cash_num = checked_mul(&i256(env, cash), &u_sc)?;
+    let denom = checked_add(&cash_num, &d_num)?;
     if denom == zero || d_num == zero {
         return Ok((0, params.base_bps));
     }
 
     let b = i256(env, BPS_DENOM);
-    let util_i256 = floor_div(env, &d_num.mul(&b), &denom)?;
+    let util_i256 = floor_div(env, &checked_mul(&d_num, &b)?, &denom)?;
     let util_bps = util_i256
         .to_i128()
         .map(|v| v.clamp(0, BPS_DENOM) as u32)
         .unwrap_or(BPS_DENOM as u32);
 
-    let kink = i256(env, params.kink_bps as i128);
-    let slope1 = i256(env, params.slope1_bps as i128);
-    let slope2 = i256(env, params.slope2_bps as i128);
+    let kink = i256(env, i128::from(params.kink_bps));
+    let slope1 = i256(env, i128::from(params.slope1_bps));
+    let slope2 = i256(env, i128::from(params.slope2_bps));
 
-    let lhs = d_num.mul(&b);
-    let rhs = denom.mul(&kink);
+    let lhs = checked_mul(&d_num, &b)?;
+    let rhs = checked_mul(&denom, &kink)?;
 
     let variable_bps_i256 = if lhs <= rhs {
-        // u <= k: ceil(slope1 * D / denom)
-        ceil_div(env, &slope1.mul(&d_num), &denom)?
+        ceil_div(env, &checked_mul(&slope1, &d_num)?, &denom)?
     } else {
-        // u > k: ceil((slope1 * kink * denom + slope2 * (D * B - denom * kink)) / (B * denom))
-        let excess = lhs.sub(&rhs);
-        let num = slope1.mul(&kink).mul(&denom).add(&slope2.mul(&excess));
-        let den = b.mul(&denom);
+        let excess = checked_sub(&lhs, &rhs)?;
+        let term1 = checked_mul(&checked_mul(&slope1, &kink)?, &denom)?;
+        let term2 = checked_mul(&slope2, &excess)?;
+        let num = checked_add(&term1, &term2)?;
+        let den = checked_mul(&b, &denom)?;
         ceil_div(env, &num, &den)?
     };
 
-    let variable_bps = to_i128_bounded(&variable_bps_i256, u32::MAX as i128)? as u32;
+    let variable_bps = to_i128_bounded(&variable_bps_i256, i128::from(u32::MAX))? as u32;
     let total_rate = params
         .base_bps
         .checked_add(variable_bps)
@@ -120,10 +149,9 @@ pub fn accrue_virtual(
     params: &Params,
     now: u64,
 ) -> Result<Pool, MarketError> {
-    if now < pool.last_accrual {
-        return Err(MarketError::ArithmeticLimit);
-    }
-    let dt = now - pool.last_accrual;
+    let dt = now
+        .checked_sub(pool.last_accrual)
+        .ok_or(MarketError::ArithmeticLimit)?;
     if dt == 0 {
         return Ok(pool.clone());
     }
@@ -132,22 +160,30 @@ pub fn accrue_virtual(
     next.last_accrual = now;
 
     if pool.debt_units > 0 && pool.rate_bps > 0 {
-        let num = i256(env, pool.index)
-            .mul(&i256(env, pool.rate_bps as i128))
-            .mul(&i256(env, dt as i128));
-        let den = i256(env, BPS_DENOM).mul(&i256(env, YEAR_SECS));
+        let num = checked_mul(
+            &checked_mul(
+                &i256(env, pool.index),
+                &i256(env, i128::from(pool.rate_bps)),
+            )?,
+            &i256(env, i128::from(dt)),
+        )?;
+        let den = checked_mul(&i256(env, BPS_DENOM), &i256(env, YEAR_SECS))?;
         let delta_idx = ceil_div(env, &num, &den)?;
-        let new_index = to_i128_bounded(&i256(env, pool.index).add(&delta_idx), MAX_INDEX)?;
+        let new_index =
+            to_i128_bounded(&checked_add(&i256(env, pool.index), &delta_idx)?, MAX_INDEX)?;
 
-        let delta_d = i256(env, pool.debt_units).mul(&i256(env, new_index - pool.index));
+        let idx_diff = new_index
+            .checked_sub(pool.index)
+            .ok_or(MarketError::ArithmeticLimit)?;
+        let delta_d = checked_mul(&i256(env, pool.debt_units), &i256(env, idx_diff))?;
         let res_add = ceil_div(
             env,
-            &delta_d.mul(&i256(env, params.reserve_bps as i128)),
+            &checked_mul(&delta_d, &i256(env, i128::from(params.reserve_bps)))?,
             &i256(env, BPS_DENOM),
         )?;
 
         next.index = new_index;
-        next.reserve_num = pool.reserve_num.add(&res_add);
+        next.reserve_num = checked_add(&pool.reserve_num, &res_add)?;
     }
 
     let (_, new_rate) = compute_rate_bps(env, next.cash, next.debt_units, next.index, params)?;
@@ -171,7 +207,7 @@ pub fn available_cash(env: &Env, pool: &Pool) -> Result<i128, MarketError> {
     let u_sc = u_scale(env);
     let res_ceil = ceil_div(env, &pool.reserve_num, &u_sc)?;
     let res_ceil_i128 = to_i128_bounded(&res_ceil, MAX_AMOUNT)?;
-    Ok((pool.cash - res_ceil_i128).max(0))
+    Ok(pool.cash.saturating_sub(res_ceil_i128).max(0))
 }
 
 pub fn build_pool_view(
@@ -181,7 +217,7 @@ pub fn build_pool_view(
     as_of: u64,
 ) -> Result<PoolView, MarketError> {
     let u_sc = u_scale(env);
-    let d_num = i256(env, pool.debt_units).mul(&i256(env, pool.index));
+    let d_num = checked_mul(&i256(env, pool.debt_units), &i256(env, pool.index))?;
     let borrows = to_i128_bounded(&ceil_div(env, &d_num, &u_sc)?, MAX_AMOUNT)?;
     let reserves = to_i128_bounded(&floor_div(env, &pool.reserve_num, &u_sc)?, MAX_AMOUNT)?;
     let nav_num = lp_nav_num(env, pool);
@@ -209,38 +245,38 @@ pub fn debt_due(env: &Env, loan_units: i128, index: i128) -> Result<i128, Market
         return Ok(0);
     }
     let u_sc = u_scale(env);
-    let num = i256(env, loan_units).mul(&i256(env, index));
+    let num = checked_mul(&i256(env, loan_units), &i256(env, index))?;
     to_i128_bounded(&ceil_div(env, &num, &u_sc)?, MAX_AMOUNT)
 }
 
 pub fn origination_fee(env: &Env, draw: i128, origination_bps: u32) -> Result<i128, MarketError> {
-    if draw <= 0 || draw > MAX_AMOUNT {
+    if !(1..=MAX_AMOUNT).contains(&draw) {
         return Err(MarketError::InvalidAmount);
     }
-    let num = i256(env, draw).mul(&i256(env, origination_bps as i128));
+    let num = checked_mul(&i256(env, draw), &i256(env, i128::from(origination_bps)))?;
     to_i128_bounded(&ceil_div(env, &num, &i256(env, BPS_DENOM))?, MAX_AMOUNT)
 }
 
 pub fn mint_debt_units(env: &Env, gross_debt: i128, index: i128) -> Result<i128, MarketError> {
-    if gross_debt <= 0 || gross_debt > MAX_AMOUNT {
+    if !(1..=MAX_AMOUNT).contains(&gross_debt) {
         return Err(MarketError::ArithmeticLimit);
     }
     let u_sc = u_scale(env);
-    let num = i256(env, gross_debt).mul(&u_sc);
+    let num = checked_mul(&i256(env, gross_debt), &u_sc)?;
     to_i128_bounded(&ceil_div(env, &num, &i256(env, index))?, MAX_DEBT_UNITS)
 }
 
 pub fn burn_debt_units_partial(env: &Env, paid: i128, index: i128) -> Result<i128, MarketError> {
     let u_sc = u_scale(env);
-    let num = i256(env, paid).mul(&u_sc);
+    let num = checked_mul(&i256(env, paid), &u_sc)?;
     to_i128_bounded(&floor_div(env, &num, &i256(env, index))?, MAX_DEBT_UNITS)
 }
 
 pub fn collateral_value(env: &Env, effective: i128, nav: i128) -> Result<i128, MarketError> {
-    if effective < 0 || effective > MAX_AMOUNT || nav <= 0 || nav > MAX_AMOUNT {
+    if !(0..=MAX_AMOUNT).contains(&effective) || !(1..=MAX_AMOUNT).contains(&nav) {
         return Err(MarketError::ArithmeticLimit);
     }
-    let num = i256(env, effective).mul(&i256(env, nav));
+    let num = checked_mul(&i256(env, effective), &i256(env, nav))?;
     to_i128_bounded(&floor_div(env, &num, &i256(env, T_SCALE))?, MAX_AMOUNT)
 }
 
@@ -251,10 +287,12 @@ pub fn ltv_bps_display(env: &Env, debt: i128, value: i128) -> u32 {
     if value <= 0 {
         return u32::MAX;
     }
-    let num = i256(env, debt).mul(&i256(env, BPS_DENOM));
+    let Ok(num) = checked_mul(&i256(env, debt), &i256(env, BPS_DENOM)) else {
+        return u32::MAX;
+    };
     match floor_div(env, &num, &i256(env, value)) {
         Ok(q) => match q.to_i128() {
-            Some(v) if v >= 0 && v <= u32::MAX as i128 => v as u32,
+            Some(v) if (0..=i128::from(u32::MAX)).contains(&v) => v as u32,
             _ => u32::MAX,
         },
         Err(_) => u32::MAX,
@@ -263,7 +301,7 @@ pub fn ltv_bps_display(env: &Env, debt: i128, value: i128) -> u32 {
 
 pub fn check_ltv_le(env: &Env, debt: i128, value: i128, limit_bps: u32) -> bool {
     let lhs = i256(env, debt).mul(&i256(env, BPS_DENOM));
-    let rhs = i256(env, value).mul(&i256(env, limit_bps as i128));
+    let rhs = i256(env, value).mul(&i256(env, i128::from(limit_bps)));
     lhs <= rhs
 }
 
@@ -272,7 +310,7 @@ pub fn check_ltv_ge(env: &Env, debt: i128, value: i128, limit_bps: u32) -> bool 
         return false;
     }
     let lhs = i256(env, debt).mul(&i256(env, BPS_DENOM));
-    let rhs = i256(env, value).mul(&i256(env, limit_bps as i128));
+    let rhs = i256(env, value).mul(&i256(env, i128::from(limit_bps)));
     lhs >= rhs
 }
 
@@ -289,13 +327,13 @@ pub fn liquidation_nav(
     }
     let q = floor_div(
         env,
-        &i256(env, debt).mul(&i256(env, BPS_DENOM)),
-        &i256(env, liquidation_bps as i128),
+        &checked_mul(&i256(env, debt), &i256(env, BPS_DENOM))?,
+        &i256(env, i128::from(liquidation_bps)),
     )?;
-    let num = q
-        .add(&i256(env, 1))
-        .mul(&i256(env, T_SCALE))
-        .sub(&i256(env, 1));
+    let num = checked_sub(
+        &checked_mul(&checked_add(&q, &i256(env, 1))?, &i256(env, T_SCALE))?,
+        &i256(env, 1),
+    )?;
     let nav = floor_div(env, &num, &i256(env, effective))?;
     to_i128_bounded(&nav, MAX_AMOUNT)
 }
@@ -313,13 +351,13 @@ pub fn compute_max_draw(
     }
     let max_gross = floor_div(
         env,
-        &i256(env, value).mul(&i256(env, max_ltv_bps as i128)),
+        &checked_mul(&i256(env, value), &i256(env, i128::from(max_ltv_bps)))?,
         &i256(env, BPS_DENOM),
     )?;
     let max_draw_by_ltv = floor_div(
         env,
-        &max_gross.mul(&i256(env, BPS_DENOM)),
-        &i256(env, BPS_DENOM + origination_bps as i128),
+        &checked_mul(&max_gross, &i256(env, BPS_DENOM))?,
+        &i256(env, BPS_DENOM + i128::from(origination_bps)),
     )?;
     let mut candidate = to_i128_bounded(&max_draw_by_ltv, MAX_AMOUNT)?.min(avail_cash);
     while candidate > 0 {
@@ -339,27 +377,22 @@ pub fn compute_max_draw(
     Ok(0)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn compute_foreclosure(
     env: &Env,
-    loan_units: i128,
-    index: i128,
-    effective: i128,
-    nav: i128,
-    discount_bps: u32,
-    fee_bps: u32,
-    existing_reserve_num: &I256,
+    input: &ForeclosureInput<'_>,
 ) -> Result<ForeclosureReceipt, MarketError> {
-    let debt = debt_due(env, loan_units, index)?;
+    let debt = debt_due(env, input.loan_units, input.index)?;
     let fee_due = to_i128_bounded(
         &ceil_div(
             env,
-            &i256(env, debt).mul(&i256(env, fee_bps as i128)),
+            &checked_mul(&i256(env, debt), &i256(env, i128::from(input.fee_bps)))?,
             &i256(env, BPS_DENOM),
         )?,
         MAX_AMOUNT,
     )?;
-    let payoff = debt.checked_add(fee_due).ok_or(MarketError::ArithmeticLimit)?;
+    let payoff = debt
+        .checked_add(fee_due)
+        .ok_or(MarketError::ArithmeticLimit)?;
     if payoff > MAX_AMOUNT {
         return Err(MarketError::ArithmeticLimit);
     }
@@ -367,7 +400,10 @@ pub fn compute_foreclosure(
     let price_to_liq = to_i128_bounded(
         &floor_div(
             env,
-            &i256(env, nav).mul(&i256(env, BPS_DENOM - discount_bps as i128)),
+            &checked_mul(
+                &i256(env, input.nav),
+                &i256(env, BPS_DENOM - i128::from(input.discount_bps)),
+            )?,
             &i256(env, BPS_DENOM),
         )?,
         MAX_AMOUNT,
@@ -379,18 +415,21 @@ pub fn compute_foreclosure(
     let shares_needed = to_i128_bounded(
         &ceil_div(
             env,
-            &i256(env, payoff).mul(&i256(env, T_SCALE)),
+            &checked_mul(&i256(env, payoff), &i256(env, T_SCALE))?,
             &i256(env, price_to_liq),
         )?,
         MAX_AMOUNT,
     )?;
-    let shares_sold = effective.min(shares_needed);
-    let shares_unsold = effective - shares_sold;
+    let shares_sold = input.effective.min(shares_needed);
+    let shares_unsold = input
+        .effective
+        .checked_sub(shares_sold)
+        .ok_or(MarketError::ArithmeticLimit)?;
 
     let raw_proceeds = to_i128_bounded(
         &ceil_div(
             env,
-            &i256(env, shares_sold).mul(&i256(env, price_to_liq)),
+            &checked_mul(&i256(env, shares_sold), &i256(env, price_to_liq))?,
             &i256(env, T_SCALE),
         )?,
         MAX_AMOUNT,
@@ -398,22 +437,26 @@ pub fn compute_foreclosure(
     let proceeds = payoff.min(raw_proceeds);
 
     let debt_paid = debt.min(proceeds);
-    let fee_collected = proceeds - debt_paid;
-    let bad_debt = debt - debt_paid;
+    let fee_collected = proceeds
+        .checked_sub(debt_paid)
+        .ok_or(MarketError::ArithmeticLimit)?;
+    let bad_debt = debt
+        .checked_sub(debt_paid)
+        .ok_or(MarketError::ArithmeticLimit)?;
 
     let u_sc = u_scale(env);
-    let erased_debt_num = i256(env, loan_units).mul(&i256(env, index));
-    let debt_paid_num = i256(env, debt_paid).mul(&u_sc);
+    let erased_debt_num = checked_mul(&i256(env, input.loan_units), &i256(env, input.index))?;
+    let debt_paid_num = checked_mul(&i256(env, debt_paid), &u_sc)?;
     let zero = i256(env, 0);
 
     let (reserve_loss_num, lp_loss_num) = if erased_debt_num > debt_paid_num {
-        let shortfall = erased_debt_num.sub(&debt_paid_num);
-        let res_loss = if *existing_reserve_num < shortfall {
-            existing_reserve_num.clone()
+        let shortfall = checked_sub(&erased_debt_num, &debt_paid_num)?;
+        let res_loss = if *input.existing_reserve_num < shortfall {
+            input.existing_reserve_num.clone()
         } else {
             shortfall.clone()
         };
-        let lp_loss = shortfall.sub(&res_loss);
+        let lp_loss = checked_sub(&shortfall, &res_loss)?;
         (res_loss, lp_loss)
     } else {
         (zero.clone(), zero)
