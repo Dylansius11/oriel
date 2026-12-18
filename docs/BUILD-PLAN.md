@@ -70,7 +70,7 @@ gantt
 - [x] Project skills installed and committed, `skills-lock.json`.
 - [x] `CLAUDE.md` shared working guide.
 - [x] First prior-art refresh and name check (FINDINGS section 11; name decision is B-03).
-- [ ] Dylan locks PRD scope.
+- [x] Dylan locks PRD scope (2026-12-19).
 
 ## Lane B: Bagas (contracts, scripts, keeper)
 
@@ -111,17 +111,17 @@ Owned paths: `contracts/`, `scripts/`, `deployments/`, `packages/contracts-clien
 | [x] | LB-23 | Demo actor keys and server-side helpers for D-09 (issuer, liquidator, keeper) | F10 | LB-21 | [V 2026-12-18] `scripts/export-demo-env.ps1` writes gitignored `.env.local` with `ORIEL_DEMO_OPERATOR_TOKEN` + isolated actor keys; `services/keeper/src/demo-actors.ts` exports gated `authorizeHolder`, `markNav`, `forecloseLoan` (3/3 unit tests green) |
 | [x] | LB-24 | `services/keeper`: watch loans, foreclose when allowed (and Tier 1 rescue) | F8 | LB-21 | [V 2026-12-18] `@oriel/keeper` read-only inspect (no secrets) detected Loan #1 `eligible_dry_run` (`ltvBps=9282`) and live `--once --execute` foreclosed Loan #1 on ledger `6316900` (`62104b05...732d`, sold `1,159,822.5526585`, residual `40,177.4473415`, `bad_debt=0`, lien cleared) |
 
-### B4. Tier 1 contracts (after G4, 2026-12-24 to 2026-12-27)
+### B4. Tier 1 contracts (can start now; G2 is done, so Dylan's G3 and G4 do not block contract work)
 
-Order follows the cut order in reverse priority: F11 first.
+Order follows the cut order in reverse priority: F11 first. Bagas may run these in parallel with Dylan's screens. Anything that changes the interface goes in the Interface Change Log in `docs/technical/SMART-CONTRACT.md` and in a message to Dylan first.
 
 | | Id | Task | Feature | After | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G4 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
+| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G2 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
 | [ ] | LB-31 | Strategy adapter and safe strategy (S8 first) | F12 | LB-30 | Deposit and withdraw within caps; over-cap refused |
-| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G4 | Passkey-signed borrow and a sponsored call land |
-| [ ] | LB-33 | Free surplus accounting | F14 | G4 | Surplus moves; one more share refused |
-| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G4 | Large transfer queued and cancelled by guardian |
+| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G2 | Passkey-signed borrow and a sponsored call land |
+| [ ] | LB-33 | Free surplus accounting | F14 | G2 | Surplus moves; one more share refused |
+| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G2 | Large transfer queued and cancelled by guardian |
 
 ### B5. Tier 2 (only if Tier 1 is green; reverse cut order)
 
@@ -141,10 +141,11 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 
 | | Id | Task | Done when |
 | --- | --- | --- | --- |
-| [ ] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date |
-| [ ] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | Bagas can clone |
-| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | Rows resolved in OPEN-DECISIONS |
-| [ ] | LD-04 | Collect visual references, then run `/fe` for direction and design docs | `docs/screens/README.md` and the design pack exist |
+| [x] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date (2026-12-19) |
+| [x] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | [V 2026-12-18] Bagas cloned and pushed |
+| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22) and recorded 2026-12-19; B-02 and B-03 still open (B-03 lean: display name "Oriel Protocol", repo and packages stay `oriel`) |
+| [ ] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14 |
+| [ ] | LD-05 | Asset plan and generated assets: `docs/assets/ASSET-PLAN.md` with copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised, with prompt and date recorded |
 
 ### D2. Workspace and SDK (2026-12-19 to 2026-12-20)
 
@@ -154,6 +155,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [ ] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT |
 | [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula |
 | [ ] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | Wallet-signed call accepted on testnet from the browser |
+| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr listed; rejection, locked and missing-wallet states handled |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
