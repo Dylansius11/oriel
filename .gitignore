@@ -1,0 +1,42 @@
+# Private lead scratch and handoffs (never committed)
+scratch/
+.scratch/
+
+# Project skills install tree (restored from skills-lock.json, see docs/technical/INTEGRATIONS.md)
+.claude/skills/
+
+# Secrets and local keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.stellar/
+.soroban/
+
+# Node and Next.js
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+.vercel/
+
+# Rust and Soroban
+target/
+*.wasm
+
+# Test and tool output
+playwright-report/
+test-results/
+*.log
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
