@@ -26,7 +26,8 @@
 | D-09 | Demo actors (issuer, liquidator, keeper) through server-only testnet routes | Dylan + Bagas | proposed | Before SC-06 and SC-07 are wired | Recommendation below |
 | D-10 | Default protocol parameters | Bagas | proposed | G0 | IDEA section 8 values, all [I] |
 | D-11 | Branching after the foundation (`dev` and feature branches) | Dylan | open | Before parallel coding starts | Dylan's call; light rules |
-| D-12 | Hub settings `mode: hack`, `max_agents: 3` | Dylan | resolved | | 2026-12-18, in `AGENTS.md` |
+| D-12 | Agent settings in `AGENTS.md` (`mode: hack`, `max_agents: 3`) | Dylan | resolved | | 2026-12-18 |
+| D-13 | May Autopilot Protect be armed or tightened while a loan is open? | Bagas | open | Before LB-30 (F11) | Today: arm before `open_loan` (LESSONS 2026-12-18) |
 
 ### D-01. Oriel is the single build
 Chosen by Dylan on 2026-12-16 after seven ideation rounds. Why: it answers the organizer's own prompt in a nearly empty part of the field, it shows a refusal and a guarantee on-chain, and it mirrors a product institutions already pay for off-chain. Dead alternatives and their reasons: `docs/research/FINDINGS.md` section 8. Do not re-select the idea.
@@ -89,8 +90,11 @@ Max LTV 85%, warning 87%, liquidation 90%, foreclosure discount 3%, foreclosure 
 ### D-11. Branching after the foundation
 Open, Dylan's call. A light default to consider: `dev` as the integration branch, short feature branches per lane (`d/...`, `b/...`), merges only when Dylan asks.
 
-### D-12. Hub settings
-`mode: hack` and `max_agents: 3` in `AGENTS.md` (2026-12-18). Dylan's working rule for this foundation: the lead plans and reviews; backend docs drafted by `backend` (GPT 6.2 Sol) workers, research by `smol` (GPT 6.1 Terra), skill installation by Sonnet 5.5.
+### D-12. Agent settings
+`AGENTS.md` carries two settings read by Dylan's agent tooling: `mode: hack` (focus on the demo path) and `max_agents: 3` (at most three parallel helpers). They change nothing in the code; anyone can ignore them.
+
+### D-13. Arming Autopilot during a live loan
+The lien policy refuses every policy change while a lien exists (`AccountLocked`), so in v0 Protect must be armed before `open_loan`, and the demo now does that. Option for Bagas: allow a narrow "tighten-only" change (add buffer, lower caps, never widen helper powers) during a live loan, with its own deny-rule tests. Recommendation [I]: keep v0 as is for Tier 0 and decide when F11 starts.
 
 ## BLOCKERS
 

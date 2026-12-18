@@ -394,9 +394,9 @@ Do not add features outside this PRD without a decision from Dylan (D-03).
 ## 12. Prior art and honest differentiation
 
 - **Off-chain collateral programs** (Binance with Ceffu, Bybit, OKX) accept tokenized fund shares: proof of demand, custodial by design. Oriel is the non-custodial, on-chain version.
-- **Closest on Stellar:** HiYield (custodial receipt tokens), BLNT V3 (pooled, collateral transferred, unaudited), Caravel and Keystone (hackathon builds, collateral transferred), Octarine (exit by selling), Koul (keeper plus smart account, not fund collateral). See `docs/research/FINDINGS.md` section 5.
+- **Closest:** KeyStone (repo with tokenized-Treasury collateral "held in place", but on a custodian's books), HiYield (custodial receipt tokens), BLNT V3 (pooled, collateral transferred, unaudited), Caravel (collateral transferred), Nonco (BENJI as derivatives collateral, transferred), Octarine (exit by selling), Koul (keeper plus smart account, not fund collateral). See `docs/research/FINDINGS.md` sections 5 and 11.
 - **Our twist:** the collateral stays in the holder's account because the account enforces the lock, and the lender receives one narrowly scoped power instead of custody. Helper keys and strategies follow the same pattern.
-- **Claims discipline:** we say "we found no Stellar product that keeps allowlisted fund shares in place under a lien with a bounded foreclose power", re-checked before submission. Never "first".
+- **Claims discipline:** we say "we found no Stellar product that keeps allowlisted fund shares in the holder's own self-custodied account under a lien with a foreclose-only power for the lender", re-checked before submission. Never "first", and never "in-place collateral" alone (KeyStone does that through custodians).
 
 ## 13. Risks and guarantees
 

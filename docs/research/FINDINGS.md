@@ -67,14 +67,16 @@ Counts are regex clusters over deduplicated one-liners from Raven's stored copy 
 | --- | --- | --- |
 | HiYield (live, grant-funded) | Closed platform issuing its own receipt tokens, with KYC and a custodian | Custody; borrow mechanics unverified |
 | BLNT V3 (mainnet since 2026-10-25, unaudited) | Money-market fork with RWA support and clawback-aware accounting | Pooled collateral, transferred in |
-| Caravel, Keystone (hackathon builds, Meridian) | Term repo and fund-collateral lending | Collateral is transferred |
+| Caravel (hackathon build, Meridian) | Term repo for tokenized treasuries | Collateral is transferred |
+| KeyStone (Meridian entry; now https://keystoneos.xyz/financing) | Repo and securities lending where tokenized-Treasury collateral is "held in place" on the borrower's custodian's books, or delivered [V, read 2026-12-18] | **Closest idea.** The hold is kept by a custodian on its own books; in Oriel the holder's own smart account enforces the lock with no custodian. Whether KeyStone runs on Stellar today is [U] |
+| Nonco / SwapGlobal (https://stellar.org/case-studies/nonco) | BENJI used as collateral for a derivatives transaction, transferred peer to peer to the counterparty [V, read by worker 2026-12-18] | Collateral moves to the counterparty; not a loan with a lien |
 | Octarine (pre-release) | RFQ exit venue for tokenized assets | Exit by selling, not borrowing |
 | Pontoro | Liquidity pools for private funds | Not lending |
 | Koul (Istanbul 2026, 2nd) | Rules in Soroban, a keeper triggers, the user's smart account executes on XOXNO | Closest pattern for keeper plus smart account; not fund collateral in place |
 | Pluto Loans | Self-repaying lending | Inactive per Raven |
 | Oracle adapters (Blend-compatible TWAP and circuit breaker; price caps elsewhere) | Generic market-price safety | Not issuer NAV with a replay |
 
-- [I] We found no Stellar product that keeps allowlisted fund shares in place under a lien with a bounded foreclose power. Absence is not proof; the search is refreshed before submission (section 9).
+- [I] We found no Stellar product that keeps allowlisted fund shares **in the holder's own self-custodied account** under a lien with a bounded foreclose-only power. The 2026-12-18 refresh weakened the wider claim: KeyStone already sells "collateral held in place", but at a custodian. Always phrase the twist as self-custody enforced by the account, never as "in-place collateral" alone. Absence is not proof; re-check before submission (SH-07).
 - [V, Stellar Asset Contract docs] Hard dependency: an allowlisted (AUTH_REQUIRED) asset can sit in a contract account only if the issuer authorizes that contract address. Per-transaction approval regimes could complicate automated foreclosure. Spike S1.
 - [V, official complex-account example] An account's `__check_auth` receives every authorized call (contract, function, arguments) and can refuse any of them; the official example enforces per-token spend limits this way. The lien policy reuses the pattern. Whether the policy can read a token balance inside that check is [U], so Tier 0 tracks pledged amounts in the account's own storage.
 - [V, Stellar docs delegate-auth example, read 2026-12-18] Protocol 27 (CAP-71) lets an account forward its authorization to registered delegate signers (`get_delegated_signers`, `delegate_auth`), which is how an existing wallet can sign for an Oriel account.
@@ -130,7 +132,7 @@ Kept here so nobody re-proposes a dead idea without a new fact.
 
 | Item | Why | Owner | Status |
 | --- | --- | --- | --- |
-| Prior-art refresh (Raven, GitHub, web) | "We found no Stellar product that" must be re-checked before submission | Lead on 2026-12-18, then Dylan before submit | 2026-12-18 refresh queued; results land in section 11 after review |
+| Prior-art refresh (Raven, GitHub, web) | "We found no Stellar product that" must be re-checked before submission | Dylan before submit (SH-07) | First refresh done 2026-12-18, section 11 |
 | Oriel name check (web, domains, X, trademarks) | Avoid a collision; Raven showed no exact Stellar match | Dylan | Open, blocker B-03 |
 | Real issuer onboarding path (BENJI, Spiko, Etherfuse) | Pilot story for Market fit | Dylan | [U] |
 | NAV feeds for named fund tokens on Stellar | Touchstone (F19) assumption | Bagas | [U] none found |
@@ -143,3 +145,22 @@ Kept here so nobody re-proposes a dead idea without a new fact.
 - X posts were not readable during research (blocked), so organizer posts on X are [U].
 - Where two sources disagree, the capture file in `sources/` shows both.
 - Captures are dated 2026-12-15 to 2026-12-16; numbers older than that are cited from their own reports.
+
+## 11. Refresh of 2026-12-18 (prior art and name)
+
+Read-only web research on 2026-12-18. Full notes stayed in the lead's scratch folder; the facts that matter are below.
+
+**Prior art: claim weakened, still holds in its narrow form.**
+- [V] KeyStone (https://keystoneos.xyz/financing) now sells repo and securities lending with tokenized-Treasury collateral "held in place" at the borrower's custodian, verified on the custodian's own books, then held for the term or delivered. That is the closest idea to Oriel. The difference: a custodian keeps the hold; in Oriel the holder's own smart account enforces it, with no custodian and a foreclose-only power for the lender.
+- [V] Nonco and SwapGlobal used BENJI as collateral for a derivatives trade on Stellar (https://stellar.org/case-studies/nonco), with the collateral transferred to the counterparty.
+- [V] Koul (https://koul.me/) remains the closest smart-account pattern (keeper triggers, user's account executes), not fund collateral.
+- [U] Public Full Orbit builds since 2026-12-15 were not readable (gallery private).
+- **Rule:** pitch the twist as "self-custody enforced by the account", never as "in-place collateral" alone.
+
+**Name "Oriel": collision risk high for a crypto finance product [I].**
+- [V] Oriel Markets (https://orielmarkets.com/) publishes reference curves for macro-event (prediction) markets and a monitor for a digital dollar trading on Uniswap: an exact-name, crypto-adjacent financial product.
+- [V] Oriel Finance (https://www.orielfinance.com/) is a mortgage finance specialist; Oriel Financial Solutions (https://orielmoney.in/) offers financial services in India.
+- [V] Diggit lists an "Oriel" crypto token on Elysium (unverified team, per the listing).
+- [V] Domains: oriel.xyz is listed for sale (its llms.txt says so); getoriel.com is a meeting-notes app; oriel.fi redirects to a Finnish company. oriel.finance and oriel.money could not be checked [U].
+- [U] Trademarks: search snippets suggest an ORIEL mark in an insurance and financial category (US) and a class 36 registration (India); neither was confirmed on an official register. X handles could not be verified (blocked).
+- **Decision for Dylan (B-03):** keep "Oriel" for the hackathon, or add a qualifier now (for example "Oriel Protocol") before the README and video are made. This is not legal advice; a proper trademark search is needed before any launch.
