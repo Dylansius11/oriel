@@ -1,0 +1,234 @@
+# Oriel: build plan
+
+> Two lanes, one owner per path, explicit sync gates. Lane D = Dylan (product, frontend, wiring). Lane B = Bagas (contracts, backend).
+> Feature ids F1 to F21 come from `docs/prd.md`; spike ids S1 to S9 and interfaces from `docs/technical/SMART-CONTRACT.md`; components and the SDK seam from `docs/technical/ARCHITECTURE.md`; setup from `docs/technical/INTEGRATIONS.md`; decisions D-xx and blockers B-xx from `docs/OPEN-DECISIONS.md`.
+> Commands in this file are **planned, not run** until a box is ticked with evidence.
+
+## TL;DR
+
+- **Window:** build open since 2026-12-14 16:00 UTC; repo started 2026-12-18; official deadline **2026-12-29 20:00 UTC** (2026-12-30 03:00 WIB); we submit by **2026-12-29 08:00 UTC** [V `docs/HACKATHON.md`].
+- **Riskiest first:** Bagas starts with spikes S1 to S4 (can a contract account hold and lock an allowlisted asset, release it to a liquidator, and be signed by a normal wallet). Everything else in Lane B waits on S1 to S3 (B-04).
+- **Lanes run in parallel from day one:** Dylan builds the SDK in fixture mode against the interface v0 in SMART-CONTRACT.md, then the screens, and switches to live bindings at gate G2.
+- **Tier 0 recorded by 2026-12-24 (G4), feature freeze 2026-12-27 (G5).** Tier 1 only after G4. Tier 2 only if Tier 1 is green.
+
+## How to use this plan
+
+- Work top to bottom inside your lane; respect the "after" column.
+- Tick a box only with evidence (test output, tx hash, screenshot path) in the same commit, and note the evidence next to the box.
+- A task's "done when" is the minimum bar, not a ceiling. Keep it practical; Dylan prefers light acceptance over ceremony.
+- Never edit a path owned by the other lane. Need a change there? Ask the owner, or log it in `docs/OPEN-DECISIONS.md`.
+- If a spike fails, take its fallback from SMART-CONTRACT.md and record the decision. Never silently shrink scope (D-03).
+
+## Calendar
+
+```mermaid
+gantt
+  title Oriel build calendar (UTC)
+  dateFormat YYYY-MM-DD
+  axisFormat %m-%d
+  section Gates
+  G0 interface v0 confirmed      :milestone, g0, 2026-12-19, 0d
+  G1 spikes S1 to S4 reported    :milestone, g1, 2026-12-19, 0d
+  G2 Tier 0 contracts on testnet :milestone, g2, 2026-12-22, 0d
+  G3 never-cut flow end to end   :milestone, g3, 2026-12-23, 0d
+  G4 Tier 0 recorded             :milestone, g4, 2026-12-24, 0d
+  G5 feature freeze              :milestone, g5, 2026-12-27, 0d
+  Submit                         :milestone, sub, 2026-12-29, 0d
+  section Lane B (Bagas)
+  Setup and spikes S1 to S4      :b1, 2026-12-18, 2d
+  Contracts F1 to F8 with tests  :b2, 2026-12-19, 4d
+  Scripts F10, deploy, keeper    :b3, 2026-12-21, 3d
+  Tier 1 contracts F11 to F16    :b4, 2026-12-24, 3d
+  section Lane D (Dylan)
+  Remote, blockers, references   :d1, 2026-12-18, 1d
+  Scaffold, SDK fixture mode     :d2, 2026-12-19, 2d
+  Screens SC-00 to SC-08         :d3, 2026-12-20, 4d
+  Live wiring and e2e            :d4, 2026-12-22, 3d
+  Tier 1 UI, README, video       :d5, 2026-12-24, 4d
+  section Both
+  Buffer, final deploy, submit   :x1, 2026-12-28, 2d
+```
+
+## Gates
+
+| Gate | Target date | Exit criteria | Who signs off |
+| --- | --- | --- | --- |
+| **G0** interface v0 | 2026-12-19 | Bagas confirms (or edits) function names, args, events and error numbers in SMART-CONTRACT.md and D-05; Dylan's SDK types compile against it | Bagas, then Dylan |
+| **G1** spikes reported | 2026-12-19 | S1 to S4 results with evidence in OPEN-DECISIONS B-04; go or fallback chosen | Bagas, Dylan agrees |
+| **G2** Tier 0 on testnet | 2026-12-22 | All Tier 0 contracts deployed; `deployments/testnet.json` and `packages/contracts-client/` committed | Bagas |
+| **G3** never-cut flow | 2026-12-23 | Connect, Move in, borrow, `LienActive`, `UnknownIssuer`, mark-down, foreclose, receipt, repay and close all work from the browser on testnet | Both |
+| **G4** Tier 0 recorded | 2026-12-24 | Demo script run end to end with receipts; screen recording saved | Both |
+| **G5** feature freeze | 2026-12-27 | Only fixes, README, proof page, video and fresh-clone test after this | Dylan |
+
+## Phase 0: foundation (2026-12-18)
+
+- [x] Repo, ignore rules, hub settings (`AGENTS.md`), README stub.
+- [x] `docs/HACKATHON.md`, `docs/research/FINDINGS.md`, `docs/prd.md` (draft for scope lock).
+- [x] `docs/OPEN-DECISIONS.md` with D-01 to D-12 and B-01 to B-06.
+- [x] Frontend stack locked by Dylan (D-04).
+- [ ] Technical specs: `docs/technical/ARCHITECTURE.md`, `SMART-CONTRACT.md`, `INTEGRATIONS.md` (draft for Bagas).
+- [ ] Project skills installed and committed, `skills-lock.json`, `.omp/config.yml`.
+- [ ] `CLAUDE.md` operating rules.
+- [ ] Dylan locks PRD scope.
+
+## Lane B: Bagas (contracts, scripts, keeper)
+
+Owned paths: `contracts/`, `scripts/`, `deployments/`, `packages/contracts-client/`, `services/keeper/`, `services/relayer/` (D-07), `docs/technical/SMART-CONTRACT.md`, Cargo workspace root files.
+
+### B1. Setup and spikes (first, 2026-12-18 to 2026-12-19)
+
+| | Id | Task | After | Done when |
+| --- | --- | --- | --- | --- |
+| [ ] | LB-01 | Toolchain and testnet identities per INTEGRATIONS.md (Rust, `wasm32v1-none` target, Stellar CLI 30.1.0, funded testnet keys kept outside the repo) | | `stellar --version` and `cargo --version` recorded; test account funded via Friendbot |
+| [ ] | LB-02 | **S1** contract address holds an allowlisted asset; issuer authorizes an address before deployment | LB-01 | Shares visible in a contract balance; tx hashes in B-04 |
+| [ ] | LB-03 | **S2** account `__check_auth` refuses a transfer of that asset with our error; cross-contract read works | LB-02 | Owner-signed transfer refused with `LienActive`; refusal visible on-chain or explained |
+| [ ] | LB-04 | **S3** account releases its own shares to a liquidator while S2 blocks everyone else | LB-03 | Release succeeds when called by the market stand-in, fails otherwise |
+| [ ] | LB-05 | **S4** a standard wallet (Freighter) signs for the account through CAP-71 delegated auth; passkey path noted for Tier 1 | LB-01 | Wallet-signed call accepted on testnet; pair with Dylan for the browser side |
+| [ ] | LB-06 | Decide D-05 and D-06, confirm interface v0 (G0), log spike results (G1) | LB-02 to LB-05 | OPEN-DECISIONS updated; SMART-CONTRACT status changed from draft to v0 |
+
+**If S1 fails:** use our own Soroban fund-share token with the same authorization semantics (loses real-flag realism, keeps the mechanism). **If S2 and its fallback fail:** stop and revisit the design with Dylan before writing more contract code. Details in SMART-CONTRACT.md spike section.
+
+### B2. Tier 0 contracts (2026-12-19 to 2026-12-22)
+
+| | Id | Task | Feature | After | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | LB-10 | Cargo workspace, shared error ranges and types, CI job for `cargo test` | all | LB-06 | `cargo test` green on an empty test per crate |
+| [ ] | LB-11 | `nav-feed`: publisher, step limit with override, staleness | F5 | LB-10 | Tests: `NotPublisher`, `StepTooLarge`, override path, age read |
+| [ ] | LB-12 | `oriel-account`: delegated signer, lien storage, default-deny policy, market-only functions | F1 | LB-10 | Tests for every deny rule (`LienActive`, `AccountLocked`, `ApprovalDisabled`, `NotMarket`, `LienExceedsBalance`) and the allow path |
+| [ ] | LB-13 | `oriel-factory`: deterministic address, idempotent deploy, `is_oriel_account` | F2 | LB-12 | Address computed off-chain equals deployed address in a test |
+| [ ] | LB-14 | `oriel-market` registry and pool: asset config, issuer pinning, deposits, withdrawals, interest index, reserves | F4, F6 | LB-11 | Tests for `UnknownIssuer`, `AssetDisabled`, `PoolCashLow`; property test for pool accounting |
+| [ ] | LB-15 | `oriel-market` loans: open, borrow more, add and release collateral, repay, close | F7 | LB-12, LB-14 | Worked example from SMART-CONTRACT reproduced in a test; `OverMaxLtv`, `NavStale` |
+| [ ] | LB-16 | `oriel-market` foreclosure and bad debt | F8 | LB-15 | Demo numbers reproduced; `NotForeclosable`, `LiquidatorNotAllowed`; never sells more than needed |
+
+### B3. Scripts, deployment and keeper (2026-12-21 to 2026-12-23)
+
+| | Id | Task | Feature | After | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | LB-20 | Test assets: simulated fund share (auth required, revocable, clawback) with its SAC, lookalike token, test USDC per S6 | F10 | LB-02 | Assets exist on testnet; codes and issuers listed in `deployments/testnet.json` |
+| [ ] | LB-21 | Deploy script: all contracts, init, allowlist liquidator, write `deployments/testnet.json`, regenerate `packages/contracts-client/` | F10 | LB-16, LB-20 | One command deploys from scratch; IDs open on a testnet explorer (**G2**) |
+| [ ] | LB-22 | Seed and demo script: seed pool, demo accounts, full never-cut sequence including refusals, writes receipts for the proof page | F10 | LB-21 | Script run prints every tx hash; receipts file written |
+| [ ] | LB-23 | Demo actor keys and server-side helpers for D-09 (issuer, liquidator, keeper) | F10 | LB-21 | Keys generated into gitignored `.env.local`; helper functions usable by Dylan's routes |
+| [ ] | LB-24 | `services/keeper`: watch loans, foreclose when allowed (and Tier 1 rescue) | F8 | LB-21 | Keeper forecloses the demo loan after the mark-down without manual steps |
+
+### B4. Tier 1 contracts (after G4, 2026-12-24 to 2026-12-27)
+
+Order follows the cut order in reverse priority: F11 first.
+
+| | Id | Task | Feature | After | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G4 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
+| [ ] | LB-31 | Strategy adapter and safe strategy (S8 first) | F12 | LB-30 | Deposit and withdraw within caps; over-cap refused |
+| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G4 | Passkey-signed borrow and a sponsored call land |
+| [ ] | LB-33 | Free surplus accounting | F14 | G4 | Surplus moves; one more share refused |
+| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G4 | Large transfer queued and cancelled by guardian |
+
+### B5. Tier 2 (only if Tier 1 is green; reverse cut order)
+
+| | Id | Task | Feature |
+| --- | --- | --- | --- |
+| [ ] | LB-40 | Touchstone price guard and exploit replay | F19 |
+| [ ] | LB-41 | Zenex strategy (S9 first) and best-earn agent support | F18 |
+| [ ] | LB-42 | Clawback Clock `issuer-gate` | F20 |
+| [ ] | LB-43 | Route: payee limits and auto-repay | F17 |
+| [ ] | LB-44 | Sealed-bid liquidator auction | F21 |
+
+## Lane D: Dylan (product, frontend, wiring)
+
+Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens/` (later), `apps/web/`, `packages/sdk/`, `services/agent/` (D-07), pnpm workspace root files.
+
+### D1. Founder actions (2026-12-18)
+
+| | Id | Task | Done when |
+| --- | --- | --- | --- |
+| [ ] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date |
+| [ ] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | Bagas can clone |
+| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | Rows resolved in OPEN-DECISIONS |
+| [ ] | LD-04 | Collect visual references, then run `/fe` for direction and design docs | `docs/screens/README.md` and the design pack exist |
+
+### D2. Workspace and SDK (2026-12-19 to 2026-12-20)
+
+| | Id | Task | Feature | After | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | LD-10 | Scaffold pnpm workspace, `apps/web` (locked stack D-04), `packages/sdk`, Biome, Vitest | F9 | D-04 | `pnpm install`, `pnpm build`, `pnpm test` green on an empty app |
+| [ ] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT |
+| [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula |
+| [ ] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | Wallet-signed call accepted on testnet from the browser |
+
+### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
+
+Build every state (empty, loading, error, success) and check 375, 768 and 1440 px. Signature budget and UX rules: `docs/prd.md` section 4.
+
+| | Id | Task | Screen | Feature | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | LD-20 | Landing with real vs simulated table | SC-00 | F9 | Story readable in 10 seconds |
+| [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures |
+| [ ] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded |
+| [ ] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot |
+| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows |
+| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle |
+| [ ] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer |
+
+### D4. Live wiring and proof (2026-12-22 to 2026-12-24)
+
+| | Id | Task | After | Done when |
+| --- | --- | --- | --- | --- |
+| [ ] | LD-30 | Switch SDK from fixtures to `packages/contracts-client` + `deployments/testnet.json` | G2 | Same screens on live testnet data; fixture badge gone |
+| [ ] | LD-31 | Never-cut flow from the browser (**G3**) | LD-30, LB-22 | Every beat in PRD section 8 works on testnet |
+| [ ] | LD-32 | Playwright e2e of the never-cut flow against testnet (or fixtures where a wallet prompt cannot be automated, labelled) | LD-31 | Test run log saved |
+| [ ] | LD-33 | Record Tier 0 run (**G4**) | LD-31 | Recording saved; hashes on SC-08 |
+
+### D5. Tier 1 surfaces (after G4)
+
+| | Id | Task | Feature | After |
+| --- | --- | --- | --- | --- |
+| [ ] | LD-40 | Autopilot screen: arm, buffer, log, strategies, net carry | F11, F12 | LB-30, LB-31 |
+| [ ] | LD-41 | Passkey login and sponsored fees in the UI | F13 | LB-32 |
+| [ ] | LD-42 | Agent tools and MCP server on the SDK, token benchmark measured | F15 | LD-30 |
+| [ ] | LD-43 | Guardian UI (queue, cancel) and free surplus display | F16, F14 | LB-33, LB-34 |
+
+## Shared tasks
+
+| | Id | Task | Owner | When | Done when |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | SH-01 | Interface handshake review (G0) | Bagas leads, Dylan reviews | 2026-12-19 | SDK compiles against the confirmed interface |
+| [ ] | SH-02 | Daily 15-minute sync: gates, blockers, interface changes | Both | Daily | Notes in OPEN-DECISIONS if anything changed |
+| [ ] | SH-03 | Security self-review against ARCHITECTURE security model and SMART-CONTRACT bypass analysis | Bagas leads | Before G5 | Findings fixed or logged |
+| [ ] | SH-04 | Final deploy with frozen contract IDs | Bagas | 2026-12-28 | `deployments/testnet.json` final; proof page updated |
+| [ ] | SH-05 | Fresh clone on a clean machine, one-command run | Dylan | 2026-12-27 to 2026-12-28 | Log saved, fixes merged |
+| [ ] | SH-06 | Full README (what, who for, run, contract IDs, hashes, real vs simulated) and 2 to 3 minute video | Dylan | 2026-12-27 to 2026-12-28 | README matches the proof page |
+| [ ] | SH-07 | Prior-art and "we found no Stellar product that" re-check | Dylan | 2026-12-28 | FINDINGS updated |
+| [ ] | SH-08 | DoraHacks BUIDL submission | Dylan only | By 2026-12-29 08:00 UTC | Confirmation screenshot |
+
+## Interface handshake (prevents overlap)
+
+1. Bagas owns the contract interface in `docs/technical/SMART-CONTRACT.md`. Dylan codes against it before contracts exist.
+2. Bagas's deploy script writes `deployments/testnet.json` and regenerates `packages/contracts-client/`. Dylan never edits either.
+3. Dylan's `packages/sdk/` wraps the bindings; `apps/web` imports only the SDK. Fixture mode is labelled and never shown as live.
+4. Interface change: Bagas updates SMART-CONTRACT.md and the bindings in one commit and logs it in the OPEN-DECISIONS interface change log; Dylan adapts the SDK.
+
+## Traceability (Tier 0)
+
+| Feature | Lane B tasks | Lane D tasks | Proof in tests | Demo beat | Screens |
+| --- | --- | --- | --- | --- | --- |
+| F1 account and lien policy | LB-03, LB-05, LB-12 | LD-13, LD-23 | Deny-rule unit tests | `LienActive` refusal | SC-01, SC-03 |
+| F2 factory | LB-13 | LD-12, LD-21 | Address equality test | Account appears on connect | SC-01 |
+| F3 Move in and out | LB-02, LB-20 | LD-21 | Transfer tests | Move-in tx | SC-01, SC-03 |
+| F4 registry and issuer pinning | LB-14, LB-20 | LD-22, LD-23 | `UnknownIssuer` test | Lookalike refusal | SC-02, SC-03 |
+| F5 NAV feed | LB-11 | LD-25 | Step limit and staleness tests | Mark-downs | SC-02, SC-07 |
+| F6 pool | LB-14 | LD-24 | Pool property test | Liquidity on SC-05 | SC-05 |
+| F7 loans | LB-15 | LD-22, LD-23 | Worked example test | Borrow 1,000,000 | SC-02, SC-03 |
+| F8 foreclosure | LB-04, LB-16, LB-24 | LD-25 | Foreclosure math tests | Foreclose and receipt | SC-03, SC-06 |
+| F9 web app | | LD-10 to LD-33 | Playwright e2e | Whole demo | all |
+| F10 scripts | LB-20 to LB-23 | LD-26 | Script run log | Proof page | SC-07, SC-08 |
+
+## Ownership map
+
+| Path | Owner |
+| --- | --- |
+| `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens/` | Dylan |
+| `apps/web/`, `packages/sdk/`, `services/agent/` (D-07), pnpm workspace root files (`package.json`, `pnpm-workspace.yaml`, `biome.json`) | Dylan |
+| `contracts/`, Cargo workspace root files, `scripts/`, `deployments/`, `packages/contracts-client/` | Bagas |
+| `services/keeper/`, `services/relayer/` (D-07), `docs/technical/SMART-CONTRACT.md` | Bagas |
+| `docs/technical/ARCHITECTURE.md`, `INTEGRATIONS.md` | Shared: each edits own sections |
+| `docs/BUILD-PLAN.md`, `OPEN-DECISIONS.md`, `LESSONS.md` | Shared: each ticks only own tasks |
+| `CLAUDE.md`, `AGENTS.md`, `.claude/skills/`, `.omp/config.yml`, `skills-lock.json` | Dylan (changes announced to Bagas) |
