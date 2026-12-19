@@ -1,0 +1,134 @@
+@theme {
+  /* Palette: Renaissance Ledger */
+  --color-paper: #f2f0eb;
+  --color-paper-2: #e9e5dc;
+  --color-vellum: #fbfaf7;
+  --color-ink: #151412;
+  --color-ink-2: #4a4740;
+  --color-muted: #6b665c;
+  --color-hairline: #d9d3c7;
+  --color-basalt: #12100e;
+  --color-basalt-2: #1c1915;
+  --color-bone: #f3eee3;
+  --color-gilt-50: #f6ebc8;
+  --color-gilt-200: #e3c77e;
+  --color-gilt-400: #c09a45;
+  --color-gilt-600: #84621f;
+  --color-gilt-800: #4a3512;
+  --color-oxblood: #5a1f22;
+  --color-cobalt: #123c7a;
+
+  /* Status tokens */
+  --color-ok: #2e6a57;
+  --color-ok-fill: #e3eee8;
+  --color-warn: #8a5a12;
+  --color-warn-fill: #f4e9d2;
+  --color-danger: #9b3426;
+  --color-danger-fill: #f4e0da;
+  --color-sim: #5b5b8a;
+  --color-sim-fill: #e6e6f0;
+  --color-live: #2e6a57;
+
+  /* Typography */
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-roman: var(--font-cinzel), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* Shadows (upper-left light -> lower-right warm shadow) */
+  --shadow-card: 0 1px 0 #ffffff inset, 0 18px 40px -24px rgba(40, 28, 10, 0.28);
+  --shadow-float: 0 40px 80px -40px rgba(40, 28, 10, 0.45);
+  --shadow-basalt: 0 1px 0 rgba(246, 235, 200, 0.08) inset, 0 28px 64px -24px rgba(0, 0, 0, 0.65);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  /* Canonical design token variables mirroring docs/screens/design-tokens.md */
+  --paper: #f2f0eb;
+  --paper-2: #e9e5dc;
+  --vellum: #fbfaf7;
+  --ink: #151412;
+  --ink-2: #4a4740;
+  --muted: #6b665c;
+  --hairline: #d9d3c7;
+  --basalt: #12100e;
+  --basalt-2: #1c1915;
+  --bone: #f3eee3;
+  --gilt-50: #f6ebc8;
+  --gilt-200: #e3c77e;
+  --gilt-400: #c09a45;
+  --gilt-600: #84621f;
+  --gilt-800: #4a3512;
+  --oxblood: #5a1f22;
+  --cobalt: #123c7a;
+
+  --ok: #2e6a57;
+  --ok-fill: #e3eee8;
+  --warn: #8a5a12;
+  --warn-fill: #f4e9d2;
+  --danger: #9b3426;
+  --danger-fill: #f4e0da;
+  --sim: #5b5b8a;
+  --sim-fill: #e6e6f0;
+  --live: #2e6a57;
+
+  --gilt-gradient: linear-gradient(
+    135deg,
+    #f6ebc8 0%,
+    #c09a45 38%,
+    #84621f 62%,
+    #e3c77e 100%
+  );
+
+  /* Fluid type scale */
+  --t-hero: clamp(52px, 8.4vw, 152px);
+  --t-d1: clamp(40px, 5.6vw, 96px);
+  --t-d2: clamp(30px, 3.6vw, 60px);
+  --t-h3: clamp(22px, 1.9vw, 30px);
+  --t-body-l: clamp(17px, 1.25vw, 20px);
+  --t-body: 16px;
+  --t-small: 13px;
+  --t-stat: clamp(56px, 9vw, 168px);
+  --t-num: clamp(28px, 3vw, 44px);
+
+  /* Layout rhythm */
+  --pad-x: clamp(20px, 4vw, 72px);
+  --section-y: clamp(96px, 14vw, 224px);
+  --nav-h: 72px;
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 28px;
+  --r-pill: 999px;
+
+  /* Depth */
+  --shadow-card: 0 1px 0 #ffffff inset, 0 18px 40px -24px rgba(40, 28, 10, 0.28);
+  --shadow-float: 0 40px 80px -40px rgba(40, 28, 10, 0.45);
+  --shadow-basalt: 0 1px 0 rgba(246, 235, 200, 0.08) inset, 0 28px 64px -24px rgba(0, 0, 0, 0.65);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --d-fast: 160ms;
+  --d-base: 420ms;
+  --d-slow: 900ms;
+  --d-epic: 1400ms;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --nav-h: 60px;
+  }
+}

@@ -1,1 +1,158 @@
 @import "tailwindcss";
+@import "../src/styles/tokens.css";
+
+@layer base {
+  html {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: rgba(192, 154, 69, 0.28);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gilt-600);
+    outline-offset: 3px;
+  }
+
+  [data-surface="basalt"] :focus-visible,
+  .surface-basalt :focus-visible {
+    outline-color: var(--gilt-400);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+    }
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif);
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-variation-settings: "opsz" 36;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+
+.font-roman {
+  font-family: var(--font-roman);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+.font-ledger {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pad-x {
+  padding-inline: var(--pad-x);
+}
+
+.section-y {
+  padding-block: var(--section-y);
+}
+
+.gilt-surface {
+  background-image: var(--gilt-gradient);
+}
+
+.paper-card {
+  background-color: var(--vellum);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
+}
+
+.basalt-card {
+  background-color: var(--basalt-2);
+  border: 1px solid rgba(243, 238, 227, 0.1);
+  box-shadow: var(--shadow-basalt);
+}
+
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.04;
+  mix-blend-mode: multiply;
+}
+
+@keyframes oriel-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-oriel-marquee {
+  animation: oriel-marquee 40s linear infinite;
+}
+
+.animate-oriel-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes oriel-pulse-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.45;
+  }
+}
+
+.animate-live-dot {
+  animation: oriel-pulse-dot 2.2s var(--ease-in-out) infinite;
+}
+
+@keyframes oriel-slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-slow-spin {
+  animation: oriel-slow-spin 60s linear infinite;
+}
