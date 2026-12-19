@@ -1,9 +1,16 @@
 extern crate std;
 use super::*;
+use crate::auth::{
+    enforce_helper_contexts, enforce_owner_contexts as enforce_auth_contexts, verify_passkey,
+};
+use crate::types::{
+    CollateralMode, GuardianConfig, PasskeyAssertion, PasskeyConfig, QueueStatus, RepayMode,
+    RescuePolicy,
+};
 use soroban_sdk::{
     auth::{ContractContext, CreateContractHostFnContext},
-    contract, contractimpl,
-    testutils::{Address as _, IssuerFlags},
+    contract, contractimpl, symbol_short,
+    testutils::{Address as _, IssuerFlags, Ledger},
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::{
@@ -11,8 +18,10 @@ use soroban_sdk::{
         SorobanAddressCredentialsWithDelegates, SorobanAuthorizationEntry,
         SorobanAuthorizedFunction, SorobanAuthorizedInvocation, SorobanCredentials, StringM, VecM,
     },
-    Address, BytesN, Env, IntoVal, Symbol, TryFromVal,
+    Address, Bytes, BytesN, Env, IntoVal, Symbol, TryFromVal,
 };
+
+const HELPER_G: &str = "GBTRW6COQNWOFSUXGFOGOP6IVBIX4HMNAQU6JVNJFG3ITNLENDISHMQP";
 
 const ALICE_G: &str = "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI";
 
@@ -64,6 +73,19 @@ impl DummyMarket {
 
     pub fn owner_gated(_env: Env, account: Address) {
         account.require_auth();
+    }
+
+    pub fn set_strategy(env: Env, strategy: Address, allowed: bool) {
+        env.storage().persistent().set(&strategy, &allowed);
+    }
+
+    pub fn strategy_allowed(env: Env, strategy: Address) -> bool {
+        env.storage().persistent().get(&strategy).unwrap_or(false)
+    }
+
+    pub fn consume(env: Env, account: Address, amount: i128) -> i128 {
+        OrielAccountClient::new(&env, &account)
+            .consume_rescue(&env.current_contract_address(), &amount)
     }
 }
 
@@ -198,7 +220,7 @@ fn check_auth_policy_denials_and_release_lifecycle() {
         )
         .unwrap_err()
         .unwrap();
-    assert_eq!(err_helper, AccountError::UnknownDelegate);
+    assert_eq!(err_helper, AccountError::RescueNotAllowed);
 
     let err_passkey = env
         .try_invoke_contract_check_auth::<AccountError>(
@@ -431,6 +453,350 @@ fn zero_collateral_foreclosure_after_clawback_and_validation_edges() {
 
     // Bump works without panic
     acct_client.bump(&fund, &None, &None);
+}
+
+#[test]
+fn tier1_autopilot_helper_scope_and_protected_balance() {
+    let (env, _owner, recipient, _issuer, _fund, stable, market, account) = setup();
+    env.ledger().set_timestamp(1_000_000);
+    let acct = OrielAccountClient::new(&env, &account);
+    let mkt = DummyMarketClient::new(&env, &market);
+    let helper = Address::from_str(&env, HELPER_G);
+    let init = AccountInit {
+        owner: acct.owner(),
+        market: market.clone(),
+        stablecoin: stable.clone(),
+    };
+
+    // Arm Autopilot Protect with 20,000 USDC buffer, 20,000 per_call, 40,000 daily_cap
+    let policy = RescuePolicy {
+        helper: helper.clone(),
+        enabled: true,
+        warning_bps: 8700,
+        buffer: 20_000_0000000,
+        per_call: 20_000_0000000,
+        daily_cap: 40_000_0000000,
+        day_spent: 0,
+        day_index: 0,
+    };
+    acct.set_autopilot_policy(&policy);
+    let stored = acct.autopilot_status().unwrap();
+    assert!(stored.enabled);
+    assert_eq!(stored.buffer, 20_000_0000000);
+
+    // Helper scope enforcement inside __check_auth
+    env.as_contract(&account, || {
+        // Valid: market.repay(Rescue) + exact stablecoin.transfer(account -> market)
+        let valid_rescue = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: market.clone(),
+                fn_name: symbol_short!("repay"),
+                args: (1u64, account.clone(), 20_000_0000000i128, RepayMode::Rescue).into_val(&env),
+            }),
+            Context::Contract(ContractContext {
+                contract: stable.clone(),
+                fn_name: symbol_short!("transfer"),
+                args: (account.clone(), market.clone(), 20_000_0000000i128).into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_helper_contexts(&env, &init, &stored, &valid_rescue),
+            Ok(())
+        );
+
+        // Valid: market.add_collateral(Helper)
+        let valid_add_coll = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: market.clone(),
+                fn_name: Symbol::new(&env, "add_collateral"),
+                args: (1u64, 50_000_0000000i128, CollateralMode::Helper).into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_helper_contexts(&env, &init, &stored, &valid_add_coll),
+            Ok(())
+        );
+
+        // Helper transfer to arbitrary recipient refused (#110 HelperScopeViolation)
+        let bad_transfer = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: stable.clone(),
+                fn_name: symbol_short!("transfer"),
+                args: (account.clone(), recipient.clone(), 1_0000000i128).into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_helper_contexts(&env, &init, &stored, &bad_transfer),
+            Err(AccountError::HelperScopeViolation)
+        );
+
+        // Helper calling market.repay in Ordinary mode refused (#110)
+        let bad_mode = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: market.clone(),
+                fn_name: symbol_short!("repay"),
+                args: (
+                    1u64,
+                    account.clone(),
+                    10_000_0000000i128,
+                    RepayMode::Ordinary,
+                )
+                    .into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_helper_contexts(&env, &init, &stored, &bad_mode),
+            Err(AccountError::HelperScopeViolation)
+        );
+
+        // Owner arbitrary direct stablecoin transfer while buffer active refused (#115 ProtectedBalance)
+        let owner_raw_transfer = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: stable.clone(),
+                fn_name: symbol_short!("transfer"),
+                args: (account.clone(), recipient.clone(), 1_0000000i128).into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_auth_contexts(&env, &init, &owner_raw_transfer),
+            Err(AccountError::ProtectedBalance)
+        );
+
+        // Nonzero stablecoin approve refused while protected (#102 ApprovalDisabled)
+        let owner_approve = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: stable.clone(),
+                fn_name: symbol_short!("approve"),
+                args: (account.clone(), market.clone(), 100i128, 1000u32).into_val(&env),
+            }),
+        ];
+        assert_eq!(
+            enforce_auth_contexts(&env, &init, &owner_approve),
+            Err(AccountError::ApprovalDisabled)
+        );
+    });
+
+    // send_stable protects the 20,000 USDC buffer (balance = 500,000)
+    assert_eq!(
+        acct.try_send_stable(&recipient, &480_000_0000001)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::ProtectedBalance
+    );
+    assert_eq!(
+        acct.send_stable(&recipient, &480_000_0000000),
+        480_000_0000000
+    );
+
+    // Market consumes 15,000 USDC from rescue buffer -> 5,000 remaining
+    let rem = mkt.consume(&account, &15_000_0000000);
+    assert_eq!(rem, 5_000_0000000);
+    // Consuming 6,000 exceeds remaining buffer (#112 CapExceeded)
+    assert!(mkt.try_consume(&account, &6_000_0000000).is_err());
+}
+
+#[contract]
+pub struct MockFundSac;
+
+#[contractimpl]
+impl MockFundSac {
+    pub fn set_authorized(env: Env, id: Address, authorized: bool) {
+        env.storage().persistent().set(&(0u32, id), &authorized);
+    }
+
+    pub fn authorized(env: Env, id: Address) -> bool {
+        env.storage().persistent().get(&(0u32, id)).unwrap_or(false)
+    }
+
+    pub fn mint(env: Env, to: Address, amount: i128) {
+        let bal: i128 = env
+            .storage()
+            .persistent()
+            .get(&(1u32, to.clone()))
+            .unwrap_or(0);
+        env.storage().persistent().set(&(1u32, to), &(bal + amount));
+    }
+
+    pub fn balance(env: Env, id: Address) -> i128 {
+        env.storage().persistent().get(&(1u32, id)).unwrap_or(0)
+    }
+
+    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+        from.require_auth();
+        let fb: i128 = env
+            .storage()
+            .persistent()
+            .get(&(1u32, from.clone()))
+            .unwrap_or(0);
+        assert!(fb >= amount);
+        let tb: i128 = env
+            .storage()
+            .persistent()
+            .get(&(1u32, to.clone()))
+            .unwrap_or(0);
+        env.storage()
+            .persistent()
+            .set(&(1u32, from), &(fb - amount));
+        env.storage().persistent().set(&(1u32, to), &(tb + amount));
+    }
+}
+
+#[test]
+fn tier1_free_surplus_withdraw_free_and_strategy_caps() {
+    let (env, owner, _liquidator, _issuer, _fund, _stable, market, account) = setup();
+    let acct = OrielAccountClient::new(&env, &account);
+    let mkt = DummyMarketClient::new(&env, &market);
+    let mock_fund = env.register(MockFundSac, ());
+    let mf = MockFundSacClient::new(&env, &mock_fund);
+    mf.set_authorized(&account, &true);
+    mf.mint(&account, &1_500_000_0000000);
+
+    // Register 1,200,000 ORSH lien out of 1,500,000 ORSH balance -> 300,000 free surplus
+    mkt.register(&account, &mock_fund, &1u64, &1_200_000_0000000);
+
+    // Owner not yet authorized -> CollateralFrozen (#117)
+    assert_eq!(
+        acct.try_withdraw_free(&mock_fund, &300_000_0000000)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::CollateralFrozen
+    );
+    mf.set_authorized(&owner, &true);
+
+    // Moving 300,000 + 1 stroop rejected (#104 LienExceedsBalance)
+    assert_eq!(
+        acct.try_withdraw_free(&mock_fund, &300_000_0000001)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::LienExceedsBalance
+    );
+
+    // Exact 300,000 free surplus moves to immutable owner while lien remains intact
+    let moved = acct.withdraw_free(&mock_fund, &300_000_0000000);
+    assert_eq!(moved, 300_000_0000000);
+    assert_eq!(mf.balance(&owner), 300_000_0000000);
+    assert_eq!(mf.balance(&account), 1_200_000_0000000);
+
+    // Release lien so we can configure strategy caps
+    mkt.release(&account, &mock_fund, &1u64, &1_200_000_0000000);
+
+    let strat = Address::generate(&env);
+    // Unapproved strategy in market rejected (#111 StrategyNotAllowed)
+    assert_eq!(
+        acct.try_set_strategy_cap(&strat, &100_000_0000000, &150_000_0000000)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::StrategyNotAllowed
+    );
+    mkt.set_strategy(&strat, &true);
+    acct.set_strategy_cap(&strat, &100_000_0000000, &150_000_0000000);
+
+    // Strategy reserve within cap succeeds; over-cap fails (#112 CapExceeded)
+    acct.reserve_strategy(&strat, &80_000_0000000);
+    assert_eq!(
+        acct.try_reserve_strategy(&strat, &30_000_0000000)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::CapExceeded
+    );
+    acct.clear_strategy(&strat);
+    assert_eq!(acct.strategy_record(&strat).unwrap().allocated, 0);
+}
+
+#[test]
+fn tier1_passkey_validation_and_guardian_queue_delay() {
+    let (env, _owner, recipient, _issuer, _fund, stable, _market, account) = setup();
+    env.ledger().set_timestamp(10_000);
+    let acct = OrielAccountClient::new(&env, &account);
+
+    // Passkey config rejects non-0x04 uncompressed SEC-1 prefix
+    let bad_pk = BytesN::from_array(&env, &[0x02; 65]);
+    let rp_hash = BytesN::from_array(&env, &[0xAA; 32]);
+    assert_eq!(
+        acct.try_set_passkey(&Some(PasskeyConfig {
+            public_key: bad_pk,
+            rp_id_hash: rp_hash.clone(),
+        }))
+        .unwrap_err()
+        .unwrap(),
+        AccountError::InvalidAccountConfig
+    );
+
+    let mut ok_pk_bytes = [0x11u8; 65];
+    ok_pk_bytes[0] = 0x04;
+    acct.set_passkey(&Some(PasskeyConfig {
+        public_key: BytesN::from_array(&env, &ok_pk_bytes),
+        rp_id_hash: rp_hash,
+    }));
+
+    // Wrong RP hash in WebAuthn authenticator_data fails verify_passkey
+    env.as_contract(&account, || {
+        let payload = env
+            .crypto()
+            .sha256(&Bytes::from_slice(&env, b"test-payload"));
+        let bad_assertion = PasskeyAssertion {
+            authenticator_data: Bytes::from_slice(&env, &[0xBB; 37]),
+            client_data_json: Bytes::from_slice(&env, b"{\"type\":\"webauthn.get\"}"),
+            signature: BytesN::from_array(&env, &[0u8; 64]),
+        };
+        assert_eq!(
+            verify_passkey(&env, &payload, &bad_assertion),
+            Err(AccountError::UnsupportedContext)
+        );
+    });
+
+    // Configure ML-DSA-44 guardian: threshold 50,000 USDC, delay 600s
+    let g_cfg = GuardianConfig {
+        public_key: BytesN::from_array(&env, &[0x55; 1312]),
+        threshold: 50_000_0000000,
+        delay_secs: 600,
+    };
+    acct.set_guardian(&Some(g_cfg));
+
+    // send_stable refused while guardian is configured (#115 ProtectedBalance)
+    assert_eq!(
+        acct.try_send_stable(&recipient, &10_000_0000000)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::ProtectedBalance
+    );
+
+    // Queue large payment (100,000 >= 50,000 threshold) -> delayed 600s
+    let qid = acct.queue_payment(&recipient, &100_000_0000000);
+    let q = acct.queued_payment(&qid).unwrap();
+    assert_eq!(q.execute_after, 10_600);
+    assert_eq!(q.status, QueueStatus::Pending);
+
+    // Executing early fails (#114 QueueNotReady)
+    assert_eq!(
+        acct.try_execute_payment(&qid).unwrap_err().unwrap(),
+        AccountError::QueueNotReady
+    );
+
+    // Advance past delay -> cancel rejected as stale (#113 GuardianRefused), execute succeeds!
+    env.ledger().set_timestamp(10_600);
+    assert_eq!(
+        acct.try_cancel_payment(&qid, &BytesN::from_array(&env, &[0u8; 2420]))
+            .unwrap_err()
+            .unwrap(),
+        AccountError::GuardianRefused
+    );
+    let paid = acct.execute_payment(&qid);
+    assert_eq!(paid, 100_000_0000000);
+    assert_eq!(
+        TokenClient::new(&env, &stable).balance(&recipient),
+        100_000_0000000
+    );
+    assert_eq!(
+        acct.queued_payment(&qid).unwrap().status,
+        QueueStatus::Executed
+    );
 }
 
 #[test]
