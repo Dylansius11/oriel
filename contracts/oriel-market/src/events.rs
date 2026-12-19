@@ -112,6 +112,17 @@ pub struct LoanRepaid {
     pub debt_remaining: i128,
 }
 
+#[contractevent(topics = ["RescueRepaid"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RescueRepaid {
+    #[topic]
+    pub loan_id: u64,
+    #[topic]
+    pub account: Address,
+    pub paid: i128,
+    pub buffer_remaining: i128,
+}
+
 #[contractevent(topics = ["LoanClosed"], data_format = "vec")]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LoanClosed {
