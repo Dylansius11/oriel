@@ -64,7 +64,8 @@ function readFailure(reason: "invalid-input" | "rpc-unavailable" | "simulation-f
 
 export interface TestnetClientOptions {
   mode: "testnet";
-  manifest: unknown;
+  /** Override the checked-in testnet deployment manifest. */
+  manifest?: unknown;
   /** Inject an RPC transport for tests or an alternate public testnet endpoint. */
   server?: Pick<rpc.Server, "simulateTransaction">;
 }
@@ -137,7 +138,7 @@ export function createTestnetClient(
         debt: health.debt,
         ltvBps: rawNav ? health.ltv_bps : null,
         status: health.state[0] === "Open" ? "Active" : health.state[0],
-        nav: rawNav && { source, ...rawNav, stale: health.pause_reason === 302 },
+        nav: rawNav && { source, ...rawNav, stale: health.pause_reason === 302, asOfLedger },
         liquidationNav: health.liquidation_nav > 0n ? health.liquidation_nav : null,
         pauseReason: health.pause_reason == null ? null : decodeRefusal(health.pause_reason),
         asOfLedger,
@@ -152,7 +153,9 @@ export function createTestnetClient(
     async getAccount(owner) {
       if (!StrKey.isValidEd25519PublicKey(owner)) return readFailure("invalid-input", "Expected a Stellar G-address owner.");
       const address = deriveOrielAddress(owner, manifest);
-      return read(factory, "is_oriel_account", [new Address(address).toScVal()], z.boolean(), (deployed) => ({ source, address, deployed }));
+      return read(factory, "is_oriel_account", [new Address(address).toScVal()], z.boolean(), (deployed, asOfLedger) => ({
+        source, address, deployed, asOfLedger,
+      }));
     },
     getLoan,
     getHealth,
@@ -169,10 +172,11 @@ export function createTestnetClient(
     async getNav(asset = manifest.assets.fundShare.contractId) {
       const token = typeof asset === "string" ? asset : asset.token;
       if (!StrKey.isValidContract(token)) return readFailure("invalid-input", "Expected a Stellar C-address asset.");
-      return read(feed, "get_nav", [new Address(token).toScVal()], navReading, (reading) => ({
+      return read(feed, "get_nav", [new Address(token).toScVal()], navReading, (reading, asOfLedger) => ({
         source,
         ...reading,
         stale: token === manifest.assetConfig.token ? reading.age > BigInt(manifest.assetConfig.max_age_secs) : undefined,
+        asOfLedger,
       }));
     },
     async poolState() {

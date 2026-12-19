@@ -1,7 +1,8 @@
 import { StrKey } from "@stellar/stellar-sdk";
+import testnetDeployment from "../../../deployments/testnet.json" with { type: "json" };
 import { deriveOrielAddress } from "./address.js";
 import type { Health, Loan, OrielSdk, Result } from "./domain.js";
-import { type FixtureBeatId, fixtureManifest, fixturePool, fixtureScenario } from "./fixtures.js";
+import { type FixtureBeatId, fixtureManifest, fixtureScenario } from "./fixtures.js";
 import { loadManifest } from "./manifest.js";
 import { decodeRefusal } from "./refusals.js";
 import { createTestnetClient, type TestnetClientOptions } from "./testnet.js";
@@ -30,9 +31,14 @@ export function createOrielClient(options: FixtureClientOptions): FixtureClient;
 export function createOrielClient(options: TestnetClientOptions): OrielSdk<"testnet">;
 export function createOrielClient(options: FixtureClientOptions | TestnetClientOptions): FixtureClient | OrielSdk<"testnet">;
 export function createOrielClient(options: FixtureClientOptions | TestnetClientOptions): FixtureClient | OrielSdk<"testnet"> {
-  if (options.mode === "testnet") return createTestnetClient(loadManifest(options.manifest), options.server);
+  if (options.mode === "testnet") {
+    const { manifest = testnetDeployment, server } = options;
+    return createTestnetClient(loadManifest(manifest), server);
+  }
 
-  const step = fixtureScenario.steps.find(({ id }) => id === (options.step ?? "B04"));
+  const step = options.step === undefined
+    ? fixtureScenario.defaultStep
+    : fixtureScenario.steps.find(({ id }) => id === options.step);
   if (!step) throw new RangeError("Unknown fixture beat");
   const { position } = step;
   const missingLoan = fixtureFailure("not-in-fixture", "That loan is not present in this fixture snapshot.");
@@ -71,7 +77,7 @@ export function createOrielClient(options: FixtureClientOptions | TestnetClientO
         : fixtureFailure("not-in-fixture", "This fixture only records NAV for the demo collateral.");
     },
     async poolState() {
-      return fixtureSuccess(fixturePool);
+      return fixtureSuccess(step.pool);
     },
     decodeRefusal,
   };

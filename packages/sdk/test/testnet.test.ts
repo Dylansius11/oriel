@@ -1,4 +1,4 @@
-import { nativeToScVal, type rpc, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk";
+import { nativeToScVal, rpc, scValToNative, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { expect, it, vi } from "vitest";
 import manifest from "../../../deployments/testnet.json" with { type: "json" };
 import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
@@ -36,7 +36,7 @@ it("normalizes v0.1 wrappers and simulates only unsigned envelopes", async () =>
     source: "testnet", kind: "success",
     value: {
       source: "testnet", closeReason: null, status: "Active", pledgedShares: sampleLoan.pledged,
-      ltvBps: 8354, debt: sampleHealth.debt, nav: { source: "testnet", ...sampleNav, stale: false },
+      ltvBps: 8354, debt: sampleHealth.debt, nav: { source: "testnet", ...sampleNav, stale: false, asOfLedger: manifest.deploymentLedger },
     },
   });
   await expect(client.getPosition("1")).resolves.toMatchObject({
@@ -54,14 +54,54 @@ it("does not replace a testnet RPC failure with fixture data", async () => {
   await expect(client.getNav()).resolves.toMatchObject({ source: "testnet", kind: "failed", reason: "rpc-unavailable" });
 });
 
-it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads NAV and the recorded position on testnet without signing", async () => {
-  const client = createOrielClient({ mode: "testnet", manifest });
-  const [nav, position] = await Promise.all([client.getNav(), client.getPosition("1")]);
-  expect(nav.kind === "success", JSON.stringify(nav, (_, value) => typeof value === "bigint" ? value.toString() : value)).toBe(true);
-  expect(position.kind === "success", JSON.stringify(position, (_, value) => typeof value === "bigint" ? value.toString() : value)).toBe(true);
-  if (nav.kind === "success") {
-    expect(nav.value.price).toBeGreaterThan(0n);
-    expect(nav.value.timestamp).toBeGreaterThan(0n);
+it("uses the checked-in deployment by default and reports account and NAV read ledgers", async () => {
+  const simulateTransaction = vi.fn<rpc.Server["simulateTransaction"]>()
+    .mockResolvedValueOnce(simulated(true))
+    .mockResolvedValueOnce(simulated(sampleNav));
+  const client = createOrielClient({ mode: "testnet", server: { simulateTransaction } });
+  await expect(client.getAccount(manifest.roles.alice)).resolves.toMatchObject({
+    kind: "success", value: { address: receipts.aliceOrielAccount, deployed: true, asOfLedger: manifest.deploymentLedger },
+  });
+  await expect(client.getNav()).resolves.toMatchObject({
+    kind: "success", value: { price: sampleNav.price, stale: false, asOfLedger: manifest.deploymentLedger },
+  });
+});
+
+it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's settled position and receipts on testnet without signing", async () => {
+  const client = createOrielClient({ mode: "testnet" });
+  const server = new rpc.Server(manifest.rpcUrl, { timeout: 15_000 });
+  const closedBeat = receipts.beats.find(({ beatId }) => beatId === "B09");
+  const moveOutBeat = receipts.beats.find(({ beatId }) => beatId === "B10");
+  if (!closedBeat?.txHash || !moveOutBeat?.txHash) throw new Error("Missing the receipt transaction hashes");
+  const [account, loan, health, nav, pool, foreclosure, moveOut] = await Promise.all([
+    client.getAccount(manifest.roles.alice),
+    client.getLoan("1"),
+    client.getHealth("1"),
+    client.getNav(),
+    client.poolState(),
+    server.getTransaction(closedBeat.txHash),
+    server.getTransaction(moveOutBeat.txHash),
+  ]);
+  expect(account).toMatchObject({ kind: "success", value: { address: receipts.aliceOrielAccount, deployed: true } });
+  expect(loan).toMatchObject({ kind: "success", value: { account: receipts.aliceOrielAccount, closeReason: "Foreclosed", pledgedShares: 0n } });
+  expect(health).toMatchObject({ kind: "success", value: { status: "Closed", pledgedShares: 0n, debt: 0n } });
+  expect(nav).toMatchObject({ kind: "success", value: { price: expect.any(BigInt), age: expect.any(BigInt) } });
+  expect(pool).toMatchObject({ kind: "success", value: { cash: expect.any(BigInt), utilizationBps: expect.any(Number) } });
+  expect(foreclosure.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
+  expect(moveOut.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
+  if (foreclosure.status !== rpc.Api.GetTransactionStatus.SUCCESS || !foreclosure.returnValue
+    || moveOut.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error("Missing successful foreclosure or move-out data");
+  expect(foreclosure.ledger).toBe(closedBeat.ledger);
+  expect(moveOut.ledger).toBe(moveOutBeat.ledger);
+  const shares = 401_774_473_415n;
+  expect(scValToNative(foreclosure.returnValue)).toMatchObject({ shares_unsold: shares, bad_debt: 0n });
+  const transfer = TransactionBuilder.fromXDR(moveOut.envelopeXdr, manifest.networkPassphrase).operations[0];
+  if (transfer.type !== "invokeHostFunction" || transfer.func.type !== "hostFunctionTypeInvokeContract") {
+    throw new Error("Missing the residual share transfer");
   }
-  if (position.kind === "success") expect(position.value.account).toBe(receipts.aliceOrielAccount);
+  expect(transfer.func.value.args.map((arg) => scValToNative(arg))).toEqual([receipts.aliceOrielAccount, manifest.roles.alice, shares]);
+  for (const view of [account, loan, health, nav, pool]) {
+    if (view.kind !== "success") throw new Error("Missing live view");
+    expect(view.value.asOfLedger).toBeGreaterThanOrEqual(moveOut.ledger);
+  }
 }, 20_000);

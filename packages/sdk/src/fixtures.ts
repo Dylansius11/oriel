@@ -37,6 +37,7 @@ export interface FixtureStep {
   simulatedInputs: readonly string[];
   values: Readonly<Record<string, string | undefined>> & { source: "fixture" };
   position: Position<"fixture"> | undefined;
+  pool: Pool<"fixture">;
   nav: NavReading<"fixture">;
   refusal: (Refusal & { source: "fixture" }) | null;
   foreclosure: FixtureForeclosure | undefined;
@@ -50,8 +51,31 @@ function navAt(price: bigint, ledger: number): NavReading<"fixture"> {
   return { source, price, timestamp, age: undefined, stale: false };
 }
 
+function poolRates(cash: bigint, borrows: bigint) {
+  const { base_bps, kink_bps, slope1_bps, slope2_bps } = fixtureManifest.params;
+  if (borrows === 0n) return { utilizationBps: 0, aprBps: base_bps };
+  const total = cash + borrows;
+  const bps = 10_000n;
+  const utilized = borrows * bps;
+  const kink = total * BigInt(kink_bps);
+  const numerator = utilized <= kink
+    ? BigInt(slope1_bps) * utilized
+    : BigInt(slope1_bps) * kink + BigInt(slope2_bps) * (utilized - kink);
+  const denominator = total * bps;
+  return {
+    utilizationBps: Number(utilized / total),
+    aprBps: base_bps + Number((numerator + denominator - 1n) / denominator),
+  };
+}
+
 function buildSteps(): readonly FixtureStep[] {
   let position: Position<"fixture"> | undefined;
+  let cash = 0n;
+  let borrows = 0n;
+  let openingDebt = 0n;
+  let reserves = 0n;
+  let lpShareSupply = 0n;
+  let poolLedger = 0;
   const initialNav = fixtureManifest.setupTransactions.initialNav;
   let nav = navAt(BigInt(initialNav.price), initialNav.ledger);
   return receipts.beats.map((beat): FixtureStep => {
@@ -67,9 +91,17 @@ function buildSteps(): readonly FixtureStep[] {
     let drawn: bigint | undefined;
     let attemptedNav: bigint | undefined;
     switch (beat.beatId) {
+      case "B01":
+        cash = amount("poolCash");
+        lpShareSupply = amount("lpShares");
+        break;
       case "B04": {
         if (ledger === null) throw new Error("Loan opening requires a landed receipt");
         drawn = amount("draw");
+        openingDebt = amount("debt");
+        cash -= drawn;
+        borrows = drawn;
+        reserves = openingDebt - drawn;
         position = {
           source,
           id: value("loanId"),
@@ -77,7 +109,7 @@ function buildSteps(): readonly FixtureStep[] {
           asset: fixtureManifest.assets.fundShare.contractId,
           pledgedShares: amount("pledged"),
           effectiveShares: amount("pledged"),
-          debt: amount("debt"),
+          debt: openingDebt,
           ltvBps: Number(value("ltvBps")),
           status: "Active",
           closeReason: null,
@@ -115,6 +147,17 @@ function buildSteps(): readonly FixtureStep[] {
           feeCollected: amount("feeCollected"),
           badDebt: amount("badDebt"),
         };
+        const repaid = foreclosure.proceeds - foreclosure.feeCollected;
+        // The receipts do not sample virtual accrual at intermediate beats.
+        // Reconcile the reserve with the realized interest and fee at settlement.
+        const interest = repaid + foreclosure.badDebt - openingDebt;
+        const interestReserve = (interest * BigInt(fixtureManifest.params.reserve_bps) + 9_999n) / 10_000n;
+        const reserveLoss = foreclosure.badDebt < reserves + interestReserve
+          ? foreclosure.badDebt
+          : reserves + interestReserve;
+        reserves += interestReserve + foreclosure.feeCollected - reserveLoss;
+        cash += foreclosure.proceeds;
+        borrows = 0n;
         const closeReason = foreclosure.badDebt > 0n ? "ForeclosedBadDebt" : "Foreclosed";
         position = {
           ...position,
@@ -131,6 +174,17 @@ function buildSteps(): readonly FixtureStep[] {
       }
     }
     const refusal = raw.refusalCode === undefined ? null : { ...decodeRefusal(Number(raw.refusalCode)), source };
+    if (ledger !== null) poolLedger = ledger;
+    const pool: Pool<"fixture"> = {
+      source,
+      cash,
+      availableCash: cash > reserves ? cash - reserves : 0n,
+      borrows,
+      reserves,
+      lpShareSupply,
+      ...poolRates(cash, borrows),
+      asOfLedger: poolLedger,
+    };
     return {
       source,
       id: beat.beatId as FixtureBeatId,
@@ -142,6 +196,7 @@ function buildSteps(): readonly FixtureStep[] {
       values: { ...raw, source },
       position,
       nav,
+      pool,
       refusal,
       foreclosure,
       drawn,
@@ -151,30 +206,16 @@ function buildSteps(): readonly FixtureStep[] {
 }
 
 const steps = buildSteps();
+const defaultStep = steps.find(({ id }) => id === "B04");
+if (!defaultStep) throw new Error("Missing default fixture beat");
 export const fixtureScenario = {
   source,
   runId: receipts.runId,
   owner: fixtureManifest.roles.alice,
   account: receipts.aliceOrielAccount,
   steps,
+  defaultStep,
 } as const;
 
-/** The recorded initial deposit snapshot, before any borrow. */
-export const fixturePool: Pool<"fixture"> = (() => {
-  const deposit = steps.find(({ id }) => id === "B01");
-  if (!deposit?.values.poolCash || !deposit.values.lpShares || deposit.recordedLedger === null) {
-    throw new Error("Missing fixture pool deposit receipt");
-  }
-  const cash = BigInt(deposit.values.poolCash);
-  return {
-    source,
-    cash,
-    availableCash: cash,
-    borrows: 0n,
-    reserves: 0n,
-    lpShareSupply: BigInt(deposit.values.lpShares),
-    utilizationBps: 0,
-    aprBps: fixtureManifest.params.base_bps,
-    asOfLedger: deposit.recordedLedger,
-  };
-})();
+/** Pool snapshot for the default fixture client (loan opening). */
+export const fixturePool = defaultStep.pool;

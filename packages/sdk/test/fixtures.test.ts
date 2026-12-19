@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import manifest from "../../../deployments/testnet.json" with { type: "json" };
 import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
-import { fixtureScenario } from "../src/fixtures.js";
+import { fixturePool, fixtureScenario } from "../src/fixtures.js";
 import { createOrielClient, deriveOrielAddress, formatAmount7, formatBps, formatNav7, loadManifest, parseAmount7 } from "../src/index.js";
 
 it("replays all recorded demo beats in order without live transaction evidence", () => {
@@ -43,12 +43,39 @@ it("carries the exact borrow, stress refusal, override and foreclosure amounts",
 
 it("selects an explicit local snapshot and labels successful and absent reads", async () => {
   const active = createOrielClient({ mode: "fixture" });
-  expect(active.fixtureScenario).toBe(fixtureScenario);
+  await expect(active.poolState()).resolves.toEqual({ kind: "success", mode: "fixture", source: "fixture", value: fixturePool });
   await expect(active.getPosition("1")).resolves.toMatchObject({ mode: "fixture", source: "fixture", kind: "success", value: { source: "fixture", status: "Active" } });
-  await expect(active.poolState()).resolves.toMatchObject({ kind: "success", value: { source: "fixture", cash: 20_000_000_000_000n } });
   const closed = createOrielClient({ mode: "fixture", step: "B09" });
   await expect(closed.getHealth("1")).resolves.toMatchObject({ kind: "success", value: { source: "fixture", status: "Closed", nav: undefined } });
   await expect(closed.getPosition("2")).resolves.toMatchObject({ source: "fixture", kind: "failed", reason: "not-in-fixture" });
+});
+
+it("reconciles pool cash, principal, reserve and rates across the receipt beats", async () => {
+  const [deposit, , , , , opened, ...later] = fixtureScenario.steps;
+  expect(deposit.pool).toMatchObject({
+    cash: 20_000_000_000_000n, availableCash: 20_000_000_000_000n, borrows: 0n,
+    reserves: 0n, utilizationBps: 0, aprBps: 200, asOfLedger: 6316881,
+  });
+  expect(opened.pool).toMatchObject({
+    cash: 10_000_000_000_000n, availableCash: 9_975_000_000_000n,
+    borrows: 10_000_000_000_000n, reserves: 25_000_000_000n, utilizationBps: 5000, aprBps: 500,
+  });
+  for (const step of [opened, ...later.slice(0, 4)]) {
+    const { cash, borrows, utilizationBps } = step.pool;
+    expect(borrows).toBe(opened.drawn);
+    expect(utilizationBps).toBe(Number(borrows * 10_000n / (cash + borrows)));
+  }
+  const [closed, movedOut] = later.slice(4);
+  expect(closed.pool).toMatchObject({
+    cash: 20_125_250_884_708n, borrows: 0n, reserves: 125_250_096_355n,
+    lpShareSupply: deposit.pool.lpShareSupply, utilizationBps: 0, aprBps: 200, asOfLedger: 6316900,
+  });
+  expect(movedOut.pool).toEqual({ ...closed.pool, asOfLedger: 6316902 });
+  for (const step of fixtureScenario.steps) {
+    await expect(createOrielClient({ mode: "fixture", step: step.id }).poolState()).resolves.toMatchObject({
+      kind: "success", value: step.pool,
+    });
+  }
 });
 
 it("derives the same Alice Oriel account as the observed factory deployment", () => {

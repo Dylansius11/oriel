@@ -19,6 +19,8 @@ export interface AccountView<M extends Mode = Mode> {
   source: M;
   address: ContractAddress;
   deployed: boolean;
+  /** Ledger of the testnet account registration view. */
+  asOfLedger?: number;
 }
 
 export interface NavReading<M extends Mode = Mode> {
@@ -28,6 +30,8 @@ export interface NavReading<M extends Mode = Mode> {
   /** The fixture receipts do not record NAV age at each snapshot. */
   age: M extends "testnet" ? LedgerSeconds : LedgerSeconds | undefined;
   stale: boolean | undefined;
+  /** Ledger at which the testnet NAV and its age were read. */
+  asOfLedger?: number;
 }
 export type CloseReason = "Repaid" | "Foreclosed" | "ForeclosedBadDebt";
 export type PositionStatus = "Active" | "AtRisk" | "Foreclosable" | "Paused" | CloseReason;
