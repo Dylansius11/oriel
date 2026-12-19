@@ -70,7 +70,7 @@ gantt
 - [x] Project skills installed and committed, `skills-lock.json`.
 - [x] `CLAUDE.md` shared working guide.
 - [x] First prior-art refresh and name check (FINDINGS section 11; name decision is B-03).
-- [ ] Dylan locks PRD scope.
+- [x] Dylan locks PRD scope (2026-12-19).
 
 ## Lane B: Bagas (contracts, scripts, keeper)
 
@@ -111,17 +111,17 @@ Owned paths: `contracts/`, `scripts/`, `deployments/`, `packages/contracts-clien
 | [x] | LB-23 | Demo actor keys and server-side helpers for D-09 (issuer, liquidator, keeper) | F10 | LB-21 | [V 2026-12-18] `scripts/export-demo-env.ps1` writes gitignored `.env.local` with `ORIEL_DEMO_OPERATOR_TOKEN` + isolated actor keys; `services/keeper/src/demo-actors.ts` exports gated `authorizeHolder`, `markNav`, `forecloseLoan` (3/3 unit tests green) |
 | [x] | LB-24 | `services/keeper`: watch loans, foreclose when allowed (and Tier 1 rescue) | F8 | LB-21 | [V 2026-12-18] `@oriel/keeper` read-only inspect (no secrets) detected Loan #1 `eligible_dry_run` (`ltvBps=9282`) and live `--once --execute` foreclosed Loan #1 on ledger `6316900` (`62104b05...732d`, sold `1,159,822.5526585`, residual `40,177.4473415`, `bad_debt=0`, lien cleared) |
 
-### B4. Tier 1 contracts (after G4, 2026-12-24 to 2026-12-27)
+### B4. Tier 1 contracts (can start now; G2 is done, so Dylan's G3 and G4 do not block contract work)
 
-Order follows the cut order in reverse priority: F11 first.
+Order follows the cut order in reverse priority: F11 first. Bagas may run these in parallel with Dylan's screens. Anything that changes the interface goes in the Interface Change Log in `docs/technical/SMART-CONTRACT.md` and in a message to Dylan first.
 
 | | Id | Task | Feature | After | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G4 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
+| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G2 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
 | [ ] | LB-31 | Strategy adapter and safe strategy (S8 first) | F12 | LB-30 | Deposit and withdraw within caps; over-cap refused |
-| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G4 | Passkey-signed borrow and a sponsored call land |
-| [ ] | LB-33 | Free surplus accounting | F14 | G4 | Surplus moves; one more share refused |
-| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G4 | Large transfer queued and cancelled by guardian |
+| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G2 | Passkey-signed borrow and a sponsored call land |
+| [ ] | LB-33 | Free surplus accounting | F14 | G2 | Surplus moves; one more share refused |
+| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G2 | Large transfer queued and cancelled by guardian |
 
 ### B5. Tier 2 (only if Tier 1 is green; reverse cut order)
 
@@ -141,19 +141,21 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 
 | | Id | Task | Done when |
 | --- | --- | --- | --- |
-| [ ] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date |
-| [ ] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | Bagas can clone |
-| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | Rows resolved in OPEN-DECISIONS |
-| [ ] | LD-04 | Collect visual references, then run `/fe` for direction and design docs | `docs/screens/README.md` and the design pack exist |
+| [x] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date (2026-12-19) |
+| [x] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | [V 2026-12-18] Bagas cloned and pushed |
+| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22) and recorded 2026-12-19; B-02 and B-03 still open (B-03 lean: display name "Oriel Protocol", repo and packages stay `oriel`) |
+| [x] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14. **Done 2026-12-19:** "Renaissance Ledger" from Dylan's reference video; `docs/screens/` holds tokens, landing, app and motion specs |
+| [x] | LD-05 | Asset plan and generated assets: copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised. **Done 2026-12-19:** 18 paintings (A01 to A18) in `apps/web/public/art/` as WebP, 4.5 MB; prompts and raw files stay local by Dylan's choice |
 
 ### D2. Workspace and SDK (2026-12-19 to 2026-12-20)
 
 | | Id | Task | Feature | After | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LD-10 | Scaffold pnpm workspace, `apps/web` (locked stack D-04), `packages/sdk`, Biome, Vitest | F9 | D-04 | `pnpm install`, `pnpm build`, `pnpm test` green on an empty app |
-| [ ] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT |
-| [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula |
+| [x] | LD-10 | Scaffold pnpm workspace, `apps/web` (locked stack D-04), `packages/sdk`, Biome, Vitest | F9 | D-04 | `pnpm install`, `pnpm build`, `pnpm test` green on an empty app. **Done 2026-12-19** [V, local re-run by the lead]; web CI not yet run on GitHub |
+| [x] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT. **Done 2026-12-19** [V, 24 SDK tests; decoder checked on real `NavMissing #402` simulation XDR] |
+| [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula. **Headless adapter done 2026-12-19** (address matched the live factory for Alice [V]); browser connect proof pending with LD-14 |
 | [ ] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | Wallet-signed call accepted on testnet from the browser |
+| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr either listed with an honest "cannot authorize Oriel actions" note (they reject `signAuthEntry`) or hidden, as the S4 proof decides; rejection, locked and missing-wallet states handled. **UI built 2026-12-19** over `@oriel/sdk/wallet`; real Freighter connect not yet tried |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
@@ -161,13 +163,13 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 
 | | Id | Task | Screen | Feature | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LD-20 | Landing with real vs simulated table | SC-00 | F9 | Story readable in 10 seconds |
-| [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures |
-| [ ] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded |
-| [ ] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot |
-| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows |
-| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle |
-| [ ] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer |
+| [x] | LD-20 | Landing with real vs simulated table | SC-00 | F9 | Story readable in 10 seconds. **Done 2026-12-19** on receipts data; simulated items carry badges and the full real vs simulated table sits on SC-08, linked from the landing |
+| [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures. **Screen built 2026-12-19** on fixtures; the one-prompt Move in needs a real wallet (LD-14) |
+| [x] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded. **Done 2026-12-19** on fixtures |
+| [x] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot. **Done 2026-12-19** on fixtures |
+| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows. **Screen built 2026-12-19**; pool state per beat reconciled with the loan in the SDK 2026-12-20 (B04: 1,000,000 USDC borrowed, 50 percent utilization); revamp v2 screen in progress |
+| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle. **Server routes and `@oriel/sdk/demo` done 2026-12-20** (11 mocked route tests, bundle scan clean, nothing submitted); Demo Console UI in revamp v2; live NAV and foreclose run needs owner approval and a fresh open loan |
+| [x] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer. **Done 2026-12-19** |
 
 ### D4. Live wiring and proof (2026-12-22 to 2026-12-24)
 

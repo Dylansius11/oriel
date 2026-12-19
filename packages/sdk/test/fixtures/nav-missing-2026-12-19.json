@@ -1,0 +1,10 @@
+{
+  "source": "testnet-rpc",
+  "capturedOn": "2026-12-19",
+  "latestLedger": 6328435,
+  "capture": "Unsigned rpc.Server.simulateTransaction of nav-feed.get_nav with the lookalike asset from deployments/testnet.json. No submission. Event is the diagnostic error from the response.",
+  "error": "HostError: Error(Contract, #402)",
+  "events": [
+    "AAAAAAAAAAAAAAABjdKT478qKQLFg2EG8x1+CoNjKEWDR23PO5K9Axeu758AAAACAAAAAAAAAAIAAAAPAAAABWVycm9yAAAAAAAAAgAAAAAAAAGSAAAADgAAADZlc2NhbGF0aW5nIE9rKFNjRXJyb3JUeXBlOjpDb250cmFjdCkgZnJhbWUtZXhpdCB0byBFcnIAAA=="
+  ]
+}

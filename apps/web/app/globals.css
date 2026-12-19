@@ -1,0 +1,338 @@
+@import "tailwindcss";
+@import "../src/styles/tokens.css";
+
+@layer base {
+  html {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(21, 20, 18, 0.22) transparent;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    min-height: 100dvh;
+    overflow-x: clip;
+    caret-color: var(--gilt-600);
+  }
+
+  h1,
+  h2,
+  h3,
+  figcaption,
+  blockquote {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: rgba(192, 154, 69, 0.26);
+    color: var(--ink);
+  }
+
+  [data-surface="basalt"] ::selection,
+  .surface-basalt ::selection,
+  [data-surface="oxblood"] ::selection {
+    background-color: rgba(227, 199, 126, 0.28);
+    color: var(--bone);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gilt-600);
+    outline-offset: 3px;
+  }
+
+  [data-surface="basalt"] :focus-visible,
+  .surface-basalt :focus-visible,
+  [data-surface="oxblood"] :focus-visible {
+    outline-color: var(--gilt-200);
+  }
+
+  /* Custom scrollbar (revamp-v2 section 5.2) */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(21, 20, 18, 0.22);
+    border-radius: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(21, 20, 18, 0.42);
+  }
+
+  [data-surface="basalt"]::-webkit-scrollbar-thumb,
+  .surface-basalt::-webkit-scrollbar-thumb,
+  [data-surface="basalt"] ::-webkit-scrollbar-thumb,
+  .surface-basalt ::-webkit-scrollbar-thumb {
+    background-color: rgba(243, 238, 227, 0.24);
+  }
+
+  [data-surface="basalt"]::-webkit-scrollbar-thumb:hover,
+  .surface-basalt::-webkit-scrollbar-thumb:hover,
+  [data-surface="basalt"] ::-webkit-scrollbar-thumb:hover,
+  .surface-basalt ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(243, 238, 227, 0.46);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+    }
+  }
+}
+
+/* Inner scroll regions (palette list, horizontal tables) */
+.oriel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(21, 20, 18, 0.22) transparent;
+}
+
+.oriel-scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(243, 238, 227, 0.24) transparent;
+}
+
+/* Typographic roles (revamp-v2 section 2) */
+.font-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.028em;
+  line-height: 0.94;
+}
+
+.font-display-num {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.032em;
+  line-height: 0.92;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.font-ledger {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Layout helpers */
+.pad-x {
+  padding-inline: var(--pad-x);
+}
+
+.section-y {
+  padding-block: var(--section-y);
+}
+
+/* Surfaces: paper layering, never glass */
+.paper-frame {
+  background-color: var(--vellum);
+  border: 1px solid var(--hairline);
+}
+
+.paper-well {
+  background-color: var(--paper-2);
+  border: 1px solid var(--hairline);
+}
+
+.basalt-frame {
+  background-color: var(--basalt-2);
+  border: 1px solid rgba(243, 238, 227, 0.12);
+}
+
+.gilt-surface {
+  background-image: var(--gilt-gradient);
+}
+
+/* Static tiled paper grain (zero live filter cost) */
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background-image: url("/art/paper-grain.png");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  opacity: 0.42;
+  mix-blend-mode: multiply;
+}
+
+/* Pure CSS animations (compositor-only) */
+@keyframes oriel-rosette-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-rosette-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: oriel-rosette-draw 780ms var(--ease-out) var(--draw-delay, 0ms) forwards;
+}
+
+@keyframes oriel-dot-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-dot-bloom {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: oriel-dot-bloom 360ms var(--ease-out) var(--dot-delay, 0ms) forwards;
+}
+
+@keyframes oriel-dot-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-loading-dot {
+  animation: oriel-dot-pulse 900ms var(--ease-in-out) infinite;
+}
+
+@keyframes oriel-ticker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-oriel-ticker {
+  animation: oriel-ticker 44s linear infinite;
+}
+
+.animate-oriel-ticker:hover {
+  animation-play-state: paused;
+}
+
+@keyframes oriel-skeleton-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(251, 250, 247, 0.65) 50%,
+    transparent 100%
+  );
+  animation: oriel-skeleton-sheen 1.6s var(--ease-in-out) infinite;
+}
+
+@keyframes oriel-cloud-drift {
+  0% {
+    transform: scale(1.06) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-1.8%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(0%, 0%, 0);
+  }
+}
+
+.animate-cloud-drift {
+  animation: oriel-cloud-drift 28s ease-in-out infinite;
+}
+
+@keyframes oriel-receipt-print {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
+  }
+}
+
+.animate-receipt-print {
+  animation: oriel-receipt-print 280ms var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .capsule-surface {
+    background-color: var(--paper);
+    backdrop-filter: none;
+  }
+  .capsule-surface-dark {
+    background-color: var(--basalt);
+    backdrop-filter: none;
+  }
+}

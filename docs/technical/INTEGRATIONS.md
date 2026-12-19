@@ -132,12 +132,16 @@ Source check dates are in [Sources](#8-sources) (2026-12-18 unless specified). C
 3. **Verify:** builds/tests/typecheck succeed; fixture and independent live sessions show the correct mode; live proof has confirmed IDs and reads; an RPC error shows a real error. `pnpm demo` is the root SH-05 acceptance command once the demo script exists: default to read-only for an unprivileged judge, no live mutations unless scoped and approved.
 4. **Env:** `NEXT_PUBLIC_ORIEL_SDK_MODE`, optional token-free `NEXT_PUBLIC_ORIEL_RPC_URL`/`NEXT_PUBLIC_ORIEL_HORIZON_URL`; server env in 3.13 for privileged/demo actions only. **Evidence:** LD-10, LD-30/31, SH-05: build/test result and mode-labelled UI evidence, plus public receipts for live beats.
 
+**LD-10 scaffold check [I]:** From the clone root, run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, then `pnpm test` in that order. The keeper's tests run compiled JavaScript, so build before testing. Run `pnpm dev` and open `/` on the printed local URL; `/api/health` should return `{"ok":true}`. Stop Next with Ctrl+C. The shell needs no env values, and Playwright, wallets, fixture mode and live routes are not part of this check.
+
 ### 3.10 Stellar Wallets Kit and Freighter (S4) | Dylan
 
 1. **Human:** review [Wallets Kit installation][wallet-kit] and [Freighter docs][freighter]. Install Freighter from its official download, use a dedicated browser profile and user-owned test wallet, switch Freighter's network selector to Testnet (enable test networks in extension settings if hidden), and return to the app. In the app choose Connect Wallet > Freighter; inspect origin, address, Testnet and scope before connecting or approving any signature. Fund via Lab only with approval for that test wallet. Denying a request is a valid outcome, not permission to retry automatically.
 2. **Agent, clone root:** `pnpm --dir apps/web list @creit.tech/stellar-wallets-kit` should show locked `2.8.0`; `npm view @creit.tech/stellar-wallets-kit@2.8.0 version dependencies` is a read-only registry check. In the running app verify connected public key and network, then disconnect/reconnect and switch network to test invalidation of stale quotes and signing. Pair with Bagas on S4 to prepare a real CAP-71 delegated authorization entry, simulate it with correct nonce/expiry, and hand the request to the human. Only with approval submit the signed result; don't handle wallet seeds or sign for the user.
 3. **Verify:** an actual owner-authorized call lands and its on-chain action matches the intent; record the auth-entry support, number of owner prompts, and wrong-network/wrong-delegate controls. Stop on a mismatch, unsupported auth-entry signing, or expired authorization; no one-signature claim until a real result. Keep an original hash if confirmation is uncertain, not a second request for the same action.
 4. **Env:** `NEXT_PUBLIC_ORIEL_SDK_MODE`; manifest owns network/passphrase. **Evidence:** LB-05 and LD-12/13: extension/kit versions, roles' public addresses, observed prompt count, receipt and refusal stages; never wallet recovery material.
+
+**LD-11/12 SDK checks [I]:** From the root, run `pnpm --filter @oriel/sdk typecheck`, `pnpm --filter @oriel/sdk build`, and `pnpm --filter @oriel/sdk test`. Set `ORIEL_LIVE_TEST=1` to include the opt-in testnet read. Headless wallet tests mock the extension and do not prove CAP-71 signing.
 
 ### 3.11 Confirmed manifest and TypeScript bindings | Bagas
 
@@ -216,6 +220,20 @@ Source check dates are in [Sources](#8-sources) (2026-12-18 unless specified). C
 2. **Agent, clone root:** preflight `git ls-remote "$repo_url" HEAD` without private credentials from a clean public context and `curl -fsS -o /dev/null "$proof_url"` if a public proof page is offered. Expect public source access and a working public read-only proof page; review README, `/proof`, video access and referenced manifest against real receipts, not just HTTP status. Never sign in, upload, submit, publish, make an eligibility assertion for Bagas or enter payout info on behalf of Dylan.
 3. **Verify:** Dylan checks the submitted BUIDL and confirmation in his own UI; nothing is submitted until that confirmation exists. Stop if eligibility remains unconfirmed, public proofs don't match, or the submission UI has not confirmed acceptance.
 4. **Env:** none. **Evidence:** SH-08 confirmation screenshot/link without private data, and B-01/B-02/B-03 decisions with dates (no ID, selfie or tax form).
+
+### 3.21 Deploy and demo scripts | Bagas runs them, Dylan reads them
+
+Observed in the repo on 2026-12-19 [V, read of `scripts/`]. These scripts are PowerShell with thin Bash launchers, written for Bagas's machine and his local Stellar CLI keystore (funded identities `deployer`, `issuer`, `alice`, `lp`, `liquidator`, `keeper`, `lookalike-issuer`). They write to the live testnet, so only the owner of those identities runs them.
+
+| Script | What it does | Who runs it | Notes |
+| --- | --- | --- | --- |
+| `scripts/deploy.ps1` (`deploy.sh` launches it) | Builds WASM, ensures the simulated assets, deploys and wires nav-feed, oriel-account, oriel-factory and oriel-market, regenerates `packages/contracts-client/`, writes `deployments/testnet.json` | Bagas | Needs the funded CLI identities above. Dylan never needs to run it; a redeploy changes contract IDs, so Bagas announces it first (SH-04). |
+| `scripts/seed-and-demo.ps1` (`seed.sh` launches it) | Seeds the pool, liquidator and Alice's account, runs every never-cut beat live, writes `deployments/testnet-demo-receipts.json`; resets to a fresh state by default | Bagas | Consumes the testnet demo state. Run only before a rehearsal or recording, never while Dylan is testing the UI. |
+| `scripts/export-demo-env.ps1` | Copies the D-09 demo actor secrets from the local CLI keystore into the gitignored `.env.local`; refuses to run if the target is not ignored; never prints a secret | Bagas, on Dylan's request | This is how Dylan gets `ORIEL_*_SECRET` values for the server routes. Send the file privately; never through Git, chat history or screenshots. |
+| `scripts/run-spikes-s1-s4.ps1` | The spike harness behind B-04 | Bagas | Evidence is already in `deployments/spike-s1-s4.json`. |
+
+Dylan's laptop does not need Rust or the Stellar CLI for the UI work: the app reads the committed manifest and bindings and signs with a browser wallet. [I] The Bash launchers need `pwsh` or `powershell.exe`, so they run on Windows or on any machine with PowerShell 7.
+
 
 ## 4. Canonical environment and root `.env.example` specification
 
