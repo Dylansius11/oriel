@@ -1,5 +1,7 @@
 # SC-00 Landing: screen spec
 
+> **Revamp v2 (2026-12-20):** `revamp-v2.md` overrides this file wherever they conflict.
+
 > Owner: Dylan. Written by the lead, 2026-12-19. Tokens: `design-tokens.md`. Motion ids (M-xx): `motion-spec.md`. Art ids A01 to A18 are the founder's generated paintings in `apps/web/public/art/`, listed with their filenames in `apps/web/src/lib/art-catalog.ts` (the generation prompts stay local, not in git). Every number below is real: testnet demo receipts (`deployments/testnet-demo-receipts.json`, `docs/prd.md` section 8) or `docs/research/FINDINGS.md`. All copy lives in `apps/web/src/content/landing.ts`.
 
 ## 0. The job of this page

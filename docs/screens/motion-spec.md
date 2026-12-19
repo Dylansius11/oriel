@@ -1,5 +1,7 @@
 # Motion spec
 
+> **Revamp v2 (2026-12-20):** `revamp-v2.md` overrides this file wherever they conflict (hero pin, lien story, no canvas, GSAP on the landing only).
+
 > Owner: Dylan. Written by the lead, 2026-12-19. Timing tokens: `design-tokens.md` section 5. Stack: GSAP 3.15.1 with ScrollTrigger and SplitText plus `@gsap/react` 2.1.2 for scroll scenes; Motion 15.0.3 for component springs (menu, sheets, toasts, layout); Lenis 1.3.32 for smooth scroll, driven by GSAP's ticker [V, npm versions checked 2026-12-19]. Exact pins, no carets.
 
 ## Rules

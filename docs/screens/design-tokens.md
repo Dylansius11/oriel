@@ -1,5 +1,7 @@
 # Design tokens: "Renaissance Ledger"
 
+> **Revamp v2 (2026-12-20):** `revamp-v2.md` overrides this file wherever they conflict (type families, mark sizes, accent use). Contrast values below still hold.
+
 > Owner: Dylan. Written by the lead, 2026-12-19, from the founder's pick (D-14): the Aureon-style reference video (painted Renaissance cut-outs on a quiet paper page, large light serif, choreographed scroll), amplified for Oriel. Source of truth for colours, type, spacing, radii, shadows and motion timing. Code mirrors this file in `apps/web/src/styles/tokens.css` (Tailwind v4 `@theme`); no one-off hex or px values outside that file.
 
 ## 1. Principles

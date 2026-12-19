@@ -1,5 +1,7 @@
 # App screens SC-01 to SC-08: screen spec
 
+> **Revamp v2 (2026-12-20):** `revamp-v2.md` overrides this file wherever they conflict. The app now has four destinations (Vault, Borrow, Earn, Proof) plus a Demo Console.
+
 > Owner: Dylan. Written by the lead, 2026-12-19. Product source: `docs/prd.md` sections 4, 6 and 7 (UX principles, flows, screens). Tokens: `design-tokens.md`. Motion: `motion-spec.md` (M-20, M-21). Data comes from `@oriel/sdk` (fixture mode first, labelled; testnet reads later). Until the SDK export lands, screens read one local module `apps/web/src/content/fixtures.ts` whose numbers equal the testnet demo receipts; swapping it for the SDK must touch only that module and its hooks.
 
 ## 1. App frame
