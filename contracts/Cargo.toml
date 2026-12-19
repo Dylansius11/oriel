@@ -7,6 +7,7 @@ members = [
     "oriel-market",
     "spike-market",
     "spike-forwarder",
+    "strategies/safe-strategy",
 ]
 
 [workspace.package]
