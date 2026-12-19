@@ -167,8 +167,8 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 | [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures. **Screen built 2026-12-19** on fixtures; the one-prompt Move in needs a real wallet (LD-14) |
 | [x] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded. **Done 2026-12-19** on fixtures |
 | [x] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot. **Done 2026-12-19** on fixtures |
-| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows. **Screen built 2026-12-19**; pool fixture still shows the opening deposit (0 percent utilization) while the loan shows 1,000,000 borrowed, so the numbers must be reconciled first |
-| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle. **Screens built 2026-12-19** on fixtures; server demo routes not started |
+| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows. **Screen built 2026-12-19**; pool state per beat reconciled with the loan in the SDK 2026-12-20 (B04: 1,000,000 USDC borrowed, 50 percent utilization); revamp v2 screen in progress |
+| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle. **Server routes and `@oriel/sdk/demo` done 2026-12-20** (11 mocked route tests, bundle scan clean, nothing submitted); Demo Console UI in revamp v2; live NAV and foreclose run needs owner approval and a fresh open loan |
 | [x] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer. **Done 2026-12-19** |
 
 ### D4. Live wiring and proof (2026-12-22 to 2026-12-24)
