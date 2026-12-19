@@ -334,6 +334,16 @@ importers:
         specifier: 22.15.3
         version: 22.15.3
 
+  services/relayer:
+    dependencies:
+      '@stellar/stellar-sdk':
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3)
+    devDependencies:
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+
 packages:
 
   '@adraffy/ens-normalize@1.11.1':
@@ -5289,7 +5299,7 @@ snapshots:
 
   '@types/connect@3.4.38':
     dependencies:
-      '@types/node': 12.20.55
+      '@types/node': 22.15.3
 
   '@types/deep-eql@4.0.2': {}
 
@@ -5317,7 +5327,7 @@ snapshots:
 
   '@types/ws@7.4.7':
     dependencies:
-      '@types/node': 12.20.55
+      '@types/node': 22.15.3
 
   '@types/ws@8.18.2':
     dependencies:

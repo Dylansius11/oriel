@@ -6,7 +6,7 @@ import {
   FeeBumpTransaction,
   Keypair,
   Networks,
-  Transaction,
+  type Transaction,
   TransactionBuilder,
   rpc,
 } from "@stellar/stellar-sdk";
