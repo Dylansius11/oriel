@@ -93,5 +93,6 @@ Press feedback: `scale(0.97)` at `--d-fast`. Hover lift on cards: translateY(-4p
 ## 6. Brand mark
 
 - Canonical file `apps/web/public/brand/oriel-mark.svg`: the founder's dot spiral (Dylan, 2026-12-19), traced to 28 circles in a 100 by 100 viewBox, ordered from the centre outward so a stagger by index blooms the mark. `fill="currentColor"`. The registered-mark glyph from the source sketch is dropped.
+- Colour: `--ink` on light surfaces, `--bone` on dark surfaces. Never gold on the mark or the wordmark (Dylan, 2026-12-19).
 - Wordmark: "ORIEL" in Cinzel 500, tracking 0.24em, set beside the mark at mark height times 0.42 cap height. Display name stays in `BRAND_NAME` (`apps/web/src/lib/brand.ts`).
 - Minimum size 20px. Clear space equals the largest dot diameter.

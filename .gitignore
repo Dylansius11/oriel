@@ -3,6 +3,10 @@ scratch/
 .scratch/
 # Founder design reference video (43 MB, local only)
 reference/
+# Founder art sources and image prompts (local only; processed art lives in apps/web/public/art/)
+docs/assets/
+# Partner update draft, regenerated on request (see AGENTS.md)
+UPDATES.md
 
 # Project skills in .claude/skills/ ARE committed so every teammate gets them on clone
 # (provenance and restore: docs/technical/INTEGRATIONS.md). The skills CLI may also
