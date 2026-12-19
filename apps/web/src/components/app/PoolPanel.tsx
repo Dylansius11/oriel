@@ -1,288 +1,335 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { FIXTURE_AMOUNTS, FIXTURE_RATE_MODEL, FIXTURE_USDC } from "../../content/fixtures";
-import { useDevStateParam, useFixturePool } from "../../lib/data/hooks";
-import { formatBps, formatShares, formatUsdc, parseUnits } from "../../lib/format";
-import { AmountInput } from "../ui/AmountInput";
+import { useEffect, useState } from "react";
+import { cn } from "../../lib/cn";
+import { useAppSession } from "../../lib/data/app-state";
+import { useDevStateParam, useOrielManifest, useOrielPool } from "../../lib/data/hooks";
+import { formatBps, formatUnits, formatUsdc, parseUnits } from "../../lib/format";
+import {
+  GuillocheRosette,
+  MicroTextBorder,
+  RegistrationFrame,
+  SerialStamp,
+  WaxSeal,
+} from "../engraving";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
-import { TriangleAlertIcon } from "../ui/Icons";
-import { ReceiptCard } from "../ui/ReceiptCard";
-import { SimulatedBadge } from "../ui/SimulatedBadge";
-import { StatusBadge } from "../ui/StatusBadge";
-import { Stepper, type TxStepState } from "../ui/Stepper";
-import { Tabs } from "../ui/Tabs";
+import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
 
-type EarnScreenState = "empty" | "deposited" | "withdraw-limited";
+type PoolAction = "deposit" | "withdraw";
 
+/**
+ * Earn Screen (/app/earn, revamp-v2 section 7.5):
+ * Reads live per-beat pool state strictly from @oriel/sdk client.poolState() so
+ * pool cash, borrows, utilization, reserves, and APR stay 100% consistent with Loan #1.
+ */
 export function PoolPanel() {
-  const devParam = useDevStateParam() as EarnScreenState | null;
-  const effectiveState: EarnScreenState = devParam ?? "deposited";
-  const { data: pool } = useFixturePool("B04");
+  const devState = useDevStateParam();
+  const { activeBeat } = useAppSession();
+  const manifest = useOrielManifest();
+  const { data: pool } = useOrielPool(activeBeat);
   const { push } = useToast();
 
-  const [tab, setTab] = useState<"deposit" | "withdraw">(
-    effectiveState === "withdraw-limited" ? "withdraw" : "deposit",
+  const [mode, setMode] = useState<PoolAction>("deposit");
+  const [amountInput, setAmountInput] = useState("250000");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (devState === "cash-limited") {
+      setMode("withdraw");
+      setAmountInput("1500000");
+    } else if (devState === "deposited") {
+      setMode("deposit");
+      setAmountInput("250000");
+    }
+  }, [devState]);
+
+  const cash = pool?.cash ?? 10_000_000_000_000n;
+  const borrows = pool?.borrows ?? 10_000_000_000_000n;
+  const availableCash = pool?.availableCash ?? cash;
+  const reserves = pool?.reserves ?? 25_000_000_000n;
+  const totalSupplied = cash + borrows;
+  const utilizationBps = pool?.utilizationBps ?? 5000;
+  const borrowAprBps = pool?.aprBps ?? 500;
+  const reserveFactorBps = manifest.params.reserve_bps; // 1000 (10%)
+  const kinkBps = manifest.params.kink_bps; // 8000 (80%)
+
+  // Implied lender rate from the variable kink model (labelled honestly, never promised yield)
+  const supplyAprBps = Math.floor(
+    (borrowAprBps * utilizationBps * (10_000 - reserveFactorBps)) / 100_000_000,
   );
-  const [amountStr, setAmountStr] = useState(
-    effectiveState === "withdraw-limited" ? "1,500,000" : "250,000",
-  );
-  const [txState, setTxState] = useState<TxStepState>("idle");
 
-  const availableCash =
-    effectiveState === "withdraw-limited"
-      ? 400_000_000_000n // 40,000 USDC
-      : pool?.availableCash ?? FIXTURE_AMOUNTS.poolAvailableCash;
+  const parsedAmount = parseUnits(amountInput, 7) ?? 0n;
+  const exceedsCash = mode === "withdraw" && parsedAmount > availableCash;
+  const utilPct = Math.min(100, utilizationBps / 100);
+  const kinkPct = kinkBps / 100;
 
-  const totalBorrows = pool?.borrows ?? FIXTURE_AMOUNTS.poolBorrowed;
-  const totalReserves = pool?.reserves ?? FIXTURE_AMOUNTS.poolReserves;
-  const totalSupplied = availableCash + totalBorrows;
-  const utilizationBps =
-    effectiveState === "withdraw-limited"
-      ? 9616
-      : pool?.utilizationBps ?? FIXTURE_RATE_MODEL.currentUtilizationBps;
-
-  const borrowAprBps =
-    effectiveState === "withdraw-limited"
-      ? 1769
-      : pool?.aprBps ?? FIXTURE_RATE_MODEL.borrowAprBps;
-
-  // Supply APR = borrow APR * utilization * (1 - reserveFactor 10%)
-  const supplyAprBps = Math.round((borrowAprBps * (utilizationBps / 10_000) * 9000) / 10_000);
-
-  const userShares =
-    effectiveState === "empty" ? 0n : FIXTURE_AMOUNTS.poolDeposited;
-
-  const parsed = parseUnits(amountStr) ?? 0n;
-  const withdrawOverCash = tab === "withdraw" && parsed > availableCash;
-
-  const handleSubmit = () => {
-    if (parsed <= 0n || withdrawOverCash) return;
-    setTxState("building");
-    window.setTimeout(() => setTxState("awaiting-signature"), 300);
-    window.setTimeout(() => setTxState("submitted"), 850);
+  const submitAction = () => {
+    setBusy(true);
     window.setTimeout(() => {
-      setTxState("confirmed");
+      setBusy(false);
       push({
-        title: tab === "deposit" ? "USDC deposited to pool" : "USDC withdrawn from pool",
-        description: `${formatUsdc(parsed)} settled in fixture mode.`,
+        title:
+          mode === "deposit"
+            ? `Simulated deposit: ${formatUsdc(parsedAmount, 0)}`
+            : `Simulated withdrawal: ${formatUsdc(parsedAmount, 0)}`,
+        description:
+          "Demo data mode preview. Connect Freighter on testnet to mint or burn live LP shares.",
+        serial: `POOL . BEAT ${activeBeat}`,
         tone: "ok",
       });
-    }, 1400);
+    }, 600);
   };
 
-  const utilPercent = Math.min(100, utilizationBps / 100);
-
   return (
-    <div className="space-y-6">
-      {/* Lead number */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-6">
+    <div className="mx-auto w-full max-w-[1240px] space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-            Lending pool · Variable kinked rate model
-          </p>
-          <h2 className="mt-2 font-display text-[32px] sm:text-[44px] font-light text-ink leading-[1.04]">
+          <span className="font-mono-label text-muted">VARIABLE-RATE LENDING POOL</span>
+          <h1 className="mt-1.5 font-display text-[clamp(36px,4vw,56px)] leading-[1.02] text-ink">
             Pool utilization {formatBps(utilizationBps)}
-          </h2>
-          <p className="mt-2 text-[15px] text-ink-2">
-            Supply APR {formatBps(supplyAprBps)} · Borrow APR {formatBps(borrowAprBps)} (rate model
-            output, not a promised return).
-          </p>
+          </h1>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <SimulatedBadge label="Simulated USDC pool" size="md" />
-          <StatusBadge
-            status={utilizationBps >= 8000 ? "at-risk" : "active"}
-            label={utilizationBps >= 8000 ? "Above 80% kink" : "Healthy liquidity"}
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          <SerialStamp serial={`BEAT ${activeBeat}`} ledger={pool?.asOfLedger ?? 6316889} />
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-sim">
+            Simulated USDC
+          </span>
         </div>
       </div>
 
-      {devParam && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-hairline bg-paper-2/70 px-4 py-2 font-ledger text-[11px] text-ink-2">
-          <span>Inspecting state: {devParam}</span>
-          <div className="flex flex-wrap gap-2">
-            {(["empty", "deposited", "withdraw-limited"] as const).map((s) => (
-              <Link
-                key={s}
-                href={`/app/earn?state=${s}`}
-                className={s === devParam ? "font-medium text-ink underline" : "hover:text-ink"}
+      {/* Main two-column layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left (7 cols): Pool state & engraved 80% Kink bar */}
+        <RegistrationFrame
+          surface="vellum"
+          padded={false}
+          className="lg:col-span-7 relative overflow-hidden shadow-[var(--shadow-layer)]"
+        >
+          <GuillocheRosette
+            size={320}
+            tone="ink"
+            className="absolute -right-14 -bottom-14 opacity-[0.055]"
+          />
+          <MicroTextBorder className="border-t-0" />
+
+          <div className="relative z-10 p-6 sm:p-8 space-y-7">
+            {/* Totals row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-6 border-b border-hairline">
+              <div>
+                <span className="block font-mono-label text-muted">Total supplied</span>
+                <div className="mt-1.5 font-display-num text-[32px] leading-none text-ink">
+                  <Odometer
+                    value={formatUnits(totalSupplied, { maxFractionDigits: 0 })}
+                    triggerOnView={false}
+                  />
+                </div>
+                <span className="mt-1 block font-mono text-[10.5px] text-muted">USDC</span>
+              </div>
+
+              <div>
+                <span className="block font-mono-label text-muted">Total borrowed</span>
+                <div className="mt-1.5 font-display-num text-[32px] leading-none text-ink">
+                  <Odometer
+                    value={formatUnits(borrows, { maxFractionDigits: 0 })}
+                    triggerOnView={false}
+                  />
+                </div>
+                <span className="mt-1 block font-mono text-[10.5px] text-muted">
+                  Active credit lines
+                </span>
+              </div>
+
+              <div>
+                <span className="block font-mono-label text-muted">Available cash</span>
+                <div className="mt-1.5 font-display-num text-[32px] leading-none text-ink">
+                  <Odometer
+                    value={formatUnits(availableCash, { maxFractionDigits: 0 })}
+                    triggerOnView={false}
+                  />
+                </div>
+                <span className="mt-1 block font-mono text-[10.5px] text-muted">
+                  Reserves {formatUnits(reserves, { maxFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            {/* Engraved 80% Kink Utilization Instrument */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono-label text-ink">UTILIZATION &amp; KINK CURVE</span>
+                <span className="font-mono text-[12px] font-medium text-ink tabular-nums">
+                  {formatBps(utilizationBps)} / {kinkPct.toFixed(0)}% kink
+                </span>
+              </div>
+
+              <div className="relative h-5 w-full border border-hairline bg-paper-2">
+                <div
+                  className={cn(
+                    "h-full transition-[width] duration-500 ease-[var(--ease-out)]",
+                    utilPct >= kinkPct ? "bg-oxblood" : "bg-gilt-600",
+                  )}
+                  style={{ width: `${utilPct}%` }}
+                />
+                {/* Engraved 80% Kink vertical rule */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-2 -bottom-2 w-[2px] bg-ink"
+                  style={{ left: `${kinkPct}%` }}
+                />
+              </div>
+
+              <div className="relative h-5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted tabular-nums">
+                <span className="absolute left-0">0% (2.00% BASE)</span>
+                <span
+                  className="absolute -translate-x-1/2 font-medium text-ink"
+                  style={{ left: `${kinkPct}%` }}
+                >
+                  80% KINK
+                </span>
+                <span className="absolute right-0">100%</span>
+              </div>
+            </div>
+
+            {/* Rate model summary (honest, measured from contract parameters) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-hairline pt-6">
+              <div className="border border-hairline bg-paper p-4">
+                <span className="block font-mono-label text-muted">Borrow APR (rate model)</span>
+                <span className="mt-2 block font-display-num text-[38px] leading-none text-ink">
+                  {formatBps(borrowAprBps)}
+                </span>
+                <p className="mt-2 text-[13px] text-ink-2">
+                  2% base + 6% slope up to 80% kink; 60% steep slope above kink.
+                </p>
+              </div>
+              <div className="border border-hairline bg-paper p-4">
+                <span className="block font-mono-label text-muted">Implied supply APR</span>
+                <span className="mt-2 block font-display-num text-[38px] leading-none text-ink">
+                  {formatBps(supplyAprBps)}
+                </span>
+                <p className="mt-2 text-[13px] text-ink-2">
+                  After 10% reserve factor (reserves absorb bad debt first). Not a yield promise.
+                </p>
+              </div>
+            </div>
+          </div>
+        </RegistrationFrame>
+
+        {/* Right (5 cols): Deposit / Withdraw ledger panel */}
+        <RegistrationFrame surface="vellum" className="lg:col-span-5 space-y-6 shadow-[var(--shadow-layer)]">
+          {/* Mode toggle */}
+          <div className="grid grid-cols-2 border border-hairline bg-paper p-1" role="tablist">
+            {(["deposit", "withdraw"] as const).map((tabId) => {
+              const active = mode === tabId;
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(tabId)}
+                  className={cn(
+                    "min-h-10 font-mono text-[11px] font-medium uppercase tracking-[0.08em] transition-colors cursor-pointer",
+                    active ? "bg-ink text-bone" : "text-ink-2 hover:text-ink",
+                  )}
+                >
+                  {tabId === "deposit" ? "Deposit USDC" : "Withdraw USDC"}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <label htmlFor="pool-amount-input" className="font-mono-label text-ink">
+                {mode === "deposit" ? "SUPPLY AMOUNT" : "WITHDRAW AMOUNT"}
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setAmountInput(
+                    formatUnits(mode === "deposit" ? 5_000_000_000_000n : availableCash, {
+                      decimals: 7,
+                      maxFractionDigits: 0,
+                    }).replaceAll(",", ""),
+                  )
+                }
+                className="font-mono text-[11px] uppercase tracking-[0.08em] text-gilt-600 hover:underline cursor-pointer"
               >
-                {s}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+                {mode === "deposit"
+                  ? "Preset 500,000"
+                  : `Max ${formatUnits(availableCash, { maxFractionDigits: 0 })}`}
+              </button>
+            </div>
 
-      {/* Pool totals strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <span className="font-roman text-[10px] tracking-[0.2em] text-muted">Total supplied</span>
-          <p className="mt-2 font-ledger text-[24px] font-medium text-ink">
-            {formatUsdc(totalSupplied, 0)}
-          </p>
-          <p className="mt-1 font-ledger text-[11px] text-muted">Beat B01 seed + accruals</p>
-        </Card>
-        <Card>
-          <span className="font-roman text-[10px] tracking-[0.2em] text-muted">Total borrowed</span>
-          <p className="mt-2 font-ledger text-[24px] font-medium text-ink">
-            {formatUsdc(totalBorrows, 0)}
-          </p>
-          <p className="mt-1 font-ledger text-[11px] text-muted">Backed by locked ORSH liens</p>
-        </Card>
-        <Card>
-          <span className="font-roman text-[10px] tracking-[0.2em] text-muted">Available cash</span>
-          <p className="mt-2 font-ledger text-[24px] font-medium text-ok">
-            {formatUsdc(availableCash, 0)}
-          </p>
-          <p className="mt-1 font-ledger text-[11px] text-muted">Immediate withdrawal capacity</p>
-        </Card>
-        <Card>
-          <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-            Protocol reserves
-          </span>
-          <p className="mt-2 font-ledger text-[24px] font-medium text-ink">
-            {formatUsdc(totalReserves, 2)}
-          </p>
-          <p className="mt-1 font-ledger text-[11px] text-muted">10% reserve factor (first-loss)</p>
-        </Card>
-      </div>
-
-      {/* Utilization bar with 80% kink marker */}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-              Utilization & rate curve
-            </span>
-            <p className="mt-1 text-[14px] text-ink-2">
-              Base 2.00% + 6.00% slope up to 80% kink, then 60.00% steep slope to protect
-              withdrawals.
-            </p>
-          </div>
-          <span className="font-ledger text-[13px] font-medium text-ink">
-            {formatBps(utilizationBps)} / 80.00% kink
-          </span>
-        </div>
-
-        <div className="relative pt-5 pb-2">
-          <div className="h-3 w-full overflow-hidden rounded-full bg-paper-2">
             <div
-              style={{ width: `${utilPercent}%` }}
-              className={`h-full rounded-full transition-all duration-500 ${
-                utilPercent >= 80 ? "bg-warn" : "bg-ink"
-              }`}
-            />
-          </div>
-          {/* 80% Kink marker */}
-          <div
-            style={{ left: "80%" }}
-            className="pointer-events-none absolute top-0 bottom-0 flex -translate-x-1/2 flex-col items-center"
-          >
-            <span className="font-ledger text-[10px] font-medium text-gilt-600">Kink 80%</span>
-            <span className="mt-0.5 h-5 w-[2px] bg-gilt-600" />
-          </div>
-        </div>
-      </Card>
-
-      {/* Deposit / Withdraw + Your pool shares */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-7 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-editorial text-[24px] font-light text-ink">
-              Supply or withdraw USDC
-            </h3>
-            <Tabs
-              value={tab}
-              onChange={(next) => {
-                setTab(next);
-                setTxState("idle");
-              }}
-              options={[
-                { value: "deposit", label: "Deposit" },
-                { value: "withdraw", label: "Withdraw" },
-              ]}
-            />
-          </div>
-
-          <AmountInput
-            label={tab === "deposit" ? "Deposit amount" : "Withdraw amount"}
-            value={amountStr}
-            onChange={(val) => {
-              setAmountStr(val);
-              setTxState("idle");
-            }}
-            assetCode={FIXTURE_USDC.code}
-            assetIssuer={FIXTURE_USDC.issuer}
-            maxLabel={tab === "withdraw" ? formatUsdc(availableCash) : "2,000,000.00 USDC"}
-            onMax={() =>
-              setAmountStr(tab === "withdraw" ? formatShares(availableCash, 2) : "2,000,000")
-            }
-            error={
-              withdrawOverCash
-                ? `PoolCashLow (#304): withdraw limited to ${formatUsdc(availableCash)} available cash.`
-                : null
-            }
-          />
-
-          {withdrawOverCash && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-[var(--r-sm)] border border-warn/45 bg-warn-fill/65 p-3.5 text-[13px] text-ink-2"
+              className={cn(
+                "flex items-baseline justify-between gap-3 border-b-2 pb-2",
+                exceedsCash ? "border-oxblood" : "border-ink/30 focus-within:border-ink",
+              )}
             >
-              <TriangleAlertIcon size={16} className="mt-0.5 shrink-0 text-warn" />
-              <span>
-                The remaining pool USDC is currently lent against locked ORSH shares. You can
-                withdraw up to {formatUsdc(availableCash)} right now.
+              <input
+                id="pool-amount-input"
+                type="text"
+                inputMode="decimal"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                className="w-full min-w-0 bg-transparent font-display-num text-[44px] leading-none text-ink focus:outline-none"
+              />
+              <span className="font-mono text-[12px] uppercase tracking-[0.09em] text-muted">
+                USDC
               </span>
             </div>
-          )}
+
+            {exceedsCash && (
+              <div className="border border-oxblood/40 bg-danger-fill/60 p-3.5 space-y-1.5">
+                <WaxSeal label="PoolCashLow" tone="oxblood" size="sm" />
+                <p className="text-[13px] text-ink">
+                  Withdrawals are bounded by idle pool cash ({formatUsdc(availableCash, 2)}).
+                  Remaining funds are actively lent against pledged ORSH.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <dl className="divide-y divide-hairline border-y border-hairline text-[13px]">
+            <div className="flex justify-between py-2.5">
+              <dt className="font-mono uppercase tracking-[0.08em] text-muted">Exchange rate</dt>
+              <dd className="font-mono text-ink tabular-nums">1.0000 USDC / LP share</dd>
+            </div>
+            <div className="flex justify-between py-2.5">
+              <dt className="font-mono uppercase tracking-[0.08em] text-muted">
+                {mode === "deposit" ? "LP shares minted" : "LP shares burned"}
+              </dt>
+              <dd className="font-mono font-medium text-ink tabular-nums">
+                {formatUnits(parsedAmount, { maxFractionDigits: 2 })} oLP
+              </dd>
+            </div>
+            <div className="flex justify-between py-2.5">
+              <dt className="font-mono uppercase tracking-[0.08em] text-muted">Bad debt buffer</dt>
+              <dd className="font-mono text-ink tabular-nums">
+                {formatUsdc(reserves, 2)} reserves
+              </dd>
+            </div>
+          </dl>
 
           <Button
             variant="primary"
             size="lg"
-            disabled={parsed <= 0n || withdrawOverCash}
-            onClick={handleSubmit}
+            loading={busy}
+            disabled={parsedAmount <= 0n || exceedsCash}
+            disabledReason={
+              exceedsCash ? "Exceeds available pool cash." : "Enter an amount above 0."
+            }
+            onClick={submitAction}
+            className="w-full"
           >
-            {tab === "deposit" ? `Deposit ${amountStr || "0"} USDC` : `Withdraw ${amountStr || "0"} USDC`}
+            {mode === "deposit"
+              ? `Deposit ${formatUsdc(parsedAmount, 0)}`
+              : `Withdraw ${formatUsdc(parsedAmount, 0)}`}
           </Button>
-
-          <Stepper state={txState} />
-        </Card>
-
-        <Card className="xl:col-span-5 space-y-5">
-          <div className="flex items-center justify-between border-b border-hairline pb-4">
-            <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-              Your pool position
-            </span>
-            <SimulatedBadge />
-          </div>
-
-          <div>
-            <p className="font-ledger text-[32px] font-medium text-ink">
-              {formatShares(userShares)} <span className="text-[14px] text-muted">LP shares</span>
-            </p>
-            <p className="mt-1 text-[13px] text-ink-2">
-              {effectiveState === "empty"
-                ? "Deposit simulated USDC to mint interest-bearing pool shares."
-                : "Exchange rate 1.0000 USDC per pool share (fixture snapshot at Beat B01)."}
-            </p>
-          </div>
-
-          <ReceiptCard
-            title="Latest pool deposit receipt (Beat B01)"
-            outcome="success"
-            txHash="4ffb7de6754cca05666b4434cdd3f2b654d14587555fdb7dd80cff3de687c5db"
-            ledger={6316881}
-            simulated
-            summary="2,000,000.00 USDC supplied to Oriel Market pool on Stellar Testnet."
-          />
-        </Card>
+        </RegistrationFrame>
       </div>
     </div>
   );

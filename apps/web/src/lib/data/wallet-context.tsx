@@ -11,14 +11,18 @@ import {
   useRef,
   useState,
 } from "react";
-import { fixtureManifest, fixtureScenario } from "./client";
+import { useAppSession } from "./app-state";
 
-export type ConnectSheetState =
+export type ConnectModalState =
   | "idle"
+  | "not-installed"
   | "connecting"
   | "rejected"
+  | "locked"
   | "wrong-network"
   | "connected";
+
+const LAST_WALLET_KEY = "oriel_last_wallet_id";
 
 export interface WalletContextValue {
   wallets: ReadonlyArray<WalletInfo>;
@@ -26,17 +30,17 @@ export interface WalletContextValue {
   session: WalletSession | null;
   derivedOrielAddress: string | null;
   networkGuard: NetworkGuardResult;
-  sheetOpen: boolean;
-  sheetState: ConnectSheetState;
+  modalOpen: boolean;
+  modalState: ConnectModalState;
   connectingId: string | null;
   errorMessage: string | null;
-  openSheet: () => void;
-  closeSheet: () => void;
+  openModal: () => void;
+  closeModal: () => void;
   connectWallet: (walletId: string) => Promise<void>;
   connectFixtureDemo: () => void;
   disconnectWallet: () => Promise<void>;
   recheckNetwork: () => Promise<void>;
-  simulateSheetState: (state: ConnectSheetState) => void;
+  simulateModalState: (state: ConnectModalState) => void;
 }
 
 const FALLBACK_WALLETS: ReadonlyArray<WalletInfo> = [
@@ -73,14 +77,17 @@ const FALLBACK_WALLETS: ReadonlyArray<WalletInfo> = [
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
+  const { snapshot } = useAppSession();
+  const fixtureManifest = snapshot.manifest;
+  const fixtureScenario = snapshot.scenario;
   const adapterRef = useRef<WalletAdapter | null>(null);
   const [wallets, setWallets] = useState<ReadonlyArray<WalletInfo>>(FALLBACK_WALLETS);
   const [loadingWallets, setLoadingWallets] = useState(false);
   const [session, setSession] = useState<WalletSession | null>(null);
   const [derivedOrielAddress, setDerivedOrielAddress] = useState<string | null>(null);
   const [networkGuard, setNetworkGuard] = useState<NetworkGuardResult>({ kind: "disconnected" });
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetState, setSheetState] = useState<ConnectSheetState>("idle");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalState, setModalState] = useState<ConnectModalState>("idle");
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -92,14 +99,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return adapter;
   }, []);
 
-  const deriveAddress = useCallback(async (owner: string) => {
-    try {
-      const mod = await import("@oriel/sdk/wallet");
-      return mod.deriveOrielAddress(owner, fixtureManifest);
-    } catch {
-      return fixtureScenario.account;
-    }
-  }, []);
+  const deriveAddress = useCallback(
+    async (owner: string) => {
+      try {
+        const mod = await import("@oriel/sdk/wallet");
+        return mod.deriveOrielAddress(owner, fixtureManifest);
+      } catch {
+        return fixtureScenario.account;
+      }
+    },
+    [fixtureManifest, fixtureScenario.account],
+  );
 
   const refreshWallets = useCallback(async () => {
     setLoadingWallets(true);
@@ -107,7 +117,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const adapter = await ensureAdapter();
       const found = await adapter.listWallets();
       if (found.length > 0) {
-        // Keep Freighter first
         const sorted = [...found].sort((a, b) =>
           a.canSignAuthEntry === b.canSignAuthEntry ? 0 : a.canSignAuthEntry ? -1 : 1,
         );
@@ -120,9 +129,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, [ensureAdapter]);
 
-  // Silent reconnect on load for last wallet; never auto-open the sheet
+  // Silent reconnect ONLY when the user previously connected a wallet.
+  // Keeps initial /app bundle free of heavy wallet-kit JS until first interaction.
   useEffect(() => {
     let active = true;
+    let savedWallet: string | null = null;
+    try {
+      savedWallet = window.localStorage.getItem(LAST_WALLET_KEY);
+    } catch {
+      return;
+    }
+    if (!savedWallet) return;
+
     (async () => {
       try {
         const adapter = await ensureAdapter();
@@ -134,26 +152,27 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const guard = await adapter.networkGuard();
         if (active) {
           setNetworkGuard(guard);
-          setSheetState(guard.kind === "mismatch" ? "wrong-network" : "connected");
+          setModalState(guard.kind === "mismatch" ? "wrong-network" : "connected");
         }
       } catch {
-        // Silent reconnect failure stays disconnected
+        // Silent reconnect stays cleanly disconnected
       }
     })();
+
     return () => {
       active = false;
     };
   }, [ensureAdapter, deriveAddress]);
 
-  const openSheet = useCallback(() => {
+  const openModal = useCallback(() => {
     setErrorMessage(null);
-    if (!session) setSheetState("idle");
-    setSheetOpen(true);
+    if (!session) setModalState("idle");
+    setModalOpen(true);
     void refreshWallets();
   }, [refreshWallets, session]);
 
-  const closeSheet = useCallback(() => {
-    setSheetOpen(false);
+  const closeModal = useCallback(() => {
+    setModalOpen(false);
     setConnectingId(null);
   }, []);
 
@@ -161,25 +180,35 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     async (walletId: string) => {
       setErrorMessage(null);
       setConnectingId(walletId);
-      setSheetState("connecting");
+      setModalState("connecting");
       try {
         const adapter = await ensureAdapter();
         const nextSession = await adapter.connect(walletId);
+        try {
+          window.localStorage.setItem(LAST_WALLET_KEY, walletId);
+        } catch {
+          // Ignore storage restrictions
+        }
         setSession(nextSession);
         const derived = await deriveAddress(nextSession.owner);
         setDerivedOrielAddress(derived);
         const guard = await adapter.networkGuard();
         setNetworkGuard(guard);
         if (guard.kind === "mismatch") {
-          setSheetState("wrong-network");
+          setModalState("wrong-network");
         } else {
-          setSheetState("connected");
-          setSheetOpen(false);
+          setModalState("connected");
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Connection request rejected.";
         setErrorMessage(message);
-        setSheetState("rejected");
+        if (/lock/i.test(message)) {
+          setModalState("locked");
+        } else if (/not installed|missing/i.test(message)) {
+          setModalState("not-installed");
+        } else {
+          setModalState("rejected");
+        }
       } finally {
         setConnectingId(null);
       }
@@ -204,13 +233,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         ? P
         : never,
     });
-    setSheetState("connected");
+    setModalState("connected");
     setErrorMessage(null);
-    setSheetOpen(false);
-  }, []);
+  }, [fixtureManifest.networkPassphrase, fixtureScenario.account, fixtureScenario.owner]);
 
   const disconnectWallet = useCallback(async () => {
     try {
+      window.localStorage.removeItem(LAST_WALLET_KEY);
       const adapter = adapterRef.current;
       if (adapter) await adapter.disconnect();
     } catch {
@@ -219,7 +248,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setDerivedOrielAddress(null);
     setNetworkGuard({ kind: "disconnected" });
-    setSheetState("idle");
+    setModalState("idle");
   }, []);
 
   const recheckNetwork = useCallback(async () => {
@@ -228,41 +257,80 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const guard = await adapter.networkGuard();
       setNetworkGuard(guard);
       if (guard.kind === "ok") {
-        setSheetState("connected");
-        setSheetOpen(false);
+        setModalState("connected");
       } else if (guard.kind === "mismatch") {
-        setSheetState("wrong-network");
+        setModalState("wrong-network");
       }
     } catch {
-      setSheetState("wrong-network");
+      setModalState("wrong-network");
     }
   }, [ensureAdapter]);
 
-  const simulateSheetState = useCallback((state: ConnectSheetState) => {
-    setSheetState(state);
-    if (state === "connecting") {
-      setConnectingId("varial");
-      setErrorMessage(null);
-    } else if (state === "rejected") {
-      setConnectingId(null);
-      setErrorMessage("Freighter connection was cancelled in the wallet popup.");
-    } else if (state === "wrong-network") {
-      setConnectingId(null);
-      setNetworkGuard({
-        kind: "mismatch",
-        expectedPassphrase: "Test SDF Network ; September 2015" as NetworkGuardResult extends {
-          kind: "mismatch";
-          expectedPassphrase: infer P;
-        }
-          ? P
-          : never,
-        actualPassphrase: "Public Global Stellar Network ; September 2015",
-      });
-    } else if (state === "idle") {
-      setConnectingId(null);
-      setErrorMessage(null);
+  const simulateModalState = useCallback(
+    (state: ConnectModalState) => {
+      setModalState(state);
+      if (state === "connecting") {
+        setConnectingId("varial");
+        setErrorMessage(null);
+      } else if (state === "rejected") {
+        setConnectingId(null);
+        setErrorMessage("Connection request was cancelled inside Freighter.");
+      } else if (state === "locked") {
+        setConnectingId(null);
+        setErrorMessage("Unlock your Freighter browser extension, then retry.");
+      } else if (state === "not-installed") {
+        setConnectingId(null);
+        setErrorMessage("Freighter was not detected in this browser.");
+      } else if (state === "wrong-network") {
+        setConnectingId(null);
+        setNetworkGuard({
+          kind: "mismatch",
+          expectedPassphrase: "Test SDF Network ; September 2015" as NetworkGuardResult extends {
+            kind: "mismatch";
+            expectedPassphrase: infer P;
+          }
+            ? P
+            : never,
+          actualPassphrase: "Public Global Stellar Network ; September 2015",
+        });
+      } else if (state === "connected") {
+        setConnectingId(null);
+        setSession({
+          owner: fixtureScenario.owner,
+          walletId: "varial",
+          networkPassphrase: fixtureManifest.networkPassphrase,
+        });
+        setDerivedOrielAddress(fixtureScenario.account);
+        setErrorMessage(null);
+      } else {
+        setConnectingId(null);
+        setErrorMessage(null);
+      }
+    },
+    [fixtureManifest.networkPassphrase, fixtureScenario.account, fixtureScenario.owner],
+  );
+
+  // Honor ?connect=idle|connecting|rejected|locked|not-installed|wrong-network|connected
+  // cleanly on client mount so ConnectModal only loads dynamically when actually needed.
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get(
+      "connect",
+    ) as ConnectModalState | null;
+    if (!param) return;
+    const valid: ConnectModalState[] = [
+      "idle",
+      "not-installed",
+      "connecting",
+      "rejected",
+      "locked",
+      "wrong-network",
+      "connected",
+    ];
+    if (valid.includes(param)) {
+      setModalOpen(true);
+      simulateModalState(param);
     }
-  }, []);
+  }, [simulateModalState]);
 
   return (
     <WalletContext.Provider
@@ -272,17 +340,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         session,
         derivedOrielAddress,
         networkGuard,
-        sheetOpen,
-        sheetState,
+        modalOpen,
+        modalState,
         connectingId,
         errorMessage,
-        openSheet,
-        closeSheet,
+        openModal,
+        closeModal,
         connectWallet,
         connectFixtureDemo,
         disconnectWallet,
         recheckNetwork,
-        simulateSheetState,
+        simulateModalState,
       }}
     >
       {children}

@@ -1,21 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import {
-  CONTRACT_REFUSAL_EXPLAINER,
-  FIXTURE_AMOUNTS,
-  FIXTURE_ASSET,
-  FIXTURE_RATE_MODEL,
-  FIXTURE_USDC,
-} from "../../content/fixtures";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
+import { cn } from "../../lib/cn";
+import { useAppSession } from "../../lib/data/app-state";
 import {
   useDevStateParam,
-  useFixtureNav,
-  useFixturePool,
-  useFixturePosition,
+  useOrielManifest,
+  useOrielNav,
+  useOrielPool,
+  useOrielScenario,
 } from "../../lib/data/hooks";
+import { txExplorerUrl } from "../../lib/explorer";
 import {
   computeLiquidationNav,
   computeLtvBps,
@@ -23,373 +20,534 @@ import {
   formatBps,
   formatNav,
   formatShares,
+  formatUnits,
   formatUsdc,
   parseUnits,
   shortenAddress,
 } from "../../lib/format";
-import { AmountInput } from "../ui/AmountInput";
-import { Art } from "../ui/Art";
+import {
+  GuillocheRosette,
+  MicroTextBorder,
+  RegistrationFrame,
+  SerialStamp,
+  WaxSeal,
+} from "../engraving";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
-import { Dial } from "../ui/Dial";
-import { ArrowRightIcon, LockIcon, OctagonAlertIcon, TriangleAlertIcon } from "../ui/Icons";
-import { ReceiptCard } from "../ui/ReceiptCard";
-import { SimulatedBadge } from "../ui/SimulatedBadge";
-import { Slider } from "../ui/Slider";
-import { StatusBadge } from "../ui/StatusBadge";
-import { Stepper, type TxStepState } from "../ui/Stepper";
+import { ArrowRightIcon } from "../ui/Icons";
+import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
+import { AstrolabeDial } from "./AstrolabeDial";
 
-type BorrowScreenState = "default" | "no-position" | "over-limit" | "stale-nav" | "submitting" | "success";
+const COLLATERAL_SHARES = 12_000_000_000_000n; // 1,200,000 ORSH (7 decimals)
+const MAX_LTV_BPS = 8500;
+const WARN_LTV_BPS = 8700;
+const LIQ_LTV_BPS = 9000;
+const ORIG_FEE_BPS = 25;
 
-export function BorrowForm({ manifest }: { manifest: ArtManifest }) {
-  const devParam = useDevStateParam() as BorrowScreenState | null;
-  const { data: navReading } = useFixtureNav("B04");
-  const { data: position } = useFixturePosition("B04");
-  const { data: pool } = useFixturePool("B04");
+type BorrowStep = "idle" | "review" | "building" | "signing" | "submitted" | "confirmed";
+
+export interface BorrowFormProps {
+  manifest: ArtManifest;
+}
+
+/**
+ * Borrow Screen (/app/borrow, revamp-v2 section 7.4):
+ * Focused single-screen two-column layout: ledger-line Gambetta amount input,
+ * gilt rail slider with engraved 85/87/90 ticks and snap lock above 85% LTV,
+ * live rolling preview with Astrolabe readout, and exact CAP-71 authorization review.
+ */
+export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
+  const router = useRouter();
+  const devState = useDevStateParam();
+  const fixtureManifest = useOrielManifest();
+  const fixtureScenario = useOrielScenario();
+
+  const { activeBeat, setActiveBeat, openConsole } = useAppSession();
+  const { data: navData } = useOrielNav(activeBeat);
+  const { data: poolData } = useOrielPool(activeBeat);
   const { push } = useToast();
 
-  const effectiveState: BorrowScreenState = devParam ?? "default";
+  const navPrice = navData?.price ?? 10_000_000n;
+  const isNavStale = devState === "stale-nav" || Boolean(navData?.stale);
 
-  const collateralShares =
-    effectiveState === "no-position"
-      ? 0n
-      : position?.pledgedShares ?? FIXTURE_AMOUNTS.aliceShares;
+  const maxBorrow = useMemo(
+    () => computeMaxBorrow(COLLATERAL_SHARES, navPrice, MAX_LTV_BPS, ORIG_FEE_BPS),
+    [navPrice],
+  );
+  // Theoretical 92% ceiling just so the slider can demonstrate hitting and snapping back at 85%
+  const sliderUpperUsdc = useMemo(() => {
+    const val = (COLLATERAL_SHARES * navPrice) / 10_000_000n;
+    return Number((val * 92n) / 100n / 10_000_000n);
+  }, [navPrice]);
 
-  const navPrice = navReading?.price ?? FIXTURE_AMOUNTS.navInitial;
-  const navStale = effectiveState === "stale-nav" || Boolean(navReading?.stale);
+  const [rawInput, setRawInput] = useState("1000000");
+  const [snapAlert, setSnapAlert] = useState(false);
+  const [step, setStep] = useState<BorrowStep>("idle");
 
-  const maxBorrow = computeMaxBorrow(
-    collateralShares,
-    navPrice,
-    FIXTURE_ASSET.maxLtvBps,
-    FIXTURE_ASSET.originationBps,
+  useEffect(() => {
+    if (devState === "overlimit") {
+      setRawInput("1050000");
+    } else if (devState === "confirm") {
+      setStep("review");
+    } else if (devState === "success") {
+      setStep("confirmed");
+    }
+  }, [devState]);
+
+  const parsedDraw = useMemo(() => parseUnits(rawInput, 7) ?? 0n, [rawInput]);
+  const feeAmount = useMemo(
+    () => (parsedDraw * BigInt(ORIG_FEE_BPS) + 9_999n) / 10_000n,
+    [parsedDraw],
+  );
+  const totalDebt = parsedDraw + feeAmount;
+  const ltvBps = useMemo(
+    () => computeLtvBps(totalDebt, COLLATERAL_SHARES, navPrice),
+    [totalDebt, navPrice],
+  );
+  const liqNav = useMemo(
+    () => computeLiquidationNav(totalDebt, COLLATERAL_SHARES, LIQ_LTV_BPS),
+    [totalDebt],
   );
 
-  const [amountStr, setAmountStr] = useState(
-    effectiveState === "over-limit" ? "1,080,000" : "1,000,000",
-  );
-  const [txState, setTxState] = useState<TxStepState>("idle");
-  const [confirmed, setConfirmed] = useState(false);
+  const isOverLimit = ltvBps > MAX_LTV_BPS || parsedDraw > maxBorrow;
+  const poolCash = poolData?.availableCash ?? 20_000_000_000_000n;
+  const isOverPoolCash = parsedDraw > poolCash && activeBeat !== "B04";
+  const canProceed = parsedDraw > 0n && !isOverLimit && !isNavStale && !isOverPoolCash;
 
-  const parsedDraw = parseUnits(
-    effectiveState === "over-limit" && amountStr === "1,000,000" ? "1,080,000" : amountStr,
-  );
-  const drawAmount = parsedDraw ?? 0n;
-  const feeAmount = (drawAmount * BigInt(FIXTURE_ASSET.originationBps)) / 10_000n;
-  const resultingDebt = drawAmount + feeAmount;
-  const resultingLtvBps = computeLtvBps(resultingDebt, collateralShares, navPrice);
-  const liqNav = computeLiquidationNav(resultingDebt, collateralShares, FIXTURE_ASSET.liquidationBps);
+  const sliderNumeric = Number(parsedDraw / 10_000_000n);
+  const maxBorrowNumeric = Number(maxBorrow / 10_000_000n);
+  const ltvPct = ltvBps / 100;
 
-  const isOverLimit = drawAmount > maxBorrow && collateralShares > 0n;
-  const poolCash = pool?.availableCash ?? FIXTURE_AMOUNTS.poolDeposited;
-  const isOverCash = drawAmount > poolCash;
+  // Position ticks along the 0..92% slider rail
+  const tick85Left = (85 / 92) * 100;
+  const tick87Left = (87 / 92) * 100;
+  const tick90Left = (90 / 92) * 100;
 
-  const activeStepper: TxStepState =
-    effectiveState === "submitting"
-      ? "awaiting-signature"
-      : effectiveState === "success" || confirmed
-        ? "confirmed"
-        : txState;
+  const handleSliderChange = (nextVal: number) => {
+    if (nextVal > maxBorrowNumeric) {
+      // Haptic-like snap lock at 85% max borrow
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(12);
+        } catch {
+          // Ignore unsupported vibration
+        }
+      }
+      setSnapAlert(true);
+      setRawInput(formatUnits(maxBorrow, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""));
+      window.setTimeout(() => setSnapAlert(false), 1800);
+      return;
+    }
+    setSnapAlert(false);
+    setRawInput(String(nextVal));
+  };
 
-  const maxSliderWhole = Number(maxBorrow / 10_000_000n);
-  const currentSliderWhole = Math.min(maxSliderWhole, Math.max(0, Number(drawAmount / 10_000_000n)));
+  const applyMax = () => {
+    setSnapAlert(false);
+    setRawInput(formatUnits(maxBorrow, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""));
+  };
 
-  const handleBorrow = () => {
-    if (navStale || isOverLimit || drawAmount <= 0n) return;
-    setConfirmed(false);
-    setTxState("building");
-    window.setTimeout(() => setTxState("awaiting-signature"), 300);
-    window.setTimeout(() => setTxState("submitted"), 900);
+  const executeBorrow = () => {
+    setStep("building");
+    window.setTimeout(() => setStep("signing"), 350);
+    window.setTimeout(() => setStep("submitted"), 900);
     window.setTimeout(() => {
-      setTxState("confirmed");
-      setConfirmed(true);
+      setStep("confirmed");
+      setActiveBeat("B04");
       push({
-        title: "Borrowed USDC in one signature",
-        description: `${formatUsdc(drawAmount)} credited to your Oriel account (fixture).`,
+        title: `Borrowed ${formatUsdc(parsedDraw, 0)}`,
+        description: "1,200,000 ORSH stayed locked in your Oriel account. Single CAP-71 signature.",
+        serial: "NO. B04 . LEDGER 6316889",
+        href: txExplorerUrl("d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811"),
         tone: "ok",
       });
     }, 1450);
   };
 
-  if (effectiveState === "no-position") {
-    return (
-      <div className="max-w-[780px] space-y-6">
-        <Card className="flex flex-col items-center gap-6 py-10 text-center sm:flex-row sm:text-left">
-          <div className="w-[150px] shrink-0">
-            <Art id="A18" manifest={manifest} sizes="150px" />
-          </div>
-          <div className="space-y-3">
-            <p className="font-roman text-[10px] tracking-[0.2em] text-gilt-600">
-              No collateral in account
-            </p>
-            <h2 className="font-display text-[32px] font-light text-ink leading-tight">
-              Move ORSH into your Oriel account first.
-            </h2>
-            <p className="max-w-[46ch] text-[15px] text-ink-2">
-              Your shares stay inside your own smart account before and after borrowing. Move shares
-              in on Account to see your max USDC credit line.
-            </p>
-            <div className="pt-1">
-              <Button href="/app" variant="primary" size="md">
-                Go to Account <ArrowRightIcon size={15} />
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  const fundIssuerShort = shortenAddress(fixtureManifest.assets.fundShare.issuer, 6, 4);
+  const marketShort = shortenAddress(fixtureManifest.contracts["oriel-market"].contractId, 6, 4);
 
   return (
-    <div className="space-y-6">
-      {/* Lead number (UX rule 2) */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-6">
+    <div className="mx-auto w-full max-w-[1240px] space-y-6">
+      {/* Header row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-5">
         <div>
-          <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-            Available credit at 85.00% max LTV
-          </p>
-          <h2 className="mt-2 font-display text-[32px] sm:text-[44px] font-light text-ink leading-[1.04]">
-            Borrow up to {formatUsdc(maxBorrow)}
-          </h2>
-          <p className="mt-2 text-[15px] text-ink-2">
-            Your {formatShares(collateralShares)} shares stay in your account.
-          </p>
+          <span className="font-mono-label text-muted">SINGLE-SIGNATURE CREDIT</span>
+          <h1 className="mt-1.5 font-display text-[clamp(36px,4vw,56px)] leading-[1.02] text-ink">
+            Borrow up to {formatUsdc(maxBorrow, 2)}
+          </h1>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <SimulatedBadge label="Simulated NAV & USDC" size="md" />
-          <StatusBadge status={navStale ? "stale" : "fresh"} label={navStale ? "NAV Stale" : "NAV Fresh · 12s"} />
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-muted tabular-nums">
+          <span>COLLATERAL 1,200,000 ORSH ({fundIssuerShort})</span>
+          <span className="opacity-40">.</span>
+          <span className={isNavStale ? "text-oxblood font-medium" : "text-ok"}>
+            NAV ${formatNav(navPrice)} {isNavStale ? "STALE" : "FRESH"}
+          </span>
         </div>
       </div>
 
-      {devParam && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-hairline bg-paper-2/70 px-4 py-2 font-ledger text-[11px] text-ink-2">
-          <span>Inspecting state: {devParam}</span>
-          <div className="flex flex-wrap gap-2">
-            {(["default", "no-position", "over-limit", "stale-nav", "submitting", "success"] as const).map(
-              (s) => (
-                <Link
-                  key={s}
-                  href={`/app/borrow?state=${s}`}
-                  className={s === devParam ? "font-medium text-ink underline" : "hover:text-ink"}
-                >
-                  {s}
-                </Link>
-              ),
-            )}
+      {/* Stale NAV pause guard */}
+      {isNavStale && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-oxblood bg-oxblood px-5 py-4 text-bone">
+          <div className="flex items-center gap-3">
+            <WaxSeal label="NavStale" code="#402" tone="bone" size="sm" />
+            <p className="text-[14px]">
+              NAV feed exceeded the 72-hour freshness ceiling. New borrows and foreclosures are
+              paused until the issuer publishes a fresh NAV.
+            </p>
           </div>
+          <Button variant="inverted" size="sm" onClick={() => openConsole("issuer")}>
+            Publish fresh NAV
+          </Button>
         </div>
       )}
 
-      {/* Stale NAV hard block banner */}
-      {navStale && (
-        <div
-          role="alert"
-          className="rounded-[var(--r-md)] border border-warn/45 bg-warn-fill/75 p-5 text-ink"
+      {/* Two-column focused borrow workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left column (7 cols): Ledger-line input + gilt slider + CAP-71 authorization review */}
+        <RegistrationFrame
+          surface="vellum"
+          className="lg:col-span-7 space-y-7 shadow-[var(--shadow-layer)]"
         >
-          <div className="flex items-center gap-2 text-warn font-medium text-[15px]">
-            <TriangleAlertIcon size={17} />
-            <span>Borrowing paused: NavStale (#302)</span>
+          {/* Collateral identity line */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
+            <div>
+              <span className="block font-mono-label text-muted">PINNED COLLATERAL</span>
+              <span className="mt-1 block font-serif text-[22px] text-ink">
+                {formatShares(COLLATERAL_SHARES, 0)} ORSH
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-sim">
+                Simulated fund share
+              </span>
+              <span className="mt-1 block font-mono text-[11.5px] text-muted tabular-nums">
+                ISSUER {fundIssuerShort}
+              </span>
+            </div>
           </div>
-          <p className="mt-1.5 max-w-[68ch] text-[14px] leading-relaxed text-ink-2">
-            {CONTRACT_REFUSAL_EXPLAINER.NavStale.reason} Repaying debt and adding collateral remain
-            available.
-          </p>
-          <div className="mt-3">
-            <Button href="/app/issuer" variant="ghost" size="sm">
-              Publish fresh NAV in Issuer console
-            </Button>
-          </div>
-        </div>
-      )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        {/* Left: Collateral + Amount input + Slider + CTA */}
-        <div className="xl:col-span-7 space-y-5">
-          {/* Collateral identity row (UX rule 6: code plus issuer, never ticker alone) */}
-          <Card>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-                  Pinned collateral
-                </span>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <span className="font-ledger text-[18px] font-medium text-ink">
-                    {formatShares(collateralShares)} {FIXTURE_ASSET.code}
-                  </span>
-                  <SimulatedBadge />
+          {/* Ledger-line amount input */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="borrow-amount-input" className="font-mono-label text-ink">
+                DRAW AMOUNT
+              </label>
+              <button
+                type="button"
+                onClick={applyMax}
+                className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-gilt-600 underline-offset-4 hover:underline cursor-pointer tabular-nums"
+              >
+                Max {formatUnits(maxBorrow, { decimals: 7, maxFractionDigits: 2 })} USDC
+              </button>
+            </div>
+
+            <div
+              className={cn(
+                "flex items-baseline justify-between gap-3 border-b-2 pb-2 transition-colors",
+                isOverLimit
+                  ? "border-oxblood"
+                  : snapAlert
+                    ? "border-ochre-text"
+                    : "border-ink/30 focus-within:border-ink",
+              )}
+            >
+              <input
+                id="borrow-amount-input"
+                type="text"
+                inputMode="decimal"
+                value={rawInput}
+                onChange={(e) => {
+                  setSnapAlert(false);
+                  setRawInput(e.target.value);
+                  if (step !== "idle") setStep("idle");
+                }}
+                aria-invalid={isOverLimit || undefined}
+                aria-describedby="borrow-limit-note"
+                className="w-full min-w-0 bg-transparent font-display-num text-[clamp(36px,4.4vw,60px)] leading-none text-ink focus:outline-none"
+              />
+              <span className="shrink-0 font-mono text-[13px] font-medium uppercase tracking-[0.09em] text-muted">
+                USDC
+              </span>
+            </div>
+
+            {/* Engraved gilt slider with 85 / 87 / 90 ticks & snap lock */}
+            <div className="pt-4 space-y-3">
+              <div className="relative h-6 flex items-center">
+                {/* Underlying track */}
+                <div className="pointer-events-none absolute inset-x-0 h-[3px] bg-hairline">
+                  <div
+                    className={cn(
+                      "h-full transition-[width] duration-150",
+                      isOverLimit ? "bg-oxblood" : "bg-gilt-600",
+                    )}
+                    style={{
+                      width: `${Math.min(100, Math.max(0, (sliderNumeric / Math.max(1, sliderUpperUsdc)) * 100))}%`,
+                    }}
+                  />
+                  {/* Threshold tick notches at 85%, 87%, 90% */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-2 h-4 w-[1.5px] bg-ink"
+                    style={{ left: `${tick85Left}%` }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 h-3 w-[1.5px] bg-ochre-text"
+                    style={{ left: `${tick87Left}%` }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-2 h-4 w-[1.5px] bg-oxblood"
+                    style={{ left: `${tick90Left}%` }}
+                  />
                 </div>
-                <p className="mt-0.5 font-ledger text-[12px] text-muted">
-                  Issuer {shortenAddress(FIXTURE_ASSET.issuer, 8, 6)} · Lookalike tickers refused (#300)
-                </p>
+
+                <input
+                  type="range"
+                  aria-label="Borrow amount slider"
+                  min={0}
+                  max={sliderUpperUsdc}
+                  step={5000}
+                  value={Math.min(sliderUpperUsdc, Math.max(0, sliderNumeric))}
+                  onChange={(e) => handleSliderChange(Number(e.target.value))}
+                  className="relative z-10 w-full cursor-pointer appearance-none bg-transparent accent-ink"
+                />
               </div>
 
-              <div className="text-left sm:text-right">
-                <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-                  Issuer NAV
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-muted tabular-nums">
+                <span>0%</span>
+                <span className="flex items-center gap-2.5">
+                  <span className="font-medium text-ink">MAX 85%</span>
+                  <span className="text-ochre-text">87%</span>
+                  <span className="text-oxblood">LIQ 90%</span>
                 </span>
-                <p className="mt-1 font-ledger text-[20px] font-medium text-ink">
-                  {formatNav(navPrice)} <span className="text-[12px] text-muted">USDC</span>
-                </p>
-                <p className="font-ledger text-[11px] text-ok">
-                  {navStale ? "Age > 72h (paused)" : "Age 12s · Step guard 5.00%"}
-                </p>
               </div>
             </div>
-          </Card>
 
-          <Card className="space-y-6">
-            <AmountInput
-              label="Borrow amount"
-              value={amountStr}
-              onChange={(val) => {
-                setAmountStr(val);
-                setTxState("idle");
-                setConfirmed(false);
-              }}
-              assetCode={FIXTURE_USDC.code}
-              assetIssuer={FIXTURE_USDC.issuer}
-              maxLabel={formatUsdc(maxBorrow)}
-              onMax={() => setAmountStr(formatShares(maxBorrow, 2))}
-              disabled={navStale}
-              error={
-                isOverLimit
-                  ? `OverMaxLtv (#303): resulting LTV ${formatBps(resultingLtvBps)} exceeds the 85.00% borrow cap.`
-                  : isOverCash
-                    ? `PoolCashLow (#304): exceeds available pool liquidity (${formatUsdc(poolCash)}).`
-                    : null
-              }
-              helperText="One signature records the lien inside your Oriel account and credits USDC."
-            />
-
-            <Slider
-              label="Borrow amount slider"
-              min={0}
-              max={Math.max(1, maxSliderWhole)}
-              step={10_000}
-              value={currentSliderWhole}
-              disabled={navStale}
-              onChange={(whole) => setAmountStr(whole.toLocaleString("en-US"))}
-              marks={[
-                { value: Math.round(maxSliderWhole * 0.25), label: "25%" },
-                { value: Math.round(maxSliderWhole * 0.5), label: "50%" },
-                { value: Math.round(maxSliderWhole * 0.75), label: "75%" },
-                { value: maxSliderWhole, label: "Max 85% LTV" },
-              ]}
-            />
-
-            {/* Inline over-limit refusal explanation before signing */}
-            {isOverLimit && (
-              <div
-                role="alert"
-                className="rounded-[var(--r-sm)] border border-danger/40 bg-danger-fill/55 p-4 text-[13px]"
-              >
-                <div className="flex items-center gap-2 font-ledger font-medium text-danger">
-                  <OctagonAlertIcon size={15} />
-                  <span>Preflight refusal · OverMaxLtv (#303)</span>
+            {/* Inline refusal or snap-lock explanation */}
+            <div id="borrow-limit-note" className="min-h-[24px]">
+              {isOverLimit ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border border-oxblood/40 bg-danger-fill/60 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <WaxSeal label="OverMaxLtv" code="#200" tone="oxblood" size="sm" />
+                    <span className="text-[13px] text-ink">
+                      Opening debt cannot exceed 85.00% LTV ({formatBps(ltvBps)} requested).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={applyMax}
+                    className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-oxblood underline cursor-pointer"
+                  >
+                    Cap to 85%
+                  </button>
                 </div>
-                <p className="mt-1 text-ink-2">{CONTRACT_REFUSAL_EXPLAINER.OverMaxLtv.reason}</p>
-              </div>
-            )}
+              ) : snapAlert ? (
+                <p className="font-mono text-[11.5px] text-ochre-text">
+                  Locked at 85.00% opening limit (OverMaxLtv #200). 87% warning and 90% foreclosure
+                  are reserved for NAV movement.
+                </p>
+              ) : (
+                <p className="text-[14px] text-ink-2">
+                  Your <strong>1,200,000 ORSH</strong> stay inside your own Oriel account.
+                </p>
+              )}
+            </div>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
-              <div className="flex items-center gap-2 text-[13px] text-ink-2">
-                <LockIcon size={15} className="text-gilt-600 shrink-0" />
-                <span>Your {formatShares(collateralShares)} shares stay in your account.</span>
+          {/* CAP-71 Exact Authorization Confirm Panel */}
+          {(step === "review" || step === "building" || step === "signing" || step === "submitted") && (
+            <div className="border border-hairline bg-paper p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+                <span className="font-mono-label text-ink">CAP-71 AUTHORIZATION PREVIEW</span>
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-ok">
+                  1 wallet signature
+                </span>
               </div>
+              <dl className="space-y-2 font-mono text-[12px] tabular-nums">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Market contract</dt>
+                  <dd className="text-ink">{marketShort}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Oriel account</dt>
+                  <dd className="text-ink">{shortenAddress(fixtureScenario.account, 6, 4)}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Invocation</dt>
+                  <dd className="text-ink">
+                    open_loan(ORSH, 1,200,000, {formatUnits(parsedDraw, { maxFractionDigits: 0 })})
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">Lien effect</dt>
+                  <dd className="text-ink">Blocks ORSH transfers until debt = 0</dd>
+                </div>
+              </dl>
 
+              {/* Stepper progress strip */}
+              {step !== "review" && (
+                <div className="border-t border-hairline pt-3">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                    <span className={step === "building" ? "text-ink font-medium" : "text-ok"}>
+                      1. Build
+                    </span>
+                    <span className={step === "signing" ? "text-ink font-medium" : step === "submitted" ? "text-ok" : ""}>
+                      2. Freighter sign
+                    </span>
+                    <span className={step === "submitted" ? "text-ink font-medium" : ""}>
+                      3. Confirm
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  loading={step !== "review"}
+                  onClick={executeBorrow}
+                >
+                  Sign &amp; draw {formatUsdc(parsedDraw, 0)}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled={step !== "review"}
+                  onClick={() => setStep("idle")}
+                >
+                  Edit amount
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Confirmed receipt banner */}
+          {step === "confirmed" && (
+            <div className="border border-ok/40 bg-ok-fill/45 p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <WaxSeal label="Settled" tone="ok" size="sm" />
+                <SerialStamp
+                  serial="NO. B04"
+                  ledger={6316889}
+                  href={txExplorerUrl(
+                    "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
+                  )}
+                />
+              </div>
+              <p className="font-serif text-[22px] text-ink">
+                {formatUsdc(parsedDraw, 0)} landed in your Oriel account.
+              </p>
+              <p className="text-[14px] text-ink-2">
+                1,200,000 ORSH remain in your account under Loan #1&rsquo;s lien.
+              </p>
+              <Button variant="primary" size="md" onClick={() => router.push("/app")}>
+                Inspect Loan #1 in Vault
+                <ArrowRightIcon size={13} />
+              </Button>
+            </div>
+          )}
+
+          {/* Primary trigger when idle */}
+          {step === "idle" && (
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-hairline">
               <Button
                 variant="primary"
                 size="lg"
-                disabled={navStale || isOverLimit || isOverCash || drawAmount <= 0n}
-                onClick={handleBorrow}
+                disabled={!canProceed}
+                disabledReason={
+                  isNavStale
+                    ? "NAV is stale (NavStale #402)."
+                    : isOverLimit
+                      ? "Exceeds 85.00% opening LTV (OverMaxLtv #200)."
+                      : "Enter a draw amount above 0."
+                }
+                onClick={() => setStep("review")}
               >
-                Borrow {drawAmount > 0n ? formatUsdc(drawAmount, 0) : "USDC"}
+                Review authorization
+                <ArrowRightIcon size={14} />
               </Button>
+              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                Origination fee 0.25% . Variable rate
+              </span>
+            </div>
+          )}
+        </RegistrationFrame>
+
+        {/* Right column (5 cols): Live Engraved Credit Preview */}
+        <RegistrationFrame
+          surface="vellum"
+          padded={false}
+          className="lg:col-span-5 relative overflow-hidden shadow-[var(--shadow-layer)]"
+        >
+          <GuillocheRosette
+            size={280}
+            tone="ink"
+            className="absolute -right-14 -bottom-14 opacity-[0.06]"
+          />
+          <MicroTextBorder className="border-t-0" />
+
+          <div className="relative z-10 p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+              <span className="font-mono-label text-muted">LIVE LOAN PREVIEW</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-sim">
+                Simulated USDC
+              </span>
             </div>
 
-            <Stepper
-              state={activeStepper}
-              detail={
-                activeStepper === "awaiting-signature"
-                  ? "Approve CAP-71 delegated authorization in Freighter (1 prompt)."
-                  : activeStepper === "confirmed"
-                    ? "1,000,000 USDC credited to your Oriel account. Shares remain locked in place."
-                    : undefined
+            <AstrolabeDial
+              ltvPercent={ltvPct}
+              statusLabel={
+                isOverLimit
+                  ? "Over max LTV"
+                  : ltvBps >= WARN_LTV_BPS
+                    ? "At risk"
+                    : "Within limit"
               }
+              statusCode={isOverLimit ? "#200" : undefined}
+              statusTone={isOverLimit ? "oxblood" : "ok"}
+              navText={`$${formatNav(navPrice)}`}
+              liquidationNavText={liqNav > 0n ? `$${formatNav(liqNav)}` : "None"}
             />
 
-            {(effectiveState === "success" || confirmed) && (
-              <ReceiptCard
-                title="Loan opened: 1,000,000 USDC disbursed"
-                outcome="success"
-                txHash="d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811"
-                ledger={6316889}
-                simulated
-                summary="Beat B04 receipt: Debt 1,002,500.00 USDC (includes 0.25% origination fee), LTV 83.54%. 1,200,000 ORSH stayed in Alice's account."
-              />
-            )}
-          </Card>
-        </div>
-
-        {/* Right: Live preview card with LTV Dial */}
-        <div className="xl:col-span-5">
-          <Card className="sticky top-6 space-y-6">
-            <div className="flex items-center justify-between gap-2 border-b border-hairline pb-4">
-              <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-                Live loan preview
-              </span>
-              <StatusBadge
-                status={
-                  resultingLtvBps >= 9000
-                    ? "foreclosable"
-                    : resultingLtvBps >= 8700
-                      ? "at-risk"
-                      : "active"
-                }
-                label={
-                  resultingLtvBps > 8500
-                    ? "Over borrow cap"
-                    : resultingLtvBps === 0
-                      ? "Ready"
-                      : "Healthy"
-                }
-              />
-            </div>
-
-            <div className="flex justify-center">
-              <Dial ltvPercent={resultingLtvBps / 100} size={236} surface="paper" />
-            </div>
-
             <dl className="divide-y divide-hairline border-t border-hairline text-[14px]">
-              <div className="flex items-center justify-between py-3">
-                <dt className="text-ink-2">New debt (incl. 0.25% fee)</dt>
-                <dd className="font-ledger font-medium text-ink">{formatUsdc(resultingDebt)}</dd>
-              </div>
-              <div className="flex items-center justify-between py-3">
-                <dt className="text-ink-2">Origination fee (0.25%)</dt>
-                <dd className="font-ledger text-ink-2">{formatUsdc(feeAmount)}</dd>
-              </div>
-              <div className="flex items-center justify-between py-3">
-                <dt className="text-ink-2">Liquidation NAV (90% LTV)</dt>
-                <dd className="font-ledger font-medium text-danger">
-                  {liqNav > 0n ? `${formatNav(liqNav)} USDC` : "None"}
+              <div className="flex items-baseline justify-between py-3">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  You receive
+                </dt>
+                <dd className="font-mono text-[16px] font-medium text-ink tabular-nums">
+                  <Odometer value={formatUsdc(parsedDraw, 2)} triggerOnView={false} />
                 </dd>
               </div>
-              <div className="flex items-center justify-between py-3">
-                <dt className="text-ink-2">Current borrow APR</dt>
-                <dd className="font-ledger text-ink">
-                  {formatBps(pool?.aprBps ?? FIXTURE_RATE_MODEL.borrowAprBps)}
+              <div className="flex items-baseline justify-between py-3">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  Origination fee (0.25%)
+                </dt>
+                <dd className="font-mono text-[14px] text-ink-2 tabular-nums">
+                  <Odometer value={formatUsdc(feeAmount, 2)} triggerOnView={false} />
                 </dd>
               </div>
-              <div className="flex items-center justify-between py-3">
-                <dt className="text-ink-2">Wallet prompts</dt>
-                <dd className="font-ledger text-ok font-medium">1 signature</dd>
+              <div className="flex items-baseline justify-between py-3">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  Resulting debt
+                </dt>
+                <dd className="font-mono text-[16px] font-medium text-ink tabular-nums">
+                  <Odometer value={formatUsdc(totalDebt, 2)} triggerOnView={false} />
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between py-3">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  Borrow APR
+                </dt>
+                <dd className="font-mono text-[14px] text-ink tabular-nums">
+                  {formatBps(poolData?.aprBps ?? 500)}
+                </dd>
               </div>
             </dl>
-          </Card>
-        </div>
+          </div>
+        </RegistrationFrame>
       </div>
     </div>
   );

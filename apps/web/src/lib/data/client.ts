@@ -1,26 +1,33 @@
-import { createOrielClient, type FixtureClient } from "@oriel/sdk";
-import {
-  type FixtureBeatId,
-  fixtureManifest,
-  fixturePool,
-  fixtureScenario,
-} from "@oriel/sdk/fixtures";
+import type { OrielSdk } from "@oriel/sdk";
+import type { FixtureBeatId } from "./snapshot-types";
 
 export type { FixtureBeatId };
-export { fixtureManifest, fixturePool, fixtureScenario };
 
-const clientCache = new Map<FixtureBeatId, FixtureClient>();
+export type OrielDataMode = "fixture" | "testnet";
 
-export function getFixtureClient(step: FixtureBeatId = "B04"): FixtureClient {
-  const cached = clientCache.get(step);
-  if (cached) return cached;
-  const created = createOrielClient({ mode: "fixture", step });
-  clientCache.set(step, created);
-  return created;
+export function getConfiguredDataMode(): OrielDataMode {
+  return process.env.NEXT_PUBLIC_ORIEL_DATA_MODE === "testnet" ? "testnet" : "fixture";
+}
+
+let testnetClientPromise: Promise<OrielSdk<"testnet">> | null = null;
+
+/**
+ * Dynamically imports @oriel/sdk ONLY when NEXT_PUBLIC_ORIEL_DATA_MODE === "testnet".
+ * In default fixture mode, zero @stellar/stellar-sdk or zod bytes enter the client bundle
+ * because the verified SDK fixture snapshot is hydrated on the server via buildServerFixtureSnapshot().
+ */
+export function getTestnetClientAsync(): Promise<OrielSdk<"testnet">> {
+  if (!testnetClientPromise) {
+    testnetClientPromise = import("@oriel/sdk").then(({ createOrielClient }) =>
+      createOrielClient({ mode: "testnet" }),
+    );
+  }
+  return testnetClientPromise;
 }
 
 export const DATA_PROVENANCE = {
-  mode: "fixture" as const,
-  ribbonLabel: "Fixture data. Not live.",
-  sourceNote: "Numbers match Stellar testnet demo receipts via @oriel/sdk fixture mode.",
+  mode: getConfiguredDataMode(),
+  chipLabel: "Demo data",
+  tooltipText:
+    "Loaded via @oriel/sdk fixture mode from verified Stellar testnet demo receipts (run g2-tier0-20261218-153631).",
 };
