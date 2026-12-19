@@ -144,8 +144,8 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [x] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date (2026-12-19) |
 | [x] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | [V 2026-12-18] Bagas cloned and pushed |
 | [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22) and recorded 2026-12-19; B-02 and B-03 still open (B-03 lean: display name "Oriel Protocol", repo and packages stay `oriel`) |
-| [ ] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14 |
-| [ ] | LD-05 | Asset plan and generated assets: `docs/assets/ASSET-PLAN.md` with copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised, with prompt and date recorded |
+| [x] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14. **Done 2026-12-19:** "Renaissance Ledger" from Dylan's reference video; `docs/screens/` holds tokens, landing, app and motion specs |
+| [x] | LD-05 | Asset plan and generated assets: copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised. **Done 2026-12-19:** 18 paintings (A01 to A18) in `apps/web/public/art/` as WebP, 4.5 MB; prompts and raw files stay local by Dylan's choice |
 
 ### D2. Workspace and SDK (2026-12-19 to 2026-12-20)
 
@@ -155,7 +155,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [x] | LD-11 | SDK types and fixture mode from interface v0 (labelled, never shown as live) | F9 | G0 draft | SDK functions return fixture data; refusal decoder maps every error number in SMART-CONTRACT. **Done 2026-12-19** [V, 24 SDK tests; decoder checked on real `NavMissing #402` simulation XDR] |
 | [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula. **Headless adapter done 2026-12-19** (address matched the live factory for Alice [V]); browser connect proof pending with LD-14 |
 | [ ] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | Wallet-signed call accepted on testnet from the browser |
-| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr either listed with an honest "cannot authorize Oriel actions" note (they reject `signAuthEntry`) or hidden, as the S4 proof decides; rejection, locked and missing-wallet states handled |
+| [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with Freighter; xBull, Albedo and Lobstr either listed with an honest "cannot authorize Oriel actions" note (they reject `signAuthEntry`) or hidden, as the S4 proof decides; rejection, locked and missing-wallet states handled. **UI built 2026-12-19** over `@oriel/sdk/wallet`; real Freighter connect not yet tried |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
@@ -163,13 +163,13 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 
 | | Id | Task | Screen | Feature | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LD-20 | Landing with real vs simulated table | SC-00 | F9 | Story readable in 10 seconds |
-| [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures |
-| [ ] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded |
-| [ ] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot |
-| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows |
-| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle |
-| [ ] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer |
+| [x] | LD-20 | Landing with real vs simulated table | SC-00 | F9 | Story readable in 10 seconds. **Done 2026-12-19** on receipts data; simulated items carry badges and the full real vs simulated table sits on SC-08, linked from the landing |
+| [ ] | LD-21 | Connect and Move in (deploy folded in, testnet setup card) | SC-01 | F2, F3 | Move in in one prompt on fixtures. **Screen built 2026-12-19** on fixtures; the one-prompt Move in needs a real wallet (LD-14) |
+| [x] | LD-22 | Borrow with live summary | SC-02 | F7 | Max borrow, rate, LTV, liquidation NAV shown; refusals decoded. **Done 2026-12-19** on fixtures |
+| [x] | LD-23 | Loan detail, actions, receipts, refusal demo buttons | SC-03 | F1, F4, F7, F8 | `LienActive` and `UnknownIssuer` render with reason and hash slot. **Done 2026-12-19** on fixtures |
+| [ ] | LD-24 | Earn for lenders | SC-05 | F6 | Deposit and withdraw flows. **Screen built 2026-12-19**; pool fixture still shows the opening deposit (0 percent utilization) while the loan shows 1,000,000 borrowed, so the numbers must be reconciled first |
+| [ ] | LD-25 | Issuer console and keeper (server demo routes, D-09) | SC-07, SC-06 | F5, F8 | Routes refuse unless testnet and demo mode; no secret in client bundle. **Screens built 2026-12-19** on fixtures; server demo routes not started |
+| [x] | LD-26 | Proof page from `deployments/testnet.json` and receipts | SC-08 | F9, F10 | Every ID and hash links to the explorer. **Done 2026-12-19** |
 
 ### D4. Live wiring and proof (2026-12-22 to 2026-12-24)
 
