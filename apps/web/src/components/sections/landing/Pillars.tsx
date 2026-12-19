@@ -17,6 +17,13 @@ const DESKTOP_SPAN = [
   "lg:col-span-7",
 ] as const;
 
+const ART_STAGE_FRAME: Partial<Record<PillarItem["artId"], string>> = {
+  A10: "max-w-[290px] h-[220px] sm:h-[250px] lg:h-[265px]",
+  A11: "max-w-[300px] h-[220px] sm:h-[250px] lg:h-[265px]",
+  A12: "max-w-[340px] h-[200px] sm:h-[225px] lg:h-[240px]",
+  A09: "max-w-[340px] h-[195px] sm:h-[220px] lg:h-[235px]",
+};
+
 function PillarCell({
   item,
   manifest,
@@ -53,15 +60,20 @@ function PillarCell({
         </span>
       </div>
 
-      {/* Generous gilded museum object stage */}
-      <div className="relative my-7 sm:my-9 flex h-[210px] sm:h-[250px] lg:h-[270px] w-full items-center justify-center">
-        <div className="relative h-full w-full max-w-[300px] transition-transform duration-400 ease-[var(--ease-out)] [@media(hover:hover)]:group-hover:-translate-y-1.5 [@media(hover:hover)]:group-hover:scale-[1.03]">
+      {/* Generous gilded museum object stage: strictly uncropped object-contain with optical weight */}
+      <div className="relative my-7 sm:my-9 flex h-[230px] sm:h-[260px] lg:h-[280px] w-full items-center justify-center px-4">
+        <div
+          className={cn(
+            "relative w-full transition-transform duration-400 ease-[var(--ease-out)] [@media(hover:hover)]:group-hover:-translate-y-1.5 [@media(hover:hover)]:group-hover:scale-[1.03]",
+            ART_STAGE_FRAME[item.artId],
+          )}
+        >
           <Art
             id={item.artId}
             manifest={manifest}
             fill
-            sizes="(min-width: 1024px) 300px, 75vw"
-            imageClassName="object-contain"
+            sizes="(min-width: 1024px) 340px, 80vw"
+            imageClassName="object-contain object-center drop-shadow-[0_18px_24px_rgba(21,20,18,0.11)]"
           />
         </div>
       </div>

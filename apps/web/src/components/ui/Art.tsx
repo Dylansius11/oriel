@@ -53,6 +53,8 @@ export function Art({
 
   const useDraftBlend = entry.isDraft && spec.transparent && blendDraftOnPaper;
 
+  const defaultFit = spec.transparent ? "object-contain" : "object-cover";
+
   if (fill) {
     return (
       <Image
@@ -62,7 +64,7 @@ export function Art({
         sizes={sizes}
         preload={priority}
         className={cn(
-          "object-cover",
+          !imageClassName?.includes("object-") && defaultFit,
           useDraftBlend && "mix-blend-multiply",
           imageClassName,
           className,
@@ -84,8 +86,8 @@ export function Art({
         sizes={sizes}
         preload={priority}
         className={cn(
-          "h-full w-full object-contain",
-          !spec.transparent && "object-cover",
+          "h-full w-full",
+          !imageClassName?.includes("object-") && defaultFit,
           useDraftBlend && "mix-blend-multiply",
           imageClassName,
         )}
