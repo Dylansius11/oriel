@@ -1,6 +1,8 @@
 # Private lead scratch and handoffs (never committed)
 scratch/
 .scratch/
+# Founder design reference video (43 MB, local only)
+reference/
 
 # Project skills in .claude/skills/ ARE committed so every teammate gets them on clone
 # (provenance and restore: docs/technical/INTEGRATIONS.md). The skills CLI may also
