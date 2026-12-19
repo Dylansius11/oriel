@@ -48,6 +48,18 @@ it("normalizes v0.1 wrappers and simulates only unsigned envelopes", async () =>
   }
 });
 
+it("does not combine a loan and health read with different pledged shares", async () => {
+  const simulateTransaction = vi.fn<rpc.Server["simulateTransaction"]>()
+    .mockResolvedValueOnce(simulated({ ...sampleLoan, close_reason: ["None"] }))
+    .mockResolvedValueOnce(simulated({
+      ...sampleHealth, pledged: sampleLoan.pledged + 1n, nav: ["Some", sampleNav], state: ["Open"],
+    }));
+  const client = createOrielClient({ mode: "testnet", manifest, server: { simulateTransaction } });
+  await expect(client.getPosition("2")).resolves.toMatchObject({
+    kind: "failed", reason: "simulation-failed", message: "The loan changed while it was being read.",
+  });
+});
+
 it("does not replace a testnet RPC failure with fixture data", async () => {
   const simulateTransaction = vi.fn<rpc.Server["simulateTransaction"]>().mockRejectedValue(new Error("offline"));
   const client = createOrielClient({ mode: "testnet", manifest, server: { simulateTransaction } });
@@ -67,16 +79,18 @@ it("uses the checked-in deployment by default and reports account and NAV read l
   });
 });
 
-it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's settled position and receipts on testnet without signing", async () => {
+it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's active and settled loans on testnet without signing", async () => {
   const client = createOrielClient({ mode: "testnet" });
   const server = new rpc.Server(manifest.rpcUrl, { timeout: 15_000 });
   const closedBeat = receipts.beats.find(({ beatId }) => beatId === "B09");
   const moveOutBeat = receipts.beats.find(({ beatId }) => beatId === "B10");
   if (!closedBeat?.txHash || !moveOutBeat?.txHash) throw new Error("Missing the receipt transaction hashes");
-  const [account, loan, health, nav, pool, foreclosure, moveOut] = await Promise.all([
+  const [account, loan, health, openLoan, openHealth, nav, pool, foreclosure, moveOut] = await Promise.all([
     client.getAccount(manifest.roles.alice),
     client.getLoan("1"),
     client.getHealth("1"),
+    client.getLoan("2"),
+    client.getHealth("2"),
     client.getNav(),
     client.poolState(),
     server.getTransaction(closedBeat.txHash),
@@ -85,8 +99,26 @@ it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's settled position a
   expect(account).toMatchObject({ kind: "success", value: { address: receipts.aliceOrielAccount, deployed: true } });
   expect(loan).toMatchObject({ kind: "success", value: { account: receipts.aliceOrielAccount, closeReason: "Foreclosed", pledgedShares: 0n } });
   expect(health).toMatchObject({ kind: "success", value: { status: "Closed", pledgedShares: 0n, debt: 0n } });
-  expect(nav).toMatchObject({ kind: "success", value: { price: expect.any(BigInt), age: expect.any(BigInt) } });
-  expect(pool).toMatchObject({ kind: "success", value: { cash: expect.any(BigInt), utilizationBps: expect.any(Number) } });
+  expect(openLoan).toMatchObject({
+    kind: "success",
+    value: { id: "2", account: receipts.aliceOrielAccount, asset: manifest.assets.fundShare.contractId, closeReason: null },
+  });
+  expect(openHealth).toMatchObject({
+    kind: "success",
+    value: { status: "Active", pauseReason: null, nav: { price: expect.any(BigInt), stale: false } },
+  });
+  expect(nav).toMatchObject({ kind: "success", value: { price: expect.any(BigInt), age: expect.any(BigInt), stale: false } });
+  if (openLoan.kind !== "success" || openHealth.kind !== "success" || pool.kind !== "success") {
+    throw new Error("Missing live loan #2 or pool state");
+  }
+  expect(openLoan.value.pledgedShares).toBeGreaterThan(0n);
+  expect(openHealth.value.pledgedShares).toBe(openLoan.value.pledgedShares);
+  expect(openHealth.value.effectiveShares).toBeGreaterThan(0n);
+  expect(openHealth.value.debt).toBeGreaterThan(0n);
+  expect(openHealth.value.ltvBps).toBeGreaterThan(0);
+  expect(openHealth.value.liquidationNav).toBeGreaterThan(0n);
+  expect(pool.value.borrows).toBeGreaterThan(0n);
+  expect(pool.value.utilizationBps).toBeGreaterThan(0);
   expect(foreclosure.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
   expect(moveOut.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
   if (foreclosure.status !== rpc.Api.GetTransactionStatus.SUCCESS || !foreclosure.returnValue
@@ -103,5 +135,8 @@ it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's settled position a
   for (const view of [account, loan, health, nav, pool]) {
     if (view.kind !== "success") throw new Error("Missing live view");
     expect(view.value.asOfLedger).toBeGreaterThanOrEqual(moveOut.ledger);
+  }
+  for (const view of [openLoan, openHealth, pool]) {
+    expect(view.value.asOfLedger).toBeGreaterThanOrEqual(6330791);
   }
 }, 20_000);

@@ -164,7 +164,8 @@ export function createTestnetClient(
       if (loan.kind !== "success") return loan;
       if (health.kind !== "success") return health;
       const status = health.value.status === "Closed" ? loan.value.closeReason : health.value.status;
-      if (!status || (health.value.status !== "Closed" && loan.value.closeReason !== null)) {
+      if (!status || loan.value.pledgedShares !== health.value.pledgedShares
+        || (health.value.status !== "Closed" && loan.value.closeReason !== null)) {
         return readFailure("simulation-failed", "The loan changed while it was being read.");
       }
       return { ...provenance, kind: "success", value: { ...loan.value, ...health.value, status } };
