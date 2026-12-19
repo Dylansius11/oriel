@@ -1,36 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, IBM_Plex_Mono, Inter, Newsreader } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { Providers } from "../src/components/layout/Providers";
 import { BRAND_NAME } from "../src/lib/brand";
 import "./globals.css";
 
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  axes: ["opsz"],
+const gambetta = localFont({
+  src: [
+    {
+      path: "../src/fonts/Gambetta-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../src/fonts/Gambetta-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../src/fonts/Gambetta-Italic.woff2",
+      weight: "400",
+      style: "italic",
+    },
+  ],
   display: "swap",
-  variable: "--font-newsreader",
+  preload: true,
+  adjustFontFallback: "Times New Roman",
+  variable: "--font-gambetta",
 });
 
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  weight: ["500"],
-  display: "swap",
-  variable: "--font-cinzel",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
+const geist = Geist({
   subsets: ["latin"],
   weight: ["400", "500"],
   display: "swap",
-  variable: "--font-ibm-plex-mono",
+  variable: "--font-geist",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-geist-mono",
 });
 
 export const metadata: Metadata = {
@@ -74,27 +84,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${cinzel.variable} ${inter.variable} ${ibmPlexMono.variable}`}
+      className={`${gambetta.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <body className="bg-paper text-ink antialiased">
-        <Providers>{children}</Providers>
-        <svg
-          aria-hidden="true"
-          className="paper-grain"
-          width="100%"
-          height="100%"
-          preserveAspectRatio="none"
-        >
-          <filter id="oriel-paper-grain">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.72"
-              numOctaves="3"
-              stitchTiles="stitch"
-            />
-          </filter>
-          <rect width="100%" height="100%" filter="url(#oriel-paper-grain)" />
-        </svg>
+        {children}
+        <div aria-hidden="true" className="paper-grain" />
       </body>
     </html>
   );

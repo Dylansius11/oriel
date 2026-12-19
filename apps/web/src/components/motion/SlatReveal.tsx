@@ -1,13 +1,9 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
+import { scheduleGsapSetup } from "../../lib/gsap-loader";
 import { useReducedMotion } from "./useReducedMotion";
-
-gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export interface SlatRevealProps {
   children: ReactNode;
@@ -24,63 +20,68 @@ export function SlatReveal({ children, slats = 9, className }: SlatRevealProps) 
   const mediaRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
 
-  useGSAP(
-    () => {
-      if (!containerRef.current) return;
-      const shutters = containerRef.current.querySelectorAll<HTMLElement>("[data-slat]");
+  useEffect(() => {
+    if (!containerRef.current) return;
 
-      if (reduced) {
-        gsap.set(shutters, { scaleY: 0 });
+    return scheduleGsapSetup(containerRef.current, ({ gsap }) => {
+      const ctx = gsap.context(() => {
+        if (!containerRef.current) return;
+        const shutters = containerRef.current.querySelectorAll<HTMLElement>("[data-slat]");
+
+        if (reduced) {
+          gsap.set(shutters, { scaleY: 0 });
+          gsap.fromTo(
+            containerRef.current,
+            { opacity: 0 },
+            {
+              opacity: 1,
+              duration: 0.25,
+              scrollTrigger: { trigger: containerRef.current, start: "top 88%", once: true },
+            },
+          );
+          return;
+        }
+
         gsap.fromTo(
-          containerRef.current,
-          { opacity: 0 },
+          shutters,
+          { scaleY: 1, transformOrigin: "bottom center" },
           {
-            opacity: 1,
-            duration: 0.25,
-            scrollTrigger: { trigger: containerRef.current, start: "top 88%", once: true },
-          },
-        );
-        return;
-      }
-
-      gsap.fromTo(
-        shutters,
-        { scaleY: 1, transformOrigin: "bottom center" },
-        {
-          scaleY: 0,
-          duration: 0.9,
-          stagger: 0.07,
-          ease: "power3.inOut",
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start: "top 80%",
-            once: true,
-          },
-        },
-      );
-
-      if (mediaRef.current) {
-        const isMobile = window.matchMedia("(max-width: 767px)").matches;
-        const depth = isMobile ? 4 : 8;
-        gsap.fromTo(
-          mediaRef.current,
-          { yPercent: -depth, scale: 1.08 },
-          {
-            yPercent: depth,
-            scale: 1.08,
-            ease: "none",
+            scaleY: 0,
+            duration: 0.9,
+            stagger: 0.07,
+            ease: "power3.inOut",
             scrollTrigger: {
               trigger: containerRef.current,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true,
+              start: "top 80%",
+              once: true,
             },
           },
         );
-      }
-    },
-    { scope: containerRef, dependencies: [reduced, slats] },
-  );
+
+        if (mediaRef.current) {
+          const isMobile = window.matchMedia("(max-width: 767px)").matches;
+          const depth = isMobile ? 4 : 8;
+          gsap.fromTo(
+            mediaRef.current,
+            { yPercent: -depth, scale: 1.08 },
+            {
+              yPercent: depth,
+              scale: 1.08,
+              ease: "none",
+              scrollTrigger: {
+                trigger: containerRef.current,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true,
+              },
+            },
+          );
+        }
+      }, containerRef);
+
+      return () => ctx.revert();
+    });
+  }, [reduced]);
 
   const slatIds = Array.from({ length: slats }, (_, pos) => `slat-row-${pos}`);
 

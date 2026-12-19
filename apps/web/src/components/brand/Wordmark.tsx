@@ -1,28 +1,37 @@
 import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 
+export type WordmarkTone = "ink" | "bone" | "current";
+
 export interface WordmarkProps {
-  sizePx?: number;
-  tone?: "ink" | "bone";
+  tone?: WordmarkTone;
+  size?: "sm" | "md" | "lg";
   className?: string;
 }
 
-const TONE_CLASS = {
+const TONE_CLASS: Record<WordmarkTone, string> = {
   ink: "text-ink",
   bone: "text-bone",
+  current: "text-current",
 };
 
-export function Wordmark({ sizePx = 14, tone = "ink", className }: WordmarkProps) {
+const SIZE_CLASS: Record<NonNullable<WordmarkProps["size"]>, string> = {
+  sm: "text-[18px]",
+  md: "text-[21px]",
+  lg: "text-[26px]",
+};
+
+export function Wordmark({ tone = "ink", size = "md", className }: WordmarkProps) {
   return (
     <span
-      style={{ fontSize: `${sizePx}px` }}
       className={cn(
-        "font-roman leading-none tracking-[0.24em] select-none",
+        "font-serif font-medium tracking-[-0.025em] leading-none select-none",
         TONE_CLASS[tone],
+        SIZE_CLASS[size],
         className,
       )}
     >
-      {BRAND_NAME.toUpperCase()}
+      {BRAND_NAME}
     </span>
   );
 }

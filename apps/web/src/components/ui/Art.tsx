@@ -42,7 +42,7 @@ export function Art({
         )}
       >
         <div className="pointer-events-none absolute inset-3 border border-hairline/70" />
-        <span className="font-roman text-[11px] tracking-[0.22em] text-gilt-600">{spec.id}</span>
+        <span className="font-mono-label text-gilt-600">{spec.id}</span>
         <span className="mt-1.5 font-ledger text-[11px] text-muted">{spec.file}</span>
         <span className="mt-1 font-ledger text-[10px] text-muted/75">
           {spec.width} x {spec.height}

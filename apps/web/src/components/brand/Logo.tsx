@@ -1,33 +1,32 @@
-"use client";
-
 import Link from "next/link";
+import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
-import { OrielMark, type OrielMarkAnimate, type OrielMarkTone } from "./OrielMark";
-import { Wordmark } from "./Wordmark";
+import { OrielMark, type OrielMarkOptical, type OrielMarkTone } from "./OrielMark";
+import { Wordmark, type WordmarkProps } from "./Wordmark";
 
 export interface LogoProps {
   href?: string;
-  markSize?: number;
-  tone?: Exclude<OrielMarkTone, "current">;
-  animate?: OrielMarkAnimate;
-  bloomKey?: string | number;
+  size?: number;
+  optical?: OrielMarkOptical;
+  tone?: OrielMarkTone;
+  wordmarkSize?: WordmarkProps["size"];
+  showWordmark?: boolean;
   className?: string;
 }
 
 export function Logo({
   href = "/",
-  markSize = 30,
+  size = 24,
+  optical = "auto",
   tone = "ink",
-  animate = "hover-ripple",
-  bloomKey,
+  wordmarkSize = "md",
+  showWordmark = true,
   className,
 }: LogoProps) {
-  const capHeight = Math.round(Math.max(12, markSize * 0.46));
-
   const content = (
-    <span className={cn("inline-flex items-center gap-2.5 group", className)}>
-      <OrielMark size={markSize} tone={tone} animate={animate} bloomKey={bloomKey} />
-      <Wordmark sizePx={capHeight} tone={tone} />
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <OrielMark size={size} optical={optical} tone={tone} decorative={showWordmark} />
+      {showWordmark && <Wordmark tone={tone} size={wordmarkSize} />}
     </span>
   );
 
@@ -36,7 +35,8 @@ export function Logo({
   return (
     <Link
       href={href}
-      aria-label="Oriel home"
+      prefetch={false}
+      aria-label={`${BRAND_NAME} home`}
       className="inline-flex items-center rounded-[var(--r-xs)] focus-visible:outline-2"
     >
       {content}

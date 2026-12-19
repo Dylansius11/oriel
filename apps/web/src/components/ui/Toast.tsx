@@ -1,25 +1,34 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 import { cn } from "../../lib/cn";
-import { CheckIcon, CloseIcon, OctagonAlertIcon, TriangleAlertIcon } from "./Icons";
+import { RegistrationFrame, WaxSeal } from "../engraving";
+import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 
 export type ToastTone = "ok" | "warn" | "danger" | "info";
 
-interface ToastItem {
+export interface ToastItem {
   id: string;
   title: string;
   description?: string;
-  tone: ToastTone;
+  tone?: ToastTone;
+  serial?: string;
+  href?: string;
+  hrefLabel?: string;
 }
 
 interface ToastContextValue {
   push: (toast: Omit<ToastItem, "id">) => void;
+  dismiss: (id: string) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+/**
+ * Receipt-slip toast (revamp-v2 section 7.9):
+ * Prints smoothly downward from beneath the floating top capsule using a clip-path reveal,
+ * styled with registration ticks, serial stamp, wax seal and explorer link.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
@@ -27,68 +36,96 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const push = useCallback(
-    (toast: Omit<ToastItem, "id">) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setItems((prev) => [...prev.slice(-3), { ...toast, id }]);
-      window.setTimeout(() => dismiss(id), 4600);
-    },
-    [dismiss],
-  );
+  const push = useCallback((toast: Omit<ToastItem, "id">) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setItems((prev) => [...prev.slice(-2), { ...toast, id }]);
+    window.setTimeout(() => {
+      setItems((prev) => prev.filter((item) => item.id !== id));
+    }, 6000);
+  }, []);
 
   return (
-    <ToastContext.Provider value={{ push }}>
+    <ToastContext.Provider value={{ push, dismiss }}>
       {children}
-      <div
+      <section
         aria-live="polite"
-        aria-atomic="false"
-        className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-[min(380px,calc(100vw-32px))] flex-col gap-2.5"
+        aria-label="Notifications"
+        className="pointer-events-none fixed inset-x-0 top-[82px] z-[65] flex flex-col items-center gap-2.5 px-4"
       >
-        <AnimatePresence initial={false}>
-          {items.map((item) => (
-            <motion.div
+        {items.map((item) => {
+          const sealTone =
+            item.tone === "danger"
+              ? "oxblood"
+              : item.tone === "warn"
+                ? "ochre"
+                : item.tone === "ok"
+                  ? "ok"
+                  : "ink";
+          const sealLabel =
+            item.tone === "danger"
+              ? "Refused"
+              : item.tone === "warn"
+                ? "Notice"
+                : item.tone === "ok"
+                  ? "Confirmed"
+                  : "Receipt";
+
+          return (
+            <div
               key={item.id}
-              initial={{ opacity: 0, y: 16, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ type: "spring", stiffness: 260, damping: 30 }}
-              className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-[var(--r-md)] border p-3.5 shadow-[var(--shadow-float)]",
-                "bg-vellum border-hairline text-ink",
-              )}
+              className="pointer-events-auto w-full max-w-[420px] animate-receipt-print"
             >
-              <span
+              <RegistrationFrame
+                surface="vellum"
+                padded={false}
                 className={cn(
-                  "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-[var(--r-xs)]",
-                  item.tone === "ok" && "bg-ok-fill text-ok",
-                  item.tone === "warn" && "bg-warn-fill text-warn",
-                  item.tone === "danger" && "bg-danger-fill text-danger",
-                  item.tone === "info" && "bg-paper-2 text-ink-2",
+                  "px-4 py-3.5 shadow-[var(--shadow-overlay)]",
                 )}
               >
-                {item.tone === "ok" && <CheckIcon size={14} />}
-                {item.tone === "warn" && <TriangleAlertIcon size={14} />}
-                {item.tone === "danger" && <OctagonAlertIcon size={14} />}
-                {item.tone === "info" && <span className="size-1.5 rounded-full bg-current" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-medium leading-snug text-ink">{item.title}</p>
-                {item.description && (
-                  <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{item.description}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismiss(item.id)}
-                aria-label="Dismiss notification"
-                className="flex size-7 shrink-0 items-center justify-center rounded-[var(--r-xs)] text-muted hover:bg-paper-2 hover:text-ink cursor-pointer"
-              >
-                <CloseIcon size={14} />
-              </button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2.5">
+                      <WaxSeal label={sealLabel} tone={sealTone} size="sm" />
+                      {item.serial && (
+                        <span className="font-mono text-[10px] uppercase tracking-[0.09em] text-muted tabular-nums">
+                          {item.serial}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 font-serif text-[18px] leading-snug text-ink">
+                      {item.title}
+                    </p>
+                    {item.description && (
+                      <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                        {item.description}
+                      </p>
+                    )}
+                    {item.href && (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink underline underline-offset-4 hover:text-gilt-600"
+                      >
+                        <span>{item.hrefLabel ?? "View on explorer"}</span>
+                        <ArrowUpRightIcon size={12} />
+                      </a>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => dismiss(item.id)}
+                    aria-label="Dismiss notification"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--r-pill)] text-muted hover:bg-paper-2 hover:text-ink cursor-pointer"
+                  >
+                    <CloseIcon size={14} />
+                  </button>
+                </div>
+              </RegistrationFrame>
+            </div>
+          );
+        })}
+      </section>
     </ToastContext.Provider>
   );
 }
@@ -96,9 +133,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    return {
-      push: () => {},
-    };
+    throw new Error("useToast must be used inside ToastProvider");
   }
   return ctx;
 }
