@@ -1,236 +1,262 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PAINTED_CARDS_CONTENT } from "../../../content/landing";
 import type { ArtManifest } from "../../../lib/art-catalog";
+import { scheduleGsapSetup } from "../../../lib/gsap-loader";
+import { RegistrationFrame, SerialStamp, WaxSeal } from "../../engraving";
 import { useReducedMotion } from "../../motion/useReducedMotion";
 import { Art } from "../../ui/Art";
-import { StatusBadge } from "../../ui/StatusBadge";
-
-gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export interface PaintedCardsProps {
   manifest: ArtManifest;
 }
 
 /**
- * S4 Two painted cards (M-11):
- * Side-by-side classical landscapes (A07 coast, A06 valley crop) revealed by clip-path wipe
- * with inner parallax and dark basalt floating UI overlays (Connect sheet miniature + NAV card).
+ * S4 Painted cards (revamp-v2 section 6):
+ * Two edge-to-edge full-bleed landscape plates (A07 coast, A06 valley) with clip-path wipe,
+ * inner parallax, and real v2 engraved product widgets (refusal card & live NAV staleness widget).
  */
 export function PaintedCards({ manifest }: PaintedCardsProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const reduced = useReducedMotion();
+  const [navAgeSec, setNavAgeSec] = useState(12);
 
-  useGSAP(
-    () => {
-      if (!sectionRef.current) return;
-      const frames = sectionRef.current.querySelectorAll<HTMLElement>("[data-wipe-frame]");
-      const overlays = sectionRef.current.querySelectorAll<HTMLElement>("[data-wipe-overlay]");
-      const imgs = sectionRef.current.querySelectorAll<HTMLElement>("[data-wipe-parallax]");
+  useEffect(() => {
+    if (reduced) return;
+    const id = window.setInterval(() => {
+      setNavAgeSec((s) => (s >= 59 ? 12 : s + 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [reduced]);
 
-      if (reduced) {
-        gsap.set(frames, { clipPath: "inset(0% 0% 0% 0%)" });
-        gsap.set(overlays, { opacity: 1, y: 0 });
-        return;
-      }
+  useEffect(() => {
+    if (reduced || !sectionRef.current) return;
 
-      frames.forEach((frame, i) => {
-        gsap.fromTo(
-          frame,
-          { clipPath: "inset(100% 0% 0% 0%)" },
-          {
-            clipPath: "inset(0% 0% 0% 0%)",
-            duration: 1.1,
-            delay: i * 0.12,
-            ease: "power3.out",
-            scrollTrigger: { trigger: frame, start: "top 84%", once: true },
-          },
-        );
-      });
+    return scheduleGsapSetup(sectionRef.current, ({ gsap }) => {
+      const ctx = gsap.context(() => {
+        if (!sectionRef.current) return;
+        const plates = sectionRef.current.querySelectorAll<HTMLElement>("[data-painted-plate]");
 
-      overlays.forEach((overlay, i) => {
-        gsap.fromTo(
-          overlay,
-          { y: 24, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.72,
-            delay: 0.3 + i * 0.12,
-            ease: "power3.out",
-            scrollTrigger: { trigger: overlay, start: "top 88%", once: true },
-          },
-        );
-      });
+        plates.forEach((plate) => {
+          const bg = plate.querySelector<HTMLElement>("[data-plate-img]");
+          const widget = plate.querySelector<HTMLElement>("[data-plate-widget]");
 
-      imgs.forEach((img) => {
-        gsap.fromTo(
-          img,
-          { yPercent: -6, scale: 1.1 },
-          {
-            yPercent: 6,
-            scale: 1.1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: img,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: true,
+          gsap.fromTo(
+            plate,
+            { clipPath: "inset(14% 0% 0% 0%)", opacity: 0.6 },
+            {
+              clipPath: "inset(0% 0% 0% 0%)",
+              opacity: 1,
+              duration: 1.0,
+              ease: "power3.out",
+              scrollTrigger: {
+                trigger: plate,
+                start: "top 86%",
+                once: true,
+              },
             },
-          },
-        );
-      });
-    },
-    { scope: sectionRef, dependencies: [reduced] },
-  );
+          );
 
-  const [walletCard, navCard] = PAINTED_CARDS_CONTENT.cards;
+          if (bg) {
+            gsap.fromTo(
+              bg,
+              { yPercent: -5 },
+              {
+                yPercent: 5,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: plate,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: true,
+                },
+              },
+            );
+          }
+
+          if (widget) {
+            gsap.fromTo(
+              widget,
+              { y: 26, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.75,
+                delay: 0.16,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: plate,
+                  start: "top 82%",
+                  once: true,
+                },
+              },
+            );
+          }
+        });
+      }, sectionRef);
+
+      return () => ctx.revert();
+    });
+  }, [reduced]);
+
+  const [refusalCard, navCard] = PAINTED_CARDS_CONTENT.cards;
 
   return (
     <section
       ref={sectionRef}
-      aria-label="Wallet compatibility and NAV pricing"
-      className="w-full bg-paper py-16 md:py-24"
+      id="painted-cards"
+      aria-label="Core safeguards"
+      className="relative z-20 w-full bg-paper py-16 sm:py-24"
     >
-      <div className="pad-x mb-8">
-        <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-          {PAINTED_CARDS_CONTENT.eyebrow}
-        </p>
-      </div>
-
-      {/* Edge-to-edge full-bleed 2-column split with subtle hairline seam */}
-      <div className="grid grid-cols-1 gap-4 px-4 sm:px-6 lg:grid-cols-2 lg:gap-5 lg:px-[var(--pad-x)]">
-        {/* Card 1: Coast painting + Connect sheet miniature */}
-        <article className="group flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-2 border-y border-hairline divide-y lg:divide-y-0 lg:divide-x divide-hairline">
+        {/* Card 1: Coast painting + Refusal & Freighter CAP-71 widget */}
+        <article className="flex flex-col bg-paper">
           <div
-            data-wipe-frame
-            className="relative h-[460px] sm:h-[520px] lg:h-[580px] w-full overflow-hidden rounded-[var(--r-lg)] border border-hairline will-change-transform"
+            data-painted-plate
+            className="relative h-[430px] sm:h-[500px] w-full overflow-hidden bg-paper-2"
           >
-            <div data-wipe-parallax className="absolute inset-0 will-change-transform">
+            <div data-plate-img className="absolute -inset-y-8 inset-x-0 will-change-transform">
               <Art
-                id={walletCard.artId}
+                id={refusalCard.artId}
                 manifest={manifest}
                 fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                imageClassName="object-cover"
+                sizes="(min-width: 1024px) 50vw, 100vw"
               />
             </div>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-basalt/55 via-basalt/15 to-transparent" />
 
+            {/* Engraved Refusal & Authorization widget */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-basalt/80 via-basalt/20 to-transparent"
-            />
-
-            {/* Miniature Connect sheet overlay */}
-            <div
-              data-wipe-overlay
-              data-surface="basalt"
-              className="absolute inset-x-5 top-8 sm:inset-x-auto sm:left-8 sm:top-10 sm:w-[320px] rounded-[var(--r-md)] border border-bone/15 bg-basalt/92 p-5 text-bone shadow-[var(--shadow-basalt)] backdrop-blur-md"
+              data-plate-widget
+              className="absolute inset-0 flex items-center justify-center p-5 sm:p-8"
             >
-              <div className="flex items-center justify-between border-b border-bone/10 pb-3">
-                <span className="text-[13px] font-medium text-bone">Connect a Stellar wallet</span>
-                <span className="font-ledger text-[10px] uppercase tracking-[0.12em] text-gilt-200">
-                  Testnet
-                </span>
-              </div>
+              <RegistrationFrame
+                surface="vellum"
+                className="w-full max-w-[390px] shadow-[var(--shadow-overlay)]"
+              >
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+                  <SerialStamp serial="AUTH CHECK" ledger={6316891} />
+                  <WaxSeal label="Refused" code="#100" tone="oxblood" size="sm" />
+                </div>
 
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between rounded-[var(--r-sm)] border border-gilt-400/45 bg-basalt-2 px-3.5 py-2.5">
-                  <div>
-                    <p className="text-[13px] font-medium text-bone">Freighter</p>
-                    <p className="text-[11px] text-bone/60">Signs Oriel actions</p>
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Signer
+                    </span>
+                    <span className="font-mono text-[12px] font-medium text-ink">
+                      Freighter . CAP-71
+                    </span>
                   </div>
-                  <span className="rounded-[var(--r-xs)] bg-gilt-400/20 px-2 py-0.5 font-ledger text-[10px] text-gilt-200">
-                    Recommended
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                      Attempted call
+                    </span>
+                    <span className="font-mono text-[12px] text-ink tabular-nums">
+                      transfer(100,000 ORSH)
+                    </span>
+                  </div>
+                  <div className="border-t border-hairline pt-3">
+                    <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-oxblood">
+                      LienActive (#100)
+                    </p>
+                    <p className="mt-1 text-[13px] leading-snug text-ink-2">
+                      Pledged shares cannot leave CDJBU...Z7REN while Loan #1 remains open.
+                    </p>
+                  </div>
                 </div>
-
-                <div className="flex items-center justify-between rounded-[var(--r-sm)] border border-bone/10 bg-basalt-2/50 px-3.5 py-2 text-bone/65">
-                  <span className="text-[12px]">xBull · Albedo · Lobstr</span>
-                  <span className="font-ledger text-[10px]">View only</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom painting headline */}
-            <div className="absolute inset-x-6 bottom-6 sm:inset-x-8 sm:bottom-8 text-bone">
-              <h3 className="font-display text-[30px] sm:text-[36px] font-light leading-[1.04]">
-                {walletCard.title}
-              </h3>
+              </RegistrationFrame>
             </div>
           </div>
 
-          <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-ink-2">
-            {walletCard.caption}
-          </p>
+          <div className="pad-x py-7 sm:py-9 flex-1 flex flex-col justify-between gap-3">
+            <div>
+              <p className="font-mono-label text-muted">{refusalCard.label}</p>
+              <h3 className="mt-2 font-display text-[clamp(28px,2.8vw,42px)] leading-[1.06] text-ink">
+                {refusalCard.title}
+              </h3>
+            </div>
+            <p className="max-w-[54ch] text-[15px] sm:text-[16px] leading-[1.55] text-ink-2">
+              {refusalCard.caption}
+            </p>
+          </div>
         </article>
 
-        {/* Card 2: Valley crop + NAV telemetry overlay */}
-        <article className="group flex flex-col">
+        {/* Card 2: Valley painting + Live NAV Staleness & Step Guard widget */}
+        <article className="flex flex-col bg-paper">
           <div
-            data-wipe-frame
-            className="relative h-[460px] sm:h-[520px] lg:h-[580px] w-full overflow-hidden rounded-[var(--r-lg)] border border-hairline will-change-transform"
+            data-painted-plate
+            className="relative h-[430px] sm:h-[500px] w-full overflow-hidden bg-paper-2"
           >
-            <div data-wipe-parallax className="absolute inset-0 will-change-transform">
+            <div data-plate-img className="absolute -inset-y-8 inset-x-0 will-change-transform">
               <Art
                 id={navCard.artId}
                 manifest={manifest}
                 fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                imageClassName="object-cover object-right"
+                sizes="(min-width: 1024px) 50vw, 100vw"
               />
             </div>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-basalt/55 via-basalt/15 to-transparent" />
 
+            {/* Engraved NAV Feed widget */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-basalt/80 via-basalt/20 to-transparent"
-            />
-
-            {/* Miniature NAV card overlay */}
-            <div
-              data-wipe-overlay
-              data-surface="basalt"
-              className="absolute inset-x-5 top-8 sm:inset-x-auto sm:right-8 sm:top-10 sm:w-[320px] rounded-[var(--r-md)] border border-bone/15 bg-basalt/92 p-5 text-bone shadow-[var(--shadow-basalt)] backdrop-blur-md"
+              data-plate-widget
+              className="absolute inset-0 flex items-center justify-center p-5 sm:p-8"
             >
-              <div className="flex items-center justify-between border-b border-bone/10 pb-3">
-                <span className="font-ledger text-[12px] text-bone/75">ORSH / USDC · NAV</span>
-                <StatusBadge status="fresh" />
-              </div>
-
-              <div className="mt-4 flex items-baseline justify-between">
-                <span className="font-ledger text-[34px] font-medium tracking-[-0.02em] text-bone leading-none">
-                  0.9550
-                </span>
-                <span className="font-ledger text-[12px] text-gilt-200">Age 12s</span>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-bone/10 pt-3 font-ledger text-[11px]">
-                <div>
-                  <span className="block text-bone/50">Step limit</span>
-                  <span className="text-bone">5.00% (#401)</span>
+              <RegistrationFrame
+                surface="vellum"
+                className="w-full max-w-[390px] shadow-[var(--shadow-overlay)]"
+              >
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                    ORSH / USD . ISSUER NAV
+                  </span>
+                  <WaxSeal label="Fresh" tone="ok" size="sm" />
                 </div>
-                <div>
-                  <span className="block text-bone/50">Freshness window</span>
-                  <span className="text-bone">72h max age</span>
-                </div>
-              </div>
-            </div>
 
-            {/* Bottom painting headline */}
-            <div className="absolute inset-x-6 bottom-6 sm:inset-x-8 sm:bottom-8 text-bone">
-              <h3 className="font-display text-[30px] sm:text-[36px] font-light leading-[1.04]">
-                {navCard.title}
-              </h3>
+                <div className="mt-4 flex items-baseline justify-between gap-3">
+                  <span className="font-display-num text-[52px] leading-none text-ink">
+                    $0.9550
+                  </span>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-sim">
+                    Simulated NAV
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-hairline pt-3 font-mono text-[11px] tabular-nums">
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-[0.08em] text-muted">
+                      Feed age
+                    </span>
+                    <span className="mt-0.5 block text-ink font-medium">
+                      {navAgeSec}s / 72h max
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-[0.08em] text-muted">
+                      Step guard
+                    </span>
+                    <span className="mt-0.5 block text-ink font-medium">
+                      5.00% (#401)
+                    </span>
+                  </div>
+                </div>
+              </RegistrationFrame>
             </div>
           </div>
 
-          <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-ink-2">
-            {navCard.caption}
-          </p>
+          <div className="pad-x py-7 sm:py-9 flex-1 flex flex-col justify-between gap-3">
+            <div>
+              <p className="font-mono-label text-muted">{navCard.label}</p>
+              <h3 className="mt-2 font-display text-[clamp(28px,2.8vw,42px)] leading-[1.06] text-ink">
+                {navCard.title}
+              </h3>
+            </div>
+            <p className="max-w-[54ch] text-[15px] sm:text-[16px] leading-[1.55] text-ink-2">
+              {navCard.caption}
+            </p>
+          </div>
         </article>
       </div>
     </section>

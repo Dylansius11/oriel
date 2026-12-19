@@ -1,349 +1,558 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState } from "react";
-import { LIEN_STORY_CONTENT } from "../../../content/landing";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LIEN_STORY_CONTENT, type LienBeat } from "../../../content/landing";
+import type { ArtManifest } from "../../../lib/art-catalog";
 import { cn } from "../../../lib/cn";
-import { txExplorerUrl } from "../../../lib/explorer";
-import { shortenHash } from "../../../lib/format";
+import { ledgerExplorerUrl, txExplorerUrl } from "../../../lib/explorer";
+import { scheduleGsapSetup } from "../../../lib/gsap-loader";
+import { GuillocheRosette, SerialStamp, WaxSeal } from "../../engraving";
 import { useReducedMotion } from "../../motion/useReducedMotion";
-import { Dial } from "../../ui/Dial";
-import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon } from "../../ui/Icons";
+import { Art } from "../../ui/Art";
+import { ArrowUpRightIcon } from "../../ui/Icons";
 import { Odometer } from "../../ui/Odometer";
-import { SimulatedBadge } from "../../ui/SimulatedBadge";
-import { StatusBadge } from "../../ui/StatusBadge";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
+export interface LienStoryProps {
+  manifest: ArtManifest;
+}
+
+const SURFACE_CLASSES: Record<LienBeat["surface"], string> = {
+  paper: "bg-paper text-ink",
+  ochre: "bg-ochre text-ink",
+  oxblood: "bg-oxblood text-bone",
+};
 
 /**
- * S3 "The lien, live." (M-10):
- * Desktop: Pinned 360vh scroll story scrubbing cleanly across the 4 real testnet beats.
- * Left stage holds the live LTV Dial (85/87/90 ticks), morphing StatusBadge, StepTooLarge (#401)
- * stamp animation, and the atomic foreclosure share-split bar.
- * Mobile & Reduced Motion: Non-pinned Dial above 4 swipeable/navigable cards with progress rail.
+ * S3 The lien, live (revamp-v2 section 6):
+ * Full-bleed pinned desktop story across 4 scroll-driven beats with the paper -> ochre ->
+ * oxblood -> paper risk ramp, monumental rolling LTV figure, tilting painted scales (A11),
+ * pressed wax seal (A12) on StepTooLarge #401, engraved 1.2M share foreclosure split bar,
+ * and a 4-stop ledger chapter rail linking straight to stellar.expert.
+ * On mobile (<768px) or reduced motion, renders as four readable static full-bleed panels.
  */
-export function LienStory() {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const pinRef = useRef<HTMLDivElement | null>(null);
+export function LienStory({ manifest }: LienStoryProps) {
+  const outerRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
   const reduced = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(0);
 
-  const steps = LIEN_STORY_CONTENT.steps;
-  const activeStep = steps[activeIndex] ?? steps[0];
+  const beats = LIEN_STORY_CONTENT.beats;
+  const activeBeat = beats[activeIdx] ?? beats[0];
+  const isOxblood = activeBeat.surface === "oxblood";
+  const isOchre = activeBeat.surface === "ochre";
 
-  useGSAP(
-    () => {
-      if (reduced || !pinRef.current) return;
-      const mm = gsap.matchMedia();
+  useEffect(() => {
+    if (reduced || !outerRef.current || !stageRef.current) return;
+    if (window.matchMedia("(max-width: 767px)").matches) return;
 
-      mm.add("(min-width: 1024px)", () => {
-        ScrollTrigger.create({
-          trigger: pinRef.current,
-          start: "top top",
-          end: "+=280%",
-          pin: true,
-          scrub: 0.6,
-          onUpdate: (self) => {
-            const idx = Math.min(
-              steps.length - 1,
-              Math.floor(self.progress * steps.length + 0.0001),
-            );
-            setActiveIndex((prev) => (prev === idx ? prev : idx));
-          },
+    return scheduleGsapSetup(outerRef.current, ({ gsap, ScrollTrigger }) => {
+      const ctx = gsap.context(() => {
+        const mm = gsap.matchMedia();
+
+        mm.add("(min-width: 768px)", () => {
+          ScrollTrigger.create({
+            trigger: outerRef.current,
+            start: "top top",
+            end: "bottom bottom",
+            pin: stageRef.current,
+            pinSpacing: false,
+            scrub: 0.4,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const p = self.progress;
+              const next = Math.min(beats.length - 1, Math.floor(p * beats.length));
+              setActiveIdx((prev) => (prev === next ? prev : next));
+            },
+          });
         });
-      });
+      }, outerRef);
 
-      return () => mm.revert();
+      return () => ctx.revert();
+    });
+  }, [reduced]);
+
+  const jumpToBeat = useCallback(
+    (idx: number) => {
+      setActiveIdx(idx);
+      const outer = outerRef.current;
+      if (!outer || reduced || window.innerWidth < 768) return;
+      const rect = outer.getBoundingClientRect();
+      const top = rect.top + window.scrollY;
+      const span = Math.max(1, outer.offsetHeight - window.innerHeight);
+      const target = top + span * ((idx + 0.12) / beats.length);
+      window.scrollTo({ top: target, behavior: "smooth" });
     },
-    { scope: sectionRef, dependencies: [reduced, steps.length] },
+    [reduced],
   );
-
-  if (!activeStep) return null;
-
-  const stepPrev = () => setActiveIndex((prev) => Math.max(0, prev - 1));
-  const stepNext = () => setActiveIndex((prev) => Math.min(steps.length - 1, prev + 1));
 
   return (
     <section
+      ref={outerRef}
       id="lien-story"
-      ref={sectionRef}
-      aria-labelledby="lien-story-heading"
-      className="relative w-full border-y border-hairline bg-paper-2/55"
+      aria-label="The lien, live"
+      data-surface={isOxblood ? "oxblood" : undefined}
+      data-nav-theme={isOxblood ? "dark" : undefined}
+      className="relative z-20 w-full"
     >
-      <div
-        ref={pinRef}
-        className="pad-x flex min-h-[100dvh] w-full flex-col justify-center py-20 lg:py-16"
-      >
-        {/* Header bar */}
-        <div className="flex flex-wrap items-end justify-between gap-4 pb-8 lg:pb-10">
-          <div>
-            <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-              {LIEN_STORY_CONTENT.eyebrow}
-            </p>
-            <h2
-              id="lien-story-heading"
-              className="mt-2 font-display text-[length:var(--t-d2)] font-light text-ink"
-            >
-              {LIEN_STORY_CONTENT.title}
-            </h2>
+      {/* Desktop pinned full-bleed theater */}
+      <div className={cn(reduced ? "hidden" : "hidden md:block min-h-[380vh]")}>
+        <div
+          ref={stageRef}
+          className={cn(
+            "relative flex h-[100dvh] w-full flex-col justify-between overflow-hidden transition-colors duration-500 ease-[var(--ease-out)]",
+            SURFACE_CLASSES[activeBeat.surface],
+          )}
+        >
+          {/* Large subtle guilloche rosette centered behind the LTV numeral */}
+          <GuillocheRosette
+            size={640}
+            tone={isOxblood ? "bone" : "ink"}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.07]"
+          />
+
+          {/* Top engraved header row */}
+          <div
+            className={cn(
+              "relative z-10 pad-x pt-24 pb-4 flex items-center justify-between gap-4 border-b",
+              isOxblood ? "border-bone/15" : isOchre ? "border-ochre-ink/18" : "border-hairline",
+            )}
+          >
+            <div className="flex items-center gap-4">
+              <span
+                className={cn(
+                  "font-mono-label",
+                  isOxblood ? "text-oxblood-soft" : isOchre ? "text-ochre-ink" : "text-muted",
+                )}
+              >
+                {LIEN_STORY_CONTENT.sectionLabel}
+              </span>
+              <span
+                className={cn(
+                  "font-mono text-[11px] uppercase tracking-[0.08em] tabular-nums",
+                  isOxblood ? "text-bone/70" : isOchre ? "text-ochre-ink/80" : "text-ink-2",
+                )}
+              >
+                BEAT {activeBeat.index} / 04
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <span
+                className={cn(
+                  "font-mono text-[11px] uppercase tracking-[0.08em]",
+                  isOxblood ? "text-oxblood-soft/85" : isOchre ? "text-ochre-ink/80" : "text-sim",
+                )}
+              >
+                {LIEN_STORY_CONTENT.provenanceNote}
+              </span>
+              <WaxSeal
+                label={activeBeat.sealLabel}
+                code={activeBeat.sealCode}
+                tone={activeBeat.sealTone}
+                size="sm"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <SimulatedBadge label={LIEN_STORY_CONTENT.badgeLabel} size="md" />
-            <span className="font-ledger text-[12px] text-muted hidden sm:inline">
-              {LIEN_STORY_CONTENT.subtitle}
-            </span>
-          </div>
-        </div>
+          {/* Middle monumental exhibition stage: Left story + Center Big LTV + Right Tilting Scales */}
+          <div className="relative z-10 pad-x flex-1 grid grid-cols-12 items-center gap-6 py-4">
+            {/* Left narrative column */}
+            <div className="col-span-4 space-y-5">
+              <SerialStamp
+                serial={`BEAT ${activeBeat.index} . ${activeBeat.shortLabel.toUpperCase()}`}
+                ledger={activeBeat.ledger}
+                href={txExplorerUrl(activeBeat.txHash)}
+                tone={isOxblood ? "bone" : "ink"}
+              />
 
-        {/* Main 12-col split: Left live gauge & position card, Right 4-step ledger */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
-          {/* Left: Live telemetry panel */}
-          <div className="lg:col-span-6">
-            <div className="paper-card relative overflow-hidden rounded-[var(--r-lg)] p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+              <h2 className="font-display text-[clamp(34px,3.2vw,56px)] leading-[1.02]">
+                {activeBeat.title}
+              </h2>
+
+              <p
+                className={cn(
+                  "max-w-[40ch] text-[16px] leading-[1.54]",
+                  isOxblood ? "text-oxblood-soft" : isOchre ? "text-ochre-ink" : "text-ink-2",
+                )}
+              >
+                {activeBeat.body}
+              </p>
+
+              {/* Engraved key readouts */}
+              <div
+                className={cn(
+                  "grid grid-cols-2 gap-4 border-t pt-4",
+                  isOxblood ? "border-bone/18" : isOchre ? "border-ochre-ink/20" : "border-hairline",
+                )}
+              >
                 <div>
-                  <span className="font-roman text-[10px] tracking-[0.2em] text-muted">
-                    {activeStep.beatLabel}
+                  <span
+                    className={cn(
+                      "block font-mono text-[10px] uppercase tracking-[0.09em]",
+                      isOxblood ? "text-oxblood-soft/75" : isOchre ? "text-ochre-ink/75" : "text-muted",
+                    )}
+                  >
+                    Issuer NAV
                   </span>
-                  <p className="mt-0.5 font-ledger text-[12px] text-ink-2">
-                    ORSH · GAE6AR...IVFO
+                  <span className="mt-1 block font-mono text-[18px] font-medium tabular-nums">
+                    ${activeBeat.nav}
+                  </span>
+                </div>
+                <div>
+                  <span
+                    className={cn(
+                      "block font-mono text-[10px] uppercase tracking-[0.09em]",
+                      isOxblood ? "text-oxblood-soft/75" : isOchre ? "text-ochre-ink/75" : "text-muted",
+                    )}
+                  >
+                    Loan debt
+                  </span>
+                  <span className="mt-1 block font-mono text-[18px] font-medium tabular-nums">
+                    {activeBeat.debt}
+                  </span>
+                </div>
+              </div>
+
+              {/* Beat 03 refusal notice */}
+              {activeBeat.refusalNote && (
+                <div className="border border-bone/25 bg-oxblood-deep/60 px-4 py-3">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-gilt-200">
+                    REFUSED FIRST . STEPTOOLARGE #401
+                  </p>
+                  <p className="mt-1 text-[13px] leading-snug text-oxblood-soft">
+                    {activeBeat.refusalNote}
                   </p>
                 </div>
+              )}
 
-                <motion.div layout transition={{ type: "spring", stiffness: 260, damping: 28 }}>
-                  <StatusBadge status={activeStep.status} label={activeStep.statusLabel} />
-                </motion.div>
+              {/* Beat 04 atomic foreclosure share split bar */}
+              {activeBeat.splitBar && (
+                <div className="space-y-2.5 border border-hairline bg-vellum p-4 text-ink">
+                  <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                    <span>1,200,000 ORSH ALLOCATION</span>
+                    <span className="text-ok font-medium">{activeBeat.splitBar.badDebt}</span>
+                  </div>
+                  <div className="flex h-3 w-full overflow-hidden border border-ink/20 bg-paper-2">
+                    <div
+                      className="h-full bg-ink transition-[width] duration-700 ease-[var(--ease-out)]"
+                      style={{ width: `${activeBeat.splitBar.soldPct}%` }}
+                    />
+                    <div
+                      className="h-full bg-gilt-400 transition-[width] duration-700 ease-[var(--ease-out)]"
+                      style={{ width: `${activeBeat.splitBar.returnedPct}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+                    <span className="text-ink-2">Sold: {activeBeat.splitBar.sold}</span>
+                    <span className="font-medium text-gilt-600">
+                      Returned: {activeBeat.splitBar.returned}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-hairline pt-2 font-mono text-[10.5px] text-muted tabular-nums">
+                    <span>{activeBeat.splitBar.repaid}</span>
+                    <span>{activeBeat.splitBar.fee}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Center monumental rolling LTV numeral */}
+            <div className="col-span-5 flex flex-col items-center justify-center text-center">
+              <span
+                className={cn(
+                  "font-mono-label mb-2",
+                  isOxblood ? "text-gilt-200" : isOchre ? "text-ochre-ink" : "text-muted",
+                )}
+              >
+                LOAN-TO-VALUE RATIO
+              </span>
+              <Odometer
+                value={activeBeat.ltvText}
+                className={cn(
+                  "font-display-num",
+                  isOxblood ? "text-bone" : "text-ink",
+                )}
+                style={{ fontSize: "clamp(72px, 11.5vw, 196px)" }}
+              />
+              {/* Engraved risk-zone scale bar (70% to 100% scale so 85/87/90 ticks read accurately) */}
+              <div className="mt-5 w-full max-w-[390px]">
+                <div
+                  className={cn(
+                    "relative h-[3px] w-full",
+                    isOxblood ? "bg-bone/20" : isOchre ? "bg-ochre-ink/20" : "bg-hairline",
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "h-full transition-[width] duration-500 ease-[var(--ease-out)]",
+                      isOxblood ? "bg-gilt-200" : "bg-gilt-600",
+                    )}
+                    style={{
+                      width: `${
+                        activeBeat.ltv <= 0
+                          ? 0
+                          : Math.min(100, Math.max(0, ((activeBeat.ltv - 70) / 30) * 100))
+                      }%`,
+                    }}
+                  />
+                  {[
+                    { pct: 85, left: 50, label: "MAX 85" },
+                    { pct: 87, left: 56.7, label: "87" },
+                    { pct: 90, left: 66.7, label: "LIQ 90" },
+                  ].map((mark) => (
+                    <span
+                      key={mark.pct}
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -top-1.5 h-3.5 w-[1.5px]",
+                        isOxblood ? "bg-bone/75" : "bg-ink/75",
+                      )}
+                      style={{ left: `${mark.left}%` }}
+                    />
+                  ))}
+                </div>
+                <div
+                  className={cn(
+                    "relative mt-3 h-4 font-mono text-[10px] uppercase tracking-[0.08em] tabular-nums",
+                    isOxblood ? "text-oxblood-soft/85" : isOchre ? "text-ochre-ink/85" : "text-muted",
+                  )}
+                >
+                  <span className="absolute left-0">70%</span>
+                  <span className="absolute left-[48%] -translate-x-1/2">MAX 85%</span>
+                  <span className="absolute left-[69%] -translate-x-1/2">LIQ 90%</span>
+                  <span className="absolute right-0">100%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right stage: Tilting bronze scales (A11) + Pressed wax seal (A12) on Beat 03 */}
+            <div className="col-span-3 relative flex items-center justify-center min-h-[320px]">
+              <div
+                className="w-full max-w-[290px] transition-transform duration-700 ease-[var(--ease-out)] will-change-transform"
+                style={{
+                  transform: `rotate(${activeBeat.scalesAngleDeg}deg)`,
+                  transformOrigin: "50% 24%",
+                }}
+              >
+                <Art
+                  id="A11"
+                  manifest={manifest}
+                  sizes="(min-width: 1280px) 290px, 24vw"
+                  className="w-full"
+                />
               </div>
 
-              {/* Dial + Key metrics */}
-              <div className="mt-6 grid grid-cols-1 items-center gap-6 sm:grid-cols-12">
-                <div className="flex justify-center sm:col-span-6">
-                  <Dial ltvPercent={activeStep.ltv} size={232} surface="paper" />
-                </div>
-
-                <div className="space-y-4 sm:col-span-6">
-                  <div className="rounded-[var(--r-sm)] border border-hairline bg-paper/70 px-4 py-3">
-                    <span className="font-roman text-[10px] tracking-[0.18em] text-muted">
-                      Issuer NAV
-                    </span>
-                    <div className="mt-1 font-ledger text-[24px] font-medium text-ink">
-                      <Odometer value={activeStep.nav} triggerOnView={false} />
-                    </div>
-                  </div>
-
-                  <div className="rounded-[var(--r-sm)] border border-hairline bg-paper/70 px-4 py-3">
-                    <span className="font-roman text-[10px] tracking-[0.18em] text-muted">
-                      Loan debt
-                    </span>
-                    <div className="mt-1 font-ledger text-[20px] font-medium text-ink">
-                      <Odometer value={activeStep.debt} triggerOnView={false} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Step 3 stamp overlay: StepTooLarge (#401) */}
-              <AnimatePresence mode="wait">
-                {activeStep.stamp && (
-                  <motion.div
-                    key="step-stamp"
-                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.24, rotate: -7 }}
-                    animate={{ opacity: 1, scale: 1, rotate: -2.5 }}
-                    exit={{ opacity: 0, scale: 0.96 }}
-                    transition={{ type: "spring", stiffness: 320, damping: 24 }}
-                    className="mt-6 rounded-[var(--r-sm)] border-2 border-danger/70 bg-danger-fill/90 px-4 py-3 text-danger shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-ledger text-[14px] font-medium tracking-[0.04em] uppercase">
-                        Refused · {activeStep.stamp.code}
-                      </span>
-                      <span className="font-roman text-[10px] tracking-[0.18em]">
-                        Step guard 5.00%
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[13px] text-ink-2">{activeStep.stamp.detail}</p>
-                  </motion.div>
+              {/* Pressed painted wax seal (A12) dropping in on Beat 03 refusal */}
+              <div
+                aria-hidden={activeIdx !== 2}
+                className={cn(
+                  "pointer-events-none absolute -bottom-2 -left-6 w-[210px] transition-[transform,opacity] duration-350 ease-[var(--ease-stamp)]",
+                  activeIdx === 2
+                    ? "opacity-100 scale-100 -rotate-6 translate-y-0"
+                    : "opacity-0 scale-125 -rotate-12 -translate-y-4",
                 )}
-
-                {/* Step 4 foreclosure share split bar */}
-                {activeStep.foreclosureSplit && (
-                  <motion.div
-                    key="foreclosure-split"
-                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                    className="mt-6 rounded-[var(--r-sm)] border border-hairline bg-paper/80 p-4"
-                  >
-                    <div className="flex items-center justify-between text-[12px] font-ledger">
-                      <span className="text-ink">Sold to liquidator (96.65%)</span>
-                      <span className="text-ok font-medium">Returned to Alice (3.35%)</span>
-                    </div>
-                    <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-paper-2">
-                      <motion.div
-                        initial={{ width: "0%" }}
-                        animate={{ width: `${activeStep.foreclosureSplit.soldPercent}%` }}
-                        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-full bg-ink"
-                      />
-                      <motion.div
-                        initial={{ width: "0%" }}
-                        animate={{ width: `${activeStep.foreclosureSplit.returnedPercent}%` }}
-                        transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-full bg-ok"
-                      />
-                    </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 font-ledger text-[11px] text-ink-2">
-                      <div>
-                        <span className="block text-muted">Repaid</span>
-                        <span className="text-ink font-medium">
-                          {activeStep.foreclosureSplit.repaidUsdc}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-muted">Returned</span>
-                        <span className="text-ok font-medium">
-                          {activeStep.foreclosureSplit.returnedShares}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-muted">Bad debt</span>
-                        <span className="text-ink font-medium">
-                          {activeStep.foreclosureSplit.badDebt}
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Active receipt footer */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 font-ledger text-[12px]">
-                <span className="text-muted">
-                  Ledger {activeStep.ledger ? `#${activeStep.ledger}` : "Simulation"} ·{" "}
-                  {shortenHash(activeStep.txHash)}
-                </span>
-                {activeStep.txHash && (
-                  <a
-                    href={txExplorerUrl(activeStep.txHash)}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 text-cobalt hover:underline"
-                  >
-                    View on explorer <ExternalLinkIcon size={13} />
-                  </a>
-                )}
+              >
+                <Art id="A12" manifest={manifest} sizes="210px" className="w-full" />
               </div>
             </div>
           </div>
 
-          {/* Right: Desktop 4-step interactive ledger */}
-          <div className="hidden lg:block lg:col-span-6">
-            <ol className="divide-y divide-hairline border-y border-hairline">
-              {steps.map((step, idx) => {
-                const isActive = idx === activeIndex;
+          {/* Bottom chapter rail: four beats with direct stellar.expert ledger links */}
+          <div
+            className={cn(
+              "relative z-10 pad-x py-4 border-t",
+              isOxblood ? "border-bone/15" : isOchre ? "border-ochre-ink/18" : "border-hairline",
+            )}
+          >
+            <div className="grid grid-cols-4 gap-3">
+              {beats.map((beat, idx) => {
+                const isActive = idx === activeIdx;
                 return (
-                  <li key={step.id}>
+                  <div
+                    key={beat.id}
+                    className={cn(
+                      "flex flex-col justify-between border-t-2 pt-2.5 transition-colors duration-200",
+                      isActive
+                        ? isOxblood
+                          ? "border-gilt-200"
+                          : "border-ink"
+                        : isOxblood
+                          ? "border-bone/18"
+                          : isOchre
+                            ? "border-ochre-ink/20"
+                            : "border-hairline",
+                    )}
+                  >
                     <button
                       type="button"
-                      onClick={() => setActiveIndex(idx)}
-                      className={cn(
-                        "group flex w-full items-start gap-5 py-5 text-left transition-colors cursor-pointer",
-                        isActive ? "opacity-100" : "opacity-48 hover:opacity-80",
-                      )}
+                      onClick={() => jumpToBeat(idx)}
+                      className="text-left cursor-pointer group"
                     >
                       <span
                         className={cn(
-                          "mt-1 font-roman text-[12px] tracking-[0.2em] transition-colors",
-                          isActive ? "text-gilt-600" : "text-muted",
+                          "block font-mono text-[10px] uppercase tracking-[0.09em]",
+                          isActive
+                            ? isOxblood
+                              ? "text-gilt-200"
+                              : "text-ink"
+                            : isOxblood
+                              ? "text-bone/55 group-hover:text-bone"
+                              : isOchre
+                                ? "text-ochre-ink/65 group-hover:text-ink"
+                                : "text-muted group-hover:text-ink",
                         )}
                       >
-                        {step.index}
+                        {beat.index} . {beat.shortLabel}
                       </span>
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-editorial text-[length:var(--t-h3)] font-light text-ink">
-                            {step.title}
-                          </h3>
-                          <span className="font-ledger text-[12px] text-ink-2">
-                            LTV {step.ltvText}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 max-w-[54ch] text-[15px] leading-relaxed text-ink-2">
-                          {step.description}
-                        </p>
-                        <div className="mt-2.5 flex items-center gap-3 font-ledger text-[11px] text-muted">
-                          <span>{step.beatLabel}</span>
-                          <span>·</span>
-                          <span>{shortenHash(step.txHash)}</span>
-                        </div>
-                      </div>
+                      <span
+                        className={cn(
+                          "mt-0.5 block font-serif text-[18px] leading-tight",
+                          isActive ? "opacity-100" : "opacity-60 group-hover:opacity-90",
+                        )}
+                      >
+                        LTV {beat.ltvText}
+                      </span>
                     </button>
-                  </li>
+                    <a
+                      href={ledgerExplorerUrl(beat.ledger)}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className={cn(
+                        "mt-1 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] tabular-nums underline-offset-4 hover:underline",
+                        isOxblood
+                          ? "text-oxblood-soft/80 hover:text-bone"
+                          : isOchre
+                            ? "text-ochre-ink/80 hover:text-ink"
+                            : "text-muted hover:text-ink",
+                      )}
+                    >
+                      <span>LEDGER {beat.ledger}</span>
+                      <ArrowUpRightIcon size={11} />
+                    </a>
+                  </div>
                 );
               })}
-            </ol>
-          </div>
-
-          {/* Mobile & Tablet (<1024px): Swipeable card rail with controls */}
-          <div className="lg:hidden">
-            <div className="flex items-center justify-between gap-3 pb-3">
-              <div className="flex items-center gap-1.5">
-                {steps.map((step, idx) => (
-                  <button
-                    key={step.id}
-                    type="button"
-                    aria-label={`Show step ${idx + 1}: ${step.title}`}
-                    onClick={() => setActiveIndex(idx)}
-                    className={cn(
-                      "h-1.5 rounded-full transition-all cursor-pointer",
-                      idx === activeIndex ? "w-8 bg-ink" : "w-3 bg-hairline",
-                    )}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={stepPrev}
-                  disabled={activeIndex === 0}
-                  aria-label="Previous step"
-                  className="flex size-11 items-center justify-center rounded-full border border-hairline bg-vellum text-ink disabled:opacity-35 cursor-pointer"
-                >
-                  <ArrowLeftIcon size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={stepNext}
-                  disabled={activeIndex === steps.length - 1}
-                  aria-label="Next step"
-                  className="flex size-11 items-center justify-center rounded-full border border-hairline bg-vellum text-ink disabled:opacity-35 cursor-pointer"
-                >
-                  <ArrowRightIcon size={16} />
-                </button>
-              </div>
-            </div>
-
-            <div className="paper-card rounded-[var(--r-md)] p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-                  Step {activeStep.index} / 04
-                </span>
-                <span className="font-ledger text-[12px] text-muted">{activeStep.beatLabel}</span>
-              </div>
-              <h3 className="mt-2 font-editorial text-[24px] font-light text-ink">
-                {activeStep.title}
-              </h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-                {activeStep.description}
-              </p>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Mobile (<768px) and Reduced Motion: 4 static full-bleed color-ramped editorial panels */}
+      <div className={cn(reduced ? "block" : "md:hidden")}>
+        <div className="pad-x pt-24 pb-10 bg-paper border-b border-hairline">
+          <p className="font-mono-label text-muted">{LIEN_STORY_CONTENT.sectionLabel}</p>
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.08em] text-sim">
+            {LIEN_STORY_CONTENT.provenanceNote}
+          </p>
+        </div>
+
+        {beats.map((beat) => {
+          const dark = beat.surface === "oxblood";
+          const warm = beat.surface === "ochre";
+          return (
+            <article
+              key={beat.id}
+              data-surface={dark ? "oxblood" : undefined}
+              className={cn(
+                "relative overflow-hidden pad-x py-14 border-b",
+                SURFACE_CLASSES[beat.surface],
+                dark ? "border-bone/15" : warm ? "border-ochre-ink/20" : "border-hairline",
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <SerialStamp
+                  serial={`BEAT ${beat.index} . ${beat.shortLabel.toUpperCase()}`}
+                  ledger={beat.ledger}
+                  href={txExplorerUrl(beat.txHash)}
+                  tone={dark ? "bone" : "ink"}
+                />
+                <WaxSeal
+                  label={beat.sealLabel}
+                  code={beat.sealCode}
+                  tone={beat.sealTone}
+                  size="sm"
+                />
+              </div>
+
+              <div className="mt-6 flex items-end justify-between gap-4">
+                <div>
+                  <span
+                    className={cn(
+                      "block font-mono text-[10px] uppercase tracking-[0.09em]",
+                      dark ? "text-gilt-200" : warm ? "text-ochre-ink" : "text-muted",
+                    )}
+                  >
+                    LOAN-TO-VALUE
+                  </span>
+                  <div className="font-display-num text-[64px] sm:text-[84px] leading-none">
+                    {beat.ltvText}
+                  </div>
+                </div>
+                <div
+                  className="w-[104px] shrink-0"
+                  style={{
+                    transform: `rotate(${beat.scalesAngleDeg}deg)`,
+                    transformOrigin: "50% 24%",
+                  }}
+                >
+                  <Art id="A11" manifest={manifest} sizes="110px" />
+                </div>
+              </div>
+
+              <h3 className="mt-6 font-display text-[32px] leading-[1.06]">{beat.title}</h3>
+              <p
+                className={cn(
+                  "mt-3 text-[16px] leading-[1.55]",
+                  dark ? "text-oxblood-soft" : warm ? "text-ochre-ink" : "text-ink-2",
+                )}
+              >
+                {beat.body}
+              </p>
+
+              {beat.refusalNote && (
+                <div className="mt-5 flex items-center gap-4 border border-bone/25 bg-oxblood-deep/60 p-3.5">
+                  <div className="w-16 shrink-0">
+                    <Art id="A12" manifest={manifest} sizes="64px" />
+                  </div>
+                  <p className="font-mono text-[11px] leading-relaxed text-oxblood-soft">
+                    {beat.refusalNote}
+                  </p>
+                </div>
+              )}
+
+              {beat.splitBar && (
+                <div className="mt-5 space-y-2.5 border border-hairline bg-vellum p-4 text-ink">
+                  <div className="flex h-3 w-full overflow-hidden border border-ink/20 bg-paper-2">
+                    <div className="h-full bg-ink" style={{ width: `${beat.splitBar.soldPct}%` }} />
+                    <div className="h-full bg-gilt-400" style={{ width: `${beat.splitBar.returnedPct}%` }} />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 font-mono text-[11px] tabular-nums">
+                    <span>{beat.splitBar.sold}</span>
+                    <span className="font-medium text-gilt-600">{beat.splitBar.returned}</span>
+                  </div>
+                </div>
+              )}
+
+              <div
+                className={cn(
+                  "mt-6 flex items-center justify-between border-t pt-4 font-mono text-[11px] tabular-nums",
+                  dark ? "border-bone/18 text-oxblood-soft" : warm ? "border-ochre-ink/20 text-ochre-ink" : "border-hairline text-muted",
+                )}
+              >
+                <span>NAV ${beat.nav} . DEBT {beat.debt}</span>
+                <a
+                  href={txExplorerUrl(beat.txHash)}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                >
+                  <span>Verify</span>
+                  <ArrowUpRightIcon size={12} />
+                </a>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

@@ -1,45 +1,49 @@
+import type { BankDraftSlipData } from "../components/shared/BankDraftSlip";
 import type { ArtId } from "../lib/art-catalog";
-
-export const HERO_GLYPH_SEEDS: ReadonlyArray<string> = [
-  "CCSF5EYLASUU2INWLPHEH2JGTZXTBKTOELX5D6KJTPTQPIUO6IO7ZFCO",
-  "CBICM4PIPOJPU6L74YJWVYANG74LWH3UWCARFVNO7OIQDIEDRF53PS75",
-  "CCG5FE7DX4VCSAWFQNQQN4Y5PYFIGYZIIWBUO3OPHOJL2AYXV3XZ6ND4",
-  "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
-  "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
-  "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
-  "2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c",
-  "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
-  "ORSH",
-  "NAV 1.0000",
-  "LIEN ACTIVE #100",
-  "STEP TOO LARGE #401",
-  "CAP-71",
-  "PROTOCOL 30",
-];
+import { txExplorerUrl } from "../lib/explorer";
 
 export const HERO_CONTENT = {
-  eyebrow: "Self-custody credit on Stellar",
+  eyebrow: "SELF-CUSTODY CREDIT ON STELLAR",
   headlineLines: ["Your shares stay.", "Your capital moves."] as const,
-  lead: "Borrow USDC against tokenized fund shares in one signature. The shares never leave your own account, so they keep earning the fund's yield.",
+  lead: "Borrow USDC against tokenized fund shares in one signature while the shares stay locked in your own account.",
   primaryCta: { label: "Launch app", href: "/app" },
   secondaryCta: { label: "Watch it work", href: "#perspective" },
-  proofStrip: [
-    "Built on Stellar",
-    "Soroban smart accounts",
-    "CAP-71 delegated auth",
-    "Priced at issuer NAV",
-    "Testnet protocol 30",
-    "Open source",
+  receiptTicker: [
+    {
+      label: "LIENACTIVE #100 REFUSED . LEDGER 6316891",
+      href: txExplorerUrl("2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c"),
+    },
+    {
+      label: "FORECLOSED . LEDGER 6316900",
+      href: txExplorerUrl("62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d"),
+    },
+    {
+      label: "NAV 0.9550 . STEP LIMIT 5%",
+      href: txExplorerUrl("d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413"),
+    },
+    {
+      label: "BAD DEBT 0 . 40,177.45 ORSH RETURNED",
+      href: txExplorerUrl("0b17e0856e106e8de6cd5c3a002d15a3ffb81051002562e03146259b39e0f492"),
+    },
+    {
+      label: "1,000,000 USDC DRAWN . LEDGER 6316889",
+      href: txExplorerUrl("d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811"),
+    },
+    {
+      label: "STEPTOOLARGE #401 OVERRIDE . LEDGER 6316895",
+      href: txExplorerUrl("3f3ca7dbb336f1294c5b162d3554da5ae6ebe7a38711f53e6dd6dfdb5fb9bf61"),
+    },
   ] as const,
 };
 
 export const PERSPECTIVE_CONTENT = {
-  eyebrow: "Self-custodied lien",
+  label: "SELF-CUSTODIED LIEN",
   titleLines: ["A new perspective", "on borrowing."] as const,
-  copy: "Other platforms ask you to send your collateral somewhere. Oriel lets your own account hold it, and lock it.",
-  dashboard: {
-    accountLabel: "Alice's Oriel account",
-    accountAddress: "CDJBUES46UBO6VSLI2NKHYDIBXXT5DKWOUPGFJDGBSK5IHQKKSTZ7REN",
+  copy: "Other lenders ask you to transfer collateral into their pool. Oriel locks your shares inside your own smart account instead.",
+  vaultPreview: {
+    serial: "No. 0001",
+    ledger: 6316889,
+    accountShort: "CDJBUES...Z7REN",
     assetCode: "ORSH",
     assetIssuer: "GAE6AR...IVFO",
     pledged: "1,200,000",
@@ -47,309 +51,322 @@ export const PERSPECTIVE_CONTENT = {
     debt: "1,002,500.00",
     ltv: "83.54%",
     nav: "1.0000",
-    status: "active" as const,
-    feeNote: "Includes 0.25% origination fee",
-    ledger: 6316889,
+    feeNote: "0.25% origination fee included",
+    txHash: "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
   },
 };
 
-export interface LienStoryStep {
+export interface LienBeat {
   id: string;
   index: string;
+  shortLabel: string;
   title: string;
-  description: string;
+  body: string;
   ltv: number;
   ltvText: string;
   nav: string;
   debt: string;
-  status: "active" | "at-risk" | "foreclosable" | "closed";
-  statusLabel: string;
-  stamp?: { code: string; detail: string };
-  foreclosureSplit?: {
-    soldShares: string;
-    soldPercent: number;
-    returnedShares: string;
-    returnedPercent: number;
-    repaidUsdc: string;
+  pledged: string;
+  surface: "paper" | "ochre" | "oxblood";
+  sealLabel: string;
+  sealCode?: string;
+  sealTone: "ok" | "ochre" | "oxblood" | "bone";
+  scalesAngleDeg: number;
+  ledger: number;
+  txHash: string;
+  refusalNote?: string;
+  splitBar?: {
+    sold: string;
+    soldPct: number;
+    returned: string;
+    returnedPct: number;
+    repaid: string;
+    fee: string;
     badDebt: string;
   };
-  txHash: string;
-  ledger: number | null;
-  beatLabel: string;
 }
 
 export const LIEN_STORY_CONTENT = {
-  eyebrow: "Testnet receipts, step by step",
-  title: "The lien, live.",
-  subtitle: "Every state change below was recorded on Stellar testnet protocol 30.",
-  badgeLabel: "Simulated issuer and NAV",
-  steps: [
+  sectionLabel: "THE LIEN, LIVE",
+  provenanceNote: "Simulated issuer and NAV . Real testnet contracts",
+  beats: [
     {
-      id: "borrowed",
+      id: "pledged",
       index: "01",
-      title: "Borrowed.",
-      description:
-        "1,000,000 USDC drawn in one signature. 1,200,000 shares stay in Alice's account.",
+      shortLabel: "Pledged",
+      title: "1,200,000 shares stay put.",
+      body: "Alice draws 1,000,000 USDC in one signature. Her fund shares never leave her Oriel account; a lien refuses transfers until the debt clears.",
       ltv: 83.54,
       ltvText: "83.54%",
       nav: "1.0000",
       debt: "1,002,500.00 USDC",
-      status: "active",
-      statusLabel: "Active",
-      txHash: "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
+      pledged: "1,200,000 ORSH",
+      surface: "paper",
+      sealLabel: "Active",
+      sealTone: "ok",
+      scalesAngleDeg: -3.5,
       ledger: 6316889,
-      beatLabel: "Beat B04",
+      txHash: "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
     },
     {
-      id: "nav-markdown",
+      id: "nav-falls",
       index: "02",
-      title: "NAV marks down to 0.9550.",
-      description: "The issuer's NAV moves; Oriel re-prices instantly.",
+      shortLabel: "NAV falls",
+      title: "Issuer NAV marks to 0.9550.",
+      body: "The issuer publishes a 4.50% drop within the 5% guard. Oriel reprices instantly; health crosses 87% warning while the loan stays open.",
       ltv: 87.47,
       ltvText: "87.47%",
       nav: "0.9550",
       debt: "1,002,500.00 USDC",
-      status: "at-risk",
-      statusLabel: "At risk",
-      txHash: "d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
+      pledged: "1,200,000 ORSH",
+      surface: "ochre",
+      sealLabel: "At risk",
+      sealTone: "ochre",
+      scalesAngleDeg: 3.2,
       ledger: 6316893,
-      beatLabel: "Beat B06",
+      txHash: "d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
     },
     {
-      id: "step-refused",
+      id: "refused",
       index: "03",
-      title: "A jump to 0.9000 is refused.",
-      description:
-        "Sudden price jumps need an explicit override; a thin-market trade cannot do this. Then the override lands: LTV 92.82%, Foreclosable.",
+      shortLabel: "Refused & override",
+      title: "Jump to 0.9000 refused first.",
+      body: "A 5.76% step breaches the 5% ceiling and is blocked with StepTooLarge #401. Only after an explicit issuer override does LTV reach 92.82%.",
       ltv: 92.82,
       ltvText: "92.82%",
       nav: "0.9000",
       debt: "1,002,500.00 USDC",
-      status: "foreclosable",
-      statusLabel: "Foreclosable",
-      stamp: {
-        code: "StepTooLarge (#401)",
-        detail: "5.76% move blocked by 5.00% step guard before explicit override",
-      },
-      txHash: "3f3ca7dbb336f1294c5b162d3554da5ae6ebe7a38711f53e6dd6dfdb5fb9bf61",
+      pledged: "1,200,000 ORSH",
+      surface: "oxblood",
+      sealLabel: "Foreclosable",
+      sealCode: "#401 OVERRIDE",
+      sealTone: "bone",
+      scalesAngleDeg: 10.5,
       ledger: 6316895,
-      beatLabel: "Beats B07 & B08",
+      txHash: "3f3ca7dbb336f1294c5b162d3554da5ae6ebe7a38711f53e6dd6dfdb5fb9bf61",
+      refusalNote: "StepTooLarge #401 blocked 0.9550 to 0.9000 before explicit override",
     },
     {
-      id: "foreclosure",
+      id: "foreclosed",
       index: "04",
-      title: "One-transaction foreclosure.",
-      description:
-        "A keeper settles it atomically: 1,159,822.55 shares sold, 1,012,525.09 USDC repaid, 0 bad debt, 40,177.45 shares returned to Alice.",
+      shortLabel: "Foreclosed",
+      title: "One atomic transaction. Zero bad debt.",
+      body: "An allowlisted liquidator pays 1,012,525.09 USDC including the 10,025.00 fee. Only 1,159,822.55 shares sell; 40,177.45 shares return to Alice.",
       ltv: 0,
       ltvText: "0.00%",
       nav: "0.9000",
       debt: "0.00 USDC",
-      status: "closed",
-      statusLabel: "Settled",
-      foreclosureSplit: {
-        soldShares: "1,159,822.55 ORSH",
-        soldPercent: 96.65,
-        returnedShares: "40,177.45 ORSH",
-        returnedPercent: 3.35,
-        repaidUsdc: "1,012,525.09 USDC",
-        badDebt: "0 USDC",
-      },
-      txHash: "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
+      pledged: "40,177.45 ORSH RETURNED",
+      surface: "paper",
+      sealLabel: "Settled",
+      sealTone: "ok",
+      scalesAngleDeg: 0,
       ledger: 6316900,
-      beatLabel: "Beat B09",
+      txHash: "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
+      splitBar: {
+        sold: "1,159,822.55 ORSH sold",
+        soldPct: 96.65,
+        returned: "40,177.45 ORSH returned",
+        returnedPct: 3.35,
+        repaid: "1,012,525.09 USDC repaid",
+        fee: "10,025.00 USDC fee",
+        badDebt: "0 bad debt",
+      },
     },
-  ] as ReadonlyArray<LienStoryStep>,
+  ] as ReadonlyArray<LienBeat>,
 };
 
 export const PAINTED_CARDS_CONTENT = {
-  eyebrow: "Built for real constraints",
   cards: [
     {
-      id: "wallet",
+      id: "refusal",
       artId: "A07" as ArtId,
+      label: "CAP-71 DELEGATED AUTH",
       title: "Connect the wallet you already use.",
       caption:
-        "CAP-71 delegated auth lets Freighter sign for your Oriel smart account without migrating keys.",
+        "Freighter signs authorizations for your deterministic Oriel account. While a lien holds, even your own key cannot pull pledged shares out.",
     },
     {
       id: "nav",
       artId: "A06" as ArtId,
+      label: "ISSUER NAV FEED",
       title: "Priced at NAV, not at a thin market.",
       caption:
-        "In February 2026 a thin-market oracle exploit on Stellar drained about 10.2M USD. Oriel prices strictly from issuer NAV with freshness and step guards.",
+        "On 22 Feb 2026 a thin-market oracle exploit drained 10.2M USD on Stellar. Oriel prices strictly from issuer NAV with a 5% step limit and 72h freshness pause.",
     },
   ] as const,
 };
 
 export const STATEMENT_CONTENT = {
-  eyebrow: "The account is the lock",
-  statement: "A normal wallet can always sign a transfer. An Oriel account can refuse one.",
-  body: "Pledged shares cannot leave, not by you, not by us, not by anyone, until the loan is closed. The rule runs in the account's own authorization code on Stellar.",
+  label: "THE ACCOUNT IS THE LOCK",
+  statement:
+    "A normal wallet can always sign a transfer. An Oriel account can refuse one.",
+  body: "Pledged shares cannot move, not by you, not by us, not by anyone, until the loan closes. The rule runs inside your account's __check_auth on Stellar.",
   linkLabel: "Read the security model",
-  linkHref: "/app/proof#boundaries",
+  linkHref: "/app/proof#honesty",
 };
 
 export interface PillarItem {
   numeral: string;
+  label: string;
   title: string;
-  body: string;
+  sentence: string;
   fact: string;
   artId: ArtId;
-  featured?: boolean;
 }
 
 export const PILLARS_CONTENT = {
-  eyebrow: "Institutional risk controls",
-  title: "Four things a bank would ask. Answered on-chain.",
+  title: "Four things a bank would ask.",
+  subtitle: "Answered in contract code.",
   items: [
     {
       numeral: "I.",
-      title: "One signature.",
-      body: "Move in, then borrow. Two wallet prompts from a funded wallet to dollars.",
-      fact: "2 prompts",
-      artId: "A09",
-      featured: true,
-    },
-    {
-      numeral: "II.",
-      title: "Your custody, always.",
-      body: "The shares sit in an account only your wallet controls. Lenders get a lien, never the keys.",
-      fact: "0 shares moved",
+      label: "YOUR CUSTODY",
+      title: "Lenders get a lien, never your keys.",
+      sentence:
+        "Fund shares sit inside an Oriel smart account derived from your wallet and never enter a pooled vault.",
+      fact: "0 SHARES MOVED",
       artId: "A10",
     },
     {
-      numeral: "III.",
-      title: "Priced at NAV.",
-      body: "Issuer NAV with staleness and step limits, never a thin order book.",
-      fact: "step limit 5% (#401)",
+      numeral: "II.",
+      label: "PRICED AT NAV",
+      title: "Issuer NAV with hard step guards.",
+      sentence:
+        "Every price carries a staleness ceiling and a 5% step guard so thin order books cannot trigger liquidation.",
+      fact: "STEP LIMIT 5% . #401",
       artId: "A11",
     },
     {
-      numeral: "IV.",
-      title: "Only the real asset.",
-      body: "Collateral is pinned to its issuer. Lookalike tokens are refused.",
-      fact: "10,994 accounts hit by lookalikes",
+      numeral: "III.",
+      label: "ISSUER PINNED",
+      title: "Only the canonical asset passes.",
+      sentence:
+        "Collateral binds to the exact SAC contract and issuer; lookalike tickers fail before signing.",
+      fact: "10,994 LOOKALIKE ACCOUNTS",
       artId: "A12",
+    },
+    {
+      numeral: "IV.",
+      label: "ONE SIGNATURE",
+      title: "From funded wallet to USDC in seconds.",
+      sentence:
+        "Move shares into your Oriel account once, then draw USDC in a single CAP-71 authorization.",
+      fact: "2 PROMPTS . ~5 SECONDS",
+      artId: "A09",
     },
   ] as ReadonlyArray<PillarItem>,
 };
 
 export const NUMBERS_CONTENT = {
-  eyebrow: "Market scale & testnet timing",
+  label: "MARKET EVIDENCE",
   statement:
-    "Billions in tokenized funds already live on Stellar. Until now, their holders could not use them as money.",
+    "Billions in tokenized funds live on Stellar. Until now, holders could not borrow against them without giving up custody.",
   stats: [
     {
       value: "$5B+",
       label: "Tokenized real-world assets on Stellar",
-      source: "SDF Q3 2026 report",
+      source: "SDF Q3 report",
     },
     {
       value: "40%+",
-      label: "Instant redemptions requested evenings, nights or weekends",
-      source: "SDF Meridian 2026",
+      label: "Instant fund redemptions requested off-hours",
+      source: "Spiko, Meridian 2026",
     },
     {
-      value: "~5 s",
-      label: "From signature to 1,000,000 USDC on testnet",
-      source: "Oriel demo receipts",
+      value: "10,994",
+      label: "Stellar accounts that paid for lookalike tokens",
+      source: "Stellar ledger analysis",
     },
     {
-      value: "0",
-      label: "Shares that ever leave the holder's account",
-      source: "Enforced by __check_auth",
+      value: "$10.2M",
+      label: "Drained in one thin-market oracle exploit",
+      source: "Stellar, 2026-02-22",
     },
   ] as const,
 };
 
-export interface ProofReceiptSlide {
-  beatId: string;
-  beatName: string;
-  explanation: string;
-  status: "Success" | "Refused as designed";
-  refusalCode?: string;
-  ledger: number | null;
-  txHash: string;
-  highlight: string;
-}
-
 export const PROOF_CONTENT = {
-  eyebrow: "On-chain receipts",
+  label: "VERIFIABLE TESTNET RECEIPTS",
   title: "Don't trust us. Verify.",
-  linkLabel: "Open the full proof page",
+  linkLabel: "Open the full proof ledger",
   linkHref: "/app/proof",
-  slides: [
+  slips: [
     {
       beatId: "B04",
-      beatName: "Borrow 1,000,000 USDC",
+      title: "Borrow 1,000,000 USDC",
       explanation:
-        "One signature registers the lien inside Alice's Oriel account and disburses 1,000,000 USDC while 1,200,000 ORSH remain in place.",
-      status: "Success",
+        "One signature records the lien inside Alice's Oriel account and disburses 1,000,000 USDC while 1,200,000 ORSH stay in place.",
+      outcome: "success",
       ledger: 6316889,
       txHash: "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
-      highlight: "LTV 83.54% · Debt 1,002,500.00 USDC",
+      highlight: "LTV 83.54% . DEBT 1,002,500.00 USDC",
+      simulated: true,
     },
     {
       beatId: "B05",
-      beatName: "LienActive refused transfer",
+      title: "Pledged share transfer refused",
       explanation:
-        "Alice attempted to transfer 100,000 pledged ORSH out of her Oriel account. The account's __check_auth rejected the call on-chain.",
-      status: "Refused as designed",
-      refusalCode: "LienActive (#100)",
+        "Alice signed a transfer of 100,000 pledged ORSH. Her Oriel account rejected the authorization on-chain.",
+      outcome: "refused",
+      refusalCode: "LIENACTIVE #100",
       ledger: 6316891,
       txHash: "2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c",
-      highlight: "Balance unchanged: 1,200,000 ORSH",
+      highlight: "1,200,000 ORSH UNCHANGED",
+      simulated: true,
     },
     {
       beatId: "B06",
-      beatName: "Issuer NAV mark-down",
+      title: "Issuer NAV marks to 0.9550",
       explanation:
-        "Simulated issuer published NAV 0.9550 within the 5% step limit. Loan health transitioned immediately to At risk at 87.47% LTV.",
-      status: "Success",
+        "Simulated issuer lowered NAV by 4.50% within the 5% guard. Loan health entered At risk at 87.47% LTV.",
+      outcome: "success",
       ledger: 6316893,
       txHash: "d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
-      highlight: "NAV 0.9550 · LTV 87.47%",
+      highlight: "NAV 0.9550 . LTV 87.47%",
+      simulated: true,
     },
     {
       beatId: "B07",
-      beatName: "StepTooLarge refusal",
+      title: "5.76% NAV jump refused",
       explanation:
-        "An unflagged NAV jump from 0.9550 to 0.9000 (-5.76%) exceeded the 5% guard and was rejected in simulation until explicit override.",
-      status: "Refused as designed",
-      refusalCode: "StepTooLarge (#401)",
+        "An unflagged jump from 0.9550 to 0.9000 breached the 5% step limit and failed before signing.",
+      outcome: "refused",
+      refusalCode: "STEPTOOLARGE #401",
       ledger: null,
       txHash: "",
-      highlight: "Refused in simulation (no hash, by design)",
+      highlight: "5.76% STEP BLOCKED",
+      simulated: true,
     },
     {
       beatId: "B09",
-      beatName: "Atomic keeper foreclosure",
+      title: "One-transaction foreclosure",
       explanation:
-        "After the override pushed LTV to 92.82%, a keeper settled debt + 1% fee in one transaction with zero bad debt and returned surplus shares.",
-      status: "Success",
+        "After explicit override pushed LTV to 92.82%, an allowlisted liquidator cleared debt with 0 bad debt and returned surplus shares.",
+      outcome: "success",
       ledger: 6316900,
       txHash: "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
-      highlight: "40,177.45 ORSH returned · 0 bad debt",
+      highlight: "40,177.45 ORSH RETURNED . 0 BAD DEBT",
+      simulated: true,
     },
     {
       beatId: "B03",
-      beatName: "UnknownIssuer refused in simulation",
+      title: "Lookalike token refused",
       explanation:
-        "A lookalike ORSH token minted by another issuer was rejected before signing because collateral is pinned to the canonical SAC identity.",
-      status: "Refused as designed",
-      refusalCode: "UnknownIssuer (#300)",
+        "A second ORSH token from another issuer was rejected before signing by canonical asset pinning.",
+      outcome: "refused",
+      refusalCode: "UNKNOWNISSUER #300",
       ledger: null,
       txHash: "",
-      highlight: "Refused in simulation (no hash, by design)",
+      highlight: "ISSUER PINNING ENFORCED",
+      simulated: true,
     },
-  ] as ReadonlyArray<ProofReceiptSlide>,
+  ] as ReadonlyArray<BankDraftSlipData>,
 };
 
 export const KEYSTONE_CONTENT = {
-  eyebrow: "Testnet protocol 30",
   titleLines: ["Build on what", "you already own."] as const,
-  lead: "Open an Oriel account on testnet in under a minute.",
-  primaryCta: { label: "Launch app", href: "/app" },
-  secondaryCta: { label: "Read the docs", href: "/app/proof" },
+  lead: "Open an Oriel account on Stellar testnet in under a minute.",
+  ctaLabel: "Launch app",
+  ctaHref: "/app",
 };

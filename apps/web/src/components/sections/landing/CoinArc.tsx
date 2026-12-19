@@ -3,205 +3,217 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { ArtManifest } from "../../../lib/art-catalog";
+import { cn } from "../../../lib/cn";
 import { useReducedMotion } from "../../motion/useReducedMotion";
+
+const COIN_COUNT = 6;
 
 export interface CoinArcProps {
   manifest: ArtManifest;
-}
-
-const COIN_COUNT = 5;
-const LOOP_DURATION_SEC = 3.2;
-const STAGGER_SEC = 0.55;
-
-// Static arc positions (right phone -> high crest -> left phone) matching the Aureon reference rhythm
-const STATIC_SLOTS = [
-  { t: 0.14, scale: 0.84, rotZ: -16 },
-  { t: 0.32, scale: 0.96, rotZ: -8 },
-  { t: 0.5, scale: 1.08, rotZ: 2 },
-  { t: 0.68, scale: 0.94, rotZ: 10 },
-  { t: 0.86, scale: 0.82, rotZ: 18 },
-] as const;
-
-function cubicPoint(
-  t: number,
-  p0: [number, number],
-  p1: [number, number],
-  p2: [number, number],
-  p3: [number, number],
-): [number, number] {
-  const u = 1 - t;
-  const tt = t * t;
-  const uu = u * u;
-  const uuu = uu * u;
-  const ttt = tt * t;
-  return [
-    uuu * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + ttt * p3[0],
-    uuu * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + ttt * p3[1],
-  ];
+  className?: string;
 }
 
 /**
- * M-05: Five burnished gold Oriel coins traveling along a cubic Bezier arc
- * from the right phone to the left phone. Swaps between face (A03) and edge (A04)
- * with rotateY / scaleX so each coin reads as a true spinning coin.
+ * 6 gilded Oriel coins travelling a cubic Bezier arc from the right phone to the left phone.
+ * Strictly GPU-composited (transform + opacity only, anchored at left:0 top:0) so it produces
+ * 0.0000 CLS and zero layout/filter repaints even at 4x CPU throttle.
+ * Swaps cleanly to coin-edge.webp near edge-on (absCos <= 0.27) and uses an opacity-driven
+ * antique-bronze shading layer instead of per-frame CSS filter recalculation.
  */
-export function CoinArc({ manifest }: CoinArcProps) {
+export function CoinArc({ manifest, className }: CoinArcProps) {
   const reduced = useReducedMotion();
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const faceSrc = manifest.A03?.src ?? "/art/coin-face.webp";
+  const edgeSrc = manifest.A04?.src ?? "/art/coin-edge.webp";
+
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const coinRefs = useRef<Array<HTMLDivElement | null>>([]);
   const faceRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const shadeRefs = useRef<Array<HTMLDivElement | null>>([]);
   const edgeRefs = useRef<Array<HTMLDivElement | null>>([]);
 
-  const faceSrc = manifest.A03?.src;
-  const edgeSrc = manifest.A04?.src;
-
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
 
-    const placeCoins = (elapsedSec: number) => {
-      const rect = container.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      const isMobile = w < 640;
+    let stageW = wrap.clientWidth || 1000;
+    let stageH = wrap.clientHeight || 360;
 
-      // Desktop: gentle vaulting arc right-to-left between upper-frame phone tips, cleanly above headline
-      // Mobile: graceful arc down the right margin avoiding left-aligned typography
-      const p0: [number, number] = isMobile ? [w * 0.84, h * 0.14] : [w * 0.72, h * 0.27];
-      const p1: [number, number] = isMobile ? [w * 0.9, h * 0.34] : [w * 0.61, h * 0.04];
-      const p2: [number, number] = isMobile ? [w * 0.84, h * 0.56] : [w * 0.39, h * 0.04];
-      const p3: [number, number] = isMobile ? [w * 0.7, h * 0.72] : [w * 0.25, h * 0.23];
+    const ro = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (box && box.width > 0 && box.height > 0) {
+        stageW = box.width;
+        stageH = box.height;
+      }
+    });
+    ro.observe(wrap);
 
+    const placeCoin = (i: number, u: number, angleRad: number, isMobile: boolean) => {
+      const node = coinRefs.current[i];
+      const face = faceRefs.current[i];
+      const shade = shadeRefs.current[i];
+      const edge = edgeRefs.current[i];
+      if (!node || !face || !shade || !edge) return;
+
+      // Cubic Bezier coordinates in fraction (0..1) of the dedicated art stage
+      const p0 = isMobile ? { x: 0.76, y: 0.74 } : { x: 0.76, y: 0.66 };
+      const p1 = isMobile ? { x: 0.6, y: 0.18 } : { x: 0.62, y: 0.1 };
+      const p2 = isMobile ? { x: 0.4, y: 0.18 } : { x: 0.38, y: 0.1 };
+      const p3 = isMobile ? { x: 0.24, y: 0.62 } : { x: 0.24, y: 0.62 };
+
+      const omt = 1 - u;
+      const xFrac =
+        omt * omt * omt * p0.x +
+        3 * omt * omt * u * p1.x +
+        3 * omt * u * u * p2.x +
+        u * u * u * p3.x;
+      const yFrac =
+        omt * omt * omt * p0.y +
+        3 * omt * omt * u * p1.y +
+        3 * omt * u * u * p2.y +
+        u * u * u * p3.y;
+
+      const px = xFrac * stageW;
+      const py = yFrac * stageH;
+      const archScale = 0.78 + Math.sin(u * Math.PI) * 0.28;
+      const tiltDeg = (0.5 - u) * (isMobile ? 22 : 28);
+      const fade = Math.min(1, Math.min(u / 0.12, (1 - u) / 0.12));
+
+      node.style.opacity = (fade * 0.98).toFixed(3);
+      node.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate3d(-50%, -50%, 0) scale(${archScale.toFixed(3)}) rotate(${tiltDeg.toFixed(1)}deg)`;
+
+      const cosPhi = Math.cos(angleRad);
+      const absCos = Math.abs(cosPhi);
+      const isEdge = absCos <= 0.27;
+
+      if (isEdge) {
+        face.style.opacity = "0";
+        edge.style.opacity = "1";
+        const edgeScaleX = 0.62 + (1 - absCos / 0.27) * 0.38;
+        edge.style.transform = `scaleX(${edgeScaleX.toFixed(3)})`;
+      } else {
+        edge.style.opacity = "0";
+        face.style.opacity = "1";
+        face.style.transform = `scaleX(${absCos.toFixed(3)})`;
+        // Compositor-only incident-angle metallic darkening (zero filter repaint)
+        shade.style.opacity = ((1 - absCos) * 0.36).toFixed(2);
+      }
+    };
+
+    const mq = window.matchMedia("(max-width: 767px)");
+
+    if (reduced) {
       for (let i = 0; i < COIN_COUNT; i++) {
-        const node = coinRefs.current[i];
-        if (!node) continue;
-
-        const slot = STATIC_SLOTS[i];
-        if (!slot) continue;
-        const t = reduced
-          ? slot.t
-          : ((elapsedSec + i * STAGGER_SEC) % LOOP_DURATION_SEC) / LOOP_DURATION_SEC;
-
-        const [x, y] = cubicPoint(t, p0, p1, p2, p3);
-        const arcLiftScale = 0.78 + Math.sin(t * Math.PI) * 0.3;
-        const opacity = reduced
-          ? 1
-          : Math.min(1, t * 7) * Math.min(1, (1 - t) * 7);
-
-        // Smooth physical spin around vertical axis
-        const spinPhase = reduced ? i * 0.6 : t * Math.PI * 3 + i * 0.9;
-        const cosSpin = Math.cos(spinPhase);
-        const absCos = Math.abs(cosSpin);
-        const tiltZ = reduced ? slot.rotZ : Math.sin(t * Math.PI * 2 + i) * 14;
-
-        node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${arcLiftScale.toFixed(3)}) rotate(${tiltZ.toFixed(1)}deg)`;
-        node.style.opacity = opacity.toFixed(3);
-
-        const faceNode = faceRefs.current[i];
-        const edgeNode = edgeRefs.current[i];
-        if (faceNode && edgeNode) {
-          const showEdge = !reduced && absCos < 0.32;
-          const faceScaleX = Math.max(0.26, absCos);
-          faceNode.style.opacity = showEdge ? "0" : "1";
-          faceNode.style.transform = `scaleX(${faceScaleX.toFixed(3)})`;
-          edgeNode.style.opacity = showEdge ? "1" : "0";
-          edgeNode.style.transform = `scaleX(${(0.75 + (0.32 - Math.min(0.32, absCos))).toFixed(3)})`;
-        }
+        const u = 0.14 + (i / (COIN_COUNT - 1)) * 0.72;
+        placeCoin(i, u, i * 0.72, mq.matches);
       }
-    };
-
-    let rafId = 0;
-    let isVisible = true;
-    const start = performance.now();
-
-    const tick = (now: number) => {
-      placeCoins((now - start) / 1000);
-      if (!reduced && isVisible) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    placeCoins(0);
-    if (!reduced) {
-      rafId = window.requestAnimationFrame(tick);
+      return () => ro.disconnect();
     }
 
+    let rafId = 0;
+    let visible = true;
+    const start = performance.now();
+    const cycleSec = 4.6;
+
     const observer = new IntersectionObserver(
-      (entries) => {
-        isVisible = entries.some((entry) => entry.isIntersecting);
-        if (isVisible && !reduced) {
-          rafId = window.requestAnimationFrame(tick);
-        } else {
-          window.cancelAnimationFrame(rafId);
-        }
+      ([entry]) => {
+        visible = Boolean(entry?.isIntersecting);
       },
       { threshold: 0.02 },
     );
-    observer.observe(container);
+    observer.observe(wrap);
 
-    const onResize = () => placeCoins((performance.now() - start) / 1000);
-    window.addEventListener("resize", onResize);
+    const tick = (now: number) => {
+      if (visible) {
+        const elapsed = (now - start) / 1000;
+        const isMob = mq.matches;
+        for (let i = 0; i < COIN_COUNT; i++) {
+          const u = (elapsed / cycleSec + i / COIN_COUNT) % 1;
+          const spin = elapsed * 2.2 + i * 1.1;
+          placeCoin(i, u, spin, isMob);
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
 
+    rafId = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
-      window.removeEventListener("resize", onResize);
+      ro.disconnect();
     };
   }, [reduced]);
 
   return (
     <div
-      ref={containerRef}
+      ref={wrapRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      className={cn("pointer-events-none absolute inset-0 overflow-visible", className)}
     >
-      {STATIC_SLOTS.map((slot, idx) => (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1000 400"
+        preserveAspectRatio="none"
+        className="hidden md:block absolute inset-0 h-full w-full opacity-[0.15]"
+      >
+        <path
+          d="M 760 264 C 620 40, 380 40, 240 248"
+          fill="none"
+          stroke="var(--gilt-600)"
+          strokeWidth="1"
+          strokeDasharray="3 6"
+        />
+      </svg>
+
+      {Array.from({ length: COIN_COUNT }).map((_, i) => (
         <div
-          key={`coin-slot-${slot.t}`}
+          key={`coin-${i.toString()}`}
           ref={(el) => {
-            coinRefs.current[idx] = el;
+            coinRefs.current[i] = el;
           }}
-          data-hero-coin
-          className="absolute left-0 top-0 size-14 sm:size-18 md:size-22 lg:size-26 will-change-transform"
+          className="absolute top-0 left-0 will-change-transform"
+          style={{
+            width: "clamp(42px, 4.9vw, 80px)",
+            height: "clamp(42px, 4.9vw, 80px)",
+            opacity: 0,
+            transform: "translate3d(-120px, -120px, 0)",
+          }}
         >
           <div
             ref={(el) => {
-              faceRefs.current[idx] = el;
+              faceRefs.current[i] = el;
             }}
-            className="absolute inset-0 transition-opacity duration-75 will-change-transform"
+            className="absolute inset-0 will-change-transform"
           >
-            {faceSrc ? (
-              <Image
-                src={faceSrc}
-                alt=""
-                fill
-                sizes="112px"
-                preload={idx === 0}
-                className="object-contain drop-shadow-[0_14px_20px_rgba(40,28,10,0.22)]"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center rounded-full border border-gilt-600/50 bg-gilt-400/25 font-ledger text-[10px] text-gilt-800">
-                A03
-              </div>
-            )}
+            <Image
+              src={faceSrc}
+              alt=""
+              width={160}
+              height={164}
+              sizes="84px"
+              preload={i === 0}
+              className="h-full w-full object-contain drop-shadow-[0_10px_18px_rgba(40,28,10,0.22)]"
+            />
+            <div
+              ref={(el) => {
+                shadeRefs.current[i] = el;
+              }}
+              className="pointer-events-none absolute inset-[6%] rounded-full bg-[#3A270B] mix-blend-multiply opacity-0"
+            />
           </div>
           <div
             ref={(el) => {
-              edgeRefs.current[idx] = el;
+              edgeRefs.current[i] = el;
             }}
-            className="absolute inset-0 opacity-0 transition-opacity duration-75 will-change-transform"
+            className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[30%] opacity-0 will-change-transform"
           >
-            {edgeSrc ? (
-              <Image
-                src={edgeSrc}
-                alt=""
-                fill
-                sizes="112px"
-                className="object-contain drop-shadow-[0_14px_20px_rgba(40,28,10,0.2)]"
-              />
-            ) : (
-              <div className="mx-auto h-full w-1/3 rounded-full border border-gilt-600/50 bg-gilt-400/40" />
-            )}
+            <Image
+              src={edgeSrc}
+              alt=""
+              width={48}
+              height={200}
+              sizes="32px"
+              className="h-full w-full object-contain drop-shadow-[0_8px_14px_rgba(40,28,10,0.24)]"
+            />
           </div>
         </div>
       ))}

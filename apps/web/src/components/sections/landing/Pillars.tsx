@@ -1,23 +1,23 @@
 "use client";
 
-import { motion, useMotionTemplate, useMotionValue, useSpring } from "motion/react";
-import type { MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PILLARS_CONTENT, type PillarItem } from "../../../content/landing";
 import type { ArtManifest } from "../../../lib/art-catalog";
 import { cn } from "../../../lib/cn";
-import { Reveal } from "../../motion/Reveal";
-import { useReducedMotion } from "../../motion/useReducedMotion";
 import { Art } from "../../ui/Art";
 
 export interface PillarsProps {
   manifest: ArtManifest;
 }
 
-/**
- * Individual museum-piece card with M-13 spring pointer tilt (max 6 deg),
- * specular gilt highlight tracking the pointer, and 10px object hover lift.
- */
-function PillarCard({
+const DESKTOP_SPAN = [
+  "lg:col-span-7",
+  "lg:col-span-5",
+  "lg:col-span-5",
+  "lg:col-span-7",
+] as const;
+
+function PillarCell({
   item,
   manifest,
   className,
@@ -26,176 +26,165 @@ function PillarCard({
   manifest: ArtManifest;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
-  const rotateX = useMotionValue(0);
-  const rotateY = useMotionValue(0);
-  const glowX = useMotionValue(50);
-  const glowY = useMotionValue(50);
-
-  const springRX = useSpring(rotateX, { stiffness: 220, damping: 24 });
-  const springRY = useSpring(rotateY, { stiffness: 220, damping: 24 });
-  const specularBg = useMotionTemplate`radial-gradient(280px circle at ${glowX}% ${glowY}%, rgba(246, 235, 200, 0.36), transparent 65%)`;
-
-  const handleMove = (event: MouseEvent<HTMLElement>) => {
-    if (reduced) return;
-    if (window.matchMedia("(pointer: coarse)").matches) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const px = (event.clientX - rect.left) / rect.width;
-    const py = (event.clientY - rect.top) / rect.height;
-    rotateY.set((px - 0.5) * 10); // max ~5-6 deg
-    rotateX.set((0.5 - py) * 10);
-    glowX.set(px * 100);
-    glowY.set(py * 100);
-  };
-
-  const handleLeave = () => {
-    rotateX.set(0);
-    rotateY.set(0);
-    glowX.set(50);
-    glowY.set(50);
-  };
-
   return (
-    <motion.article
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      style={
-        reduced
-          ? undefined
-          : {
-              rotateX: springRX,
-              rotateY: springRY,
-              transformPerspective: 1000,
-            }
-      }
+    <article
       className={cn(
-        "paper-card group relative flex flex-col justify-between overflow-hidden rounded-[var(--r-lg)] p-6 sm:p-8",
-        "transition-shadow duration-[var(--d-base)] ease-[var(--ease-out)] hover:shadow-[var(--shadow-float)]",
+        "group relative flex flex-col justify-between bg-vellum p-6 sm:p-8 lg:p-10 transition-colors duration-200 [@media(hover:hover)]:hover:bg-paper",
         className,
       )}
     >
-      {/* Pointer-following specular sheen */}
-      {!reduced && (
-        <motion.div
-          aria-hidden="true"
-          style={{ background: specularBg }}
-          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
-      )}
+      {/* Registration ticks at top-left & bottom-right corners */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-3 left-3 h-1.5 w-1.5 border-t border-l border-ink/35"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-3 right-3 h-1.5 w-1.5 border-b border-r border-ink/35"
+      />
 
-      {/* Top metadata */}
-      <div className="relative z-10 flex items-center justify-between gap-3">
-        <span className="font-roman text-[12px] tracking-[0.22em] text-gilt-600">
-          {item.numeral}
+      {/* Index + mono category */}
+      <div className="flex items-center justify-between gap-4">
+        <span className="font-mono-label text-ink">
+          {item.numeral} {item.label}
         </span>
-        <span className="rounded-[var(--r-xs)] border border-hairline bg-paper px-2.5 py-1 font-ledger text-[11px] text-ink-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted tabular-nums">
           {item.fact}
         </span>
       </div>
 
-      {/* Gilded Renaissance museum object */}
-      <div className="relative z-10 my-5 flex flex-1 items-center justify-center">
-        <div
-          className={cn(
-            "flex items-center justify-center transition-transform duration-500 ease-[var(--ease-out)]",
-            !reduced && "group-hover:-translate-y-2.5",
-            item.featured
-              ? "w-[74%] max-w-[300px] lg:max-w-[340px]"
-              : "w-[58%] max-w-[200px] lg:max-w-[215px]",
-          )}
-        >
+      {/* Generous gilded museum object stage */}
+      <div className="relative my-7 sm:my-9 flex h-[210px] sm:h-[250px] lg:h-[270px] w-full items-center justify-center">
+        <div className="relative h-full w-full max-w-[300px] transition-transform duration-400 ease-[var(--ease-out)] [@media(hover:hover)]:group-hover:-translate-y-1.5 [@media(hover:hover)]:group-hover:scale-[1.03]">
           <Art
             id={item.artId}
             manifest={manifest}
-            sizes="(max-width: 768px) 60vw, 24vw"
+            fill
+            sizes="(min-width: 1024px) 300px, 75vw"
+            imageClassName="object-contain"
           />
         </div>
       </div>
 
-      {/* Bottom copy */}
-      <div className="relative z-10 border-t border-hairline/80 pt-5">
-        <h3 className="font-editorial text-[length:var(--t-h3)] font-light text-ink">
+      {/* Title + single crisp sentence */}
+      <div className="border-t border-hairline pt-5">
+        <h3 className="font-display text-[clamp(26px,2.4vw,36px)] leading-[1.06] text-ink">
           {item.title}
         </h3>
-        <p className="mt-2 max-w-[40ch] text-[15px] leading-relaxed text-ink-2">
-          {item.body}
+        <p className="mt-2.5 max-w-[46ch] text-[15px] sm:text-[16px] leading-[1.54] text-ink-2">
+          {item.sentence}
         </p>
       </div>
-    </motion.article>
+    </article>
   );
 }
 
 /**
- * S6 Four pillars (bento of gilded objects):
- * Golden-ratio editorial grid on desktop (one tall featured left + three structured right/bottom),
- * horizontal snap carousel on mobile.
+ * S6 Pillars (revamp-v2 section 6):
+ * Golden-proportion asymmetric 12-column hairline grid (7/5 + 5/7) on desktop,
+ * zero tall empty cards. Horizontal snap carousel with engraved progress tick row on mobile.
  */
 export function Pillars({ manifest }: PillarsProps) {
-  const [p1, p2, p3, p4] = PILLARS_CONTENT.items;
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const [mobileIdx, setMobileIdx] = useState(0);
+
+  const handleMobileScroll = useCallback(() => {
+    const el = railRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const cardWidth = el.clientWidth * 0.86;
+    const next = Math.min(
+      PILLARS_CONTENT.items.length - 1,
+      Math.max(0, Math.round(el.scrollLeft / cardWidth)),
+    );
+    setMobileIdx(next);
+  }, []);
+
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", handleMobileScroll, { passive: true });
+    return () => el.removeEventListener("scroll", handleMobileScroll);
+  }, [handleMobileScroll]);
+
+  const scrollToSlide = (idx: number) => {
+    const el = railRef.current;
+    if (!el) return;
+    const card = el.children[idx] as HTMLElement | undefined;
+    card?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+  };
 
   return (
     <section
       id="pillars"
-      aria-labelledby="pillars-heading"
-      className="w-full border-t border-hairline bg-paper-2/40 section-y"
+      aria-label="Institutional risk controls"
+      className="relative z-20 w-full bg-paper pt-24 pb-16 sm:py-24 border-t border-hairline"
     >
-      <div className="pad-x">
-        <Reveal className="max-w-[68ch]">
-          <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-            {PILLARS_CONTENT.eyebrow}
-          </p>
-          <h2
-            id="pillars-heading"
-            className="mt-3 font-display text-[length:var(--t-d2)] font-light text-ink"
-          >
-            {PILLARS_CONTENT.title}
-          </h2>
-        </Reveal>
+      {/* Editorial header */}
+      <div className="pad-x pb-10 sm:pb-14 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <h2
+          className="font-display text-ink max-w-[18ch]"
+          style={{ fontSize: "var(--t-section)" }}
+        >
+          {PILLARS_CONTENT.title}
+        </h2>
+        <p className="font-mono-label text-muted md:pb-2">
+          {PILLARS_CONTENT.subtitle}
+        </p>
+      </div>
 
-        {/* Mobile: horizontal snap carousel */}
-        <div className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 -mx-[var(--pad-x)] px-[var(--pad-x)] lg:hidden">
+      {/* Desktop golden-proportion 12-column hairline bento (7/5 + 5/7) */}
+      <div className="hidden md:grid grid-cols-12 border-y border-hairline bg-hairline gap-px">
+        {PILLARS_CONTENT.items.map((item, idx) => (
+          <PillarCell
+            key={item.numeral}
+            item={item}
+            manifest={manifest}
+            className={DESKTOP_SPAN[idx]}
+          />
+        ))}
+      </div>
+
+      {/* Mobile snap carousel with progress tick row */}
+      <div className="md:hidden">
+        <div
+          ref={railRef}
+          className="flex snap-x snap-mandatory overflow-x-auto border-y border-hairline oriel-scroll"
+        >
           {PILLARS_CONTENT.items.map((item) => (
-            <div key={item.numeral} className="w-[84vw] max-w-[360px] shrink-0 snap-center">
-              <PillarCard item={item} manifest={manifest} className="h-full min-h-[420px]" />
+            <div
+              key={item.numeral}
+              className="w-[88vw] shrink-0 snap-start border-r border-hairline last:border-r-0"
+            >
+              <PillarCell item={item} manifest={manifest} className="h-full" />
             </div>
           ))}
         </div>
 
-        {/* Desktop: golden-ratio asymmetric bento */}
-        <div className="mt-10 hidden lg:grid lg:grid-cols-12 lg:gap-6">
-          {/* Tall featured card left (~5 cols) */}
-          {p1 && (
-            <PillarCard
-              item={p1}
-              manifest={manifest}
-              className="lg:col-span-5 lg:row-span-2 min-h-[540px]"
-            />
-          )}
-
-          {/* Top right pair */}
-          {p2 && (
-            <PillarCard
-              item={p2}
-              manifest={manifest}
-              className="lg:col-span-4 min-h-[300px]"
-            />
-          )}
-          {p3 && (
-            <PillarCard
-              item={p3}
-              manifest={manifest}
-              className="lg:col-span-3 min-h-[300px]"
-            />
-          )}
-
-          {/* Wide bottom right card */}
-          {p4 && (
-            <PillarCard
-              item={p4}
-              manifest={manifest}
-              className="lg:col-span-7 min-h-[260px]"
-            />
-          )}
+        {/* Engraved progress tick row */}
+        <div className="pad-x pt-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2" role="tablist" aria-label="Pillar slides">
+            {PILLARS_CONTENT.items.map((item, idx) => (
+              <button
+                key={item.numeral}
+                type="button"
+                role="tab"
+                aria-selected={idx === mobileIdx}
+                aria-label={`Slide ${idx + 1}: ${item.label}`}
+                onClick={() => scrollToSlide(idx)}
+                className="flex min-h-11 items-center py-4 cursor-pointer"
+              >
+                <span
+                  className={cn(
+                    "block h-[2px] transition-all duration-200",
+                    idx === mobileIdx ? "w-8 bg-ink" : "w-3 bg-hairline",
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <span className="font-mono text-[11px] uppercase tracking-[0.09em] text-muted tabular-nums">
+            0{mobileIdx + 1} / 0{PILLARS_CONTENT.items.length}
+          </span>
         </div>
       </div>
     </section>

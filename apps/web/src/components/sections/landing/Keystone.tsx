@@ -1,30 +1,22 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { KEYSTONE_CONTENT } from "../../../content/landing";
 import type { ArtManifest } from "../../../lib/art-catalog";
-import { OrielMark } from "../../brand/OrielMark";
-import { Magnetic } from "../../motion/Magnetic";
-import { SplitLines } from "../../motion/SplitLines";
+import { scheduleGsapSetup } from "../../../lib/gsap-loader";
 import { useReducedMotion } from "../../motion/useReducedMotion";
 import { Art } from "../../ui/Art";
 import { Button } from "../../ui/Button";
 import { ArrowRightIcon } from "../../ui/Icons";
-
-gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export interface KeystoneProps {
   manifest: ArtManifest;
 }
 
 /**
- * S9 Keystone CTA (M-18):
- * Left: "Build on what you already own." + CTAs.
- * Right: Travertine Roman arch (A16) with painted hand lowering the gilded keystone (A15).
- * Scrubbed on scroll: keystone descends 30% into gap, arch settles 2px, gilt glint sweeps across.
+ * S9 Keystone CTA (revamp-v2 section 6):
+ * Tightened editorial composition with one primary CTA and the painted hand lowering
+ * the gilded keystone cleanly into the travertine arch wedge on scroll.
  */
 export function Keystone({ manifest }: KeystoneProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -33,128 +25,105 @@ export function Keystone({ manifest }: KeystoneProps) {
   const glintRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
 
-  useGSAP(
-    () => {
-      if (reduced || !sectionRef.current) return;
+  useEffect(() => {
+    if (reduced || !sectionRef.current || !handRef.current || !archRef.current) return;
 
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 80%",
-          end: "center 45%",
-          scrub: 0.7,
-        },
-      });
+    return scheduleGsapSetup(sectionRef.current, ({ gsap }) => {
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 78%",
+            end: "center 45%",
+            scrub: 0.45,
+          },
+        });
 
-      if (handRef.current) {
-        tl.fromTo(handRef.current, { yPercent: -28 }, { yPercent: 0, ease: "power2.out" }, 0);
-      }
-
-      if (archRef.current) {
-        tl.to(archRef.current, { y: 2, duration: 0.14, ease: "power2.out" }, 0.86);
-      }
-
-      if (glintRef.current) {
         tl.fromTo(
-          glintRef.current,
-          { xPercent: -120, opacity: 0 },
-          { xPercent: 140, opacity: 0.75, duration: 0.35, ease: "power1.inOut" },
-          0.72,
-        );
-      }
-    },
-    { scope: sectionRef, dependencies: [reduced] },
-  );
+          handRef.current,
+          { yPercent: -26, rotation: -3 },
+          { yPercent: 0, rotation: 0, ease: "none" },
+          0,
+        )
+          .to(archRef.current, { y: 2, duration: 0.14, ease: "power2.out" }, 0.86)
+          .to(archRef.current, { y: 0, duration: 0.14, ease: "power2.out" }, 0.96);
 
-  const hasArchArt = Boolean(manifest.A16);
-  const hasHandArt = Boolean(manifest.A15);
+        if (glintRef.current) {
+          tl.fromTo(
+            glintRef.current,
+            { xPercent: -120, opacity: 0 },
+            { xPercent: 140, opacity: 0.75, duration: 0.35, ease: "power1.inOut" },
+            0.8,
+          );
+        }
+      }, sectionRef);
+
+      return () => ctx.revert();
+    });
+  }, [reduced]);
 
   return (
     <section
       ref={sectionRef}
-      aria-labelledby="keystone-heading"
-      className="relative w-full overflow-hidden border-t border-hairline bg-paper pt-20 md:pt-28"
+      id="keystone"
+      aria-label="Open an Oriel account"
+      className="relative z-20 w-full overflow-hidden bg-paper pt-20 sm:pt-28 pb-0 border-t border-hairline"
     >
-      <div className="pad-x grid grid-cols-1 items-end gap-12 lg:grid-cols-12 lg:gap-8">
-        {/* Left copy */}
-        <div className="lg:col-span-6 pb-12 lg:pb-28">
-          <p className="font-roman text-[11px] tracking-[0.2em] text-gilt-600">
-            {KEYSTONE_CONTENT.eyebrow}
-          </p>
-
-          <div id="keystone-heading" className="mt-4">
-            <SplitLines
-              as="h2"
-              lines={KEYSTONE_CONTENT.titleLines}
-              className="font-display text-[length:var(--t-d1)] font-light text-ink"
-            />
-          </div>
-
-          <p className="mt-6 max-w-[44ch] text-[length:var(--t-body-l)] leading-relaxed text-ink-2">
+      <div className="pad-x grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-end">
+        {/* Left: tightened monumental CTA */}
+        <div className="lg:col-span-6 pb-10 lg:pb-24 space-y-6">
+          <h2
+            className="font-display text-ink max-w-[14ch]"
+            style={{ fontSize: "var(--t-section)" }}
+          >
+            <span className="block">{KEYSTONE_CONTENT.titleLines[0]}</span>
+            <span className="block">{KEYSTONE_CONTENT.titleLines[1]}</span>
+          </h2>
+          <p className="max-w-[38ch] text-[16px] sm:text-[18px] leading-[1.52] text-ink-2">
             {KEYSTONE_CONTENT.lead}
           </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3.5">
-            <Magnetic strength={10}>
-              <Button href={KEYSTONE_CONTENT.primaryCta.href} variant="primary" size="lg">
-                {KEYSTONE_CONTENT.primaryCta.label} <ArrowRightIcon size={16} />
-              </Button>
-            </Magnetic>
-            <Button href={KEYSTONE_CONTENT.secondaryCta.href} variant="ghost" size="lg">
-              {KEYSTONE_CONTENT.secondaryCta.label}
+          <div className="pt-2">
+            <Button variant="primary" size="lg" href={KEYSTONE_CONTENT.ctaHref}>
+              {KEYSTONE_CONTENT.ctaLabel}
+              <ArrowRightIcon size={14} />
             </Button>
           </div>
         </div>
 
-        {/* Right: Travertine arch + descending gilded keystone aligned precisely to the arch wedge gap */}
-        <div className="relative lg:col-span-6 flex items-end justify-center pt-28 sm:pt-36 lg:pt-40">
-          <div className="relative w-full max-w-[660px]">
-            {/* Descending keystone & oxblood-draped hand (A15) locked directly onto arch wedge center */}
+        {/* Right: Travertine arch + descending painted hand & keystone */}
+        <div className="lg:col-span-6 relative pt-24 sm:pt-28 lg:pt-32">
+          <div ref={archRef} className="relative mx-auto w-full max-w-[660px] will-change-transform">
+            {/* Descending hand aligned directly to the arch keystone slot */}
             <div
               ref={handRef}
-              className="pointer-events-none absolute -top-[33%] left-[56.8%] z-20 w-[26.5%] -translate-x-1/2 will-change-transform"
+              className="pointer-events-none absolute left-[56.8%] -top-[33%] z-10 w-[26.5%] -translate-x-1/2 will-change-transform"
             >
-              {hasHandArt ? (
-                <Art
-                  id="A15"
-                  manifest={manifest}
-                  sizes="(max-width: 1024px) 28vw, 16vw"
-                />
-              ) : (
-                <div className="flex flex-col items-center">
-                  <div className="h-16 w-[1.5px] bg-gradient-to-b from-transparent via-gilt-600/40 to-gilt-600" />
-                  <div
-                    className="gilt-surface relative flex h-24 w-24 items-center justify-center shadow-[var(--shadow-float)] border border-gilt-800/30"
-                    style={{ clipPath: "polygon(8% 0%, 92% 0%, 76% 100%, 24% 100%)" }}
-                  >
-                    <OrielMark size={34} tone="ink" />
-                  </div>
-                </div>
-              )}
+              <Art
+                id="A15"
+                manifest={manifest}
+                sizes="(min-width: 1024px) 180px, 32vw"
+                className="w-full"
+              />
             </div>
 
-            {/* Arch base (A16) */}
-            <div ref={archRef} className="relative z-10 w-full will-change-transform">
-              {hasArchArt ? (
-                <Art
-                  id="A16"
-                  manifest={manifest}
-                  sizes="(max-width: 1024px) 100vw, 48vw"
-                />
-              ) : (
-                <Art id="A16" manifest={manifest} />
-              )}
-
-              {/* Gilt glint sweep */}
+            {/* Travertine Roman arch */}
+            <div className="relative overflow-hidden">
+              <Art
+                id="A16"
+                manifest={manifest}
+                sizes="(min-width: 1024px) 660px, 95vw"
+                className="w-full"
+              />
+              {/* Specular gilt glint on seat */}
               <div
+                ref={glintRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 overflow-hidden"
-              >
-                <div
-                  ref={glintRef}
-                  className="h-full w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-gilt-50/75 to-transparent opacity-0 will-change-transform"
-                />
-              </div>
+                className="pointer-events-none absolute inset-0 opacity-0 mix-blend-screen"
+                style={{
+                  background:
+                    "linear-gradient(105deg, transparent 35%, rgba(246, 235, 200, 0.55) 50%, transparent 65%)",
+                }}
+              />
             </div>
           </div>
         </div>
