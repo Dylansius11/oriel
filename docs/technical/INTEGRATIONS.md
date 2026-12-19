@@ -141,6 +141,8 @@ Source check dates are in [Sources](#8-sources) (2026-12-18 unless specified). C
 3. **Verify:** an actual owner-authorized call lands and its on-chain action matches the intent; record the auth-entry support, number of owner prompts, and wrong-network/wrong-delegate controls. Stop on a mismatch, unsupported auth-entry signing, or expired authorization; no one-signature claim until a real result. Keep an original hash if confirmation is uncertain, not a second request for the same action.
 4. **Env:** `NEXT_PUBLIC_ORIEL_SDK_MODE`; manifest owns network/passphrase. **Evidence:** LB-05 and LD-12/13: extension/kit versions, roles' public addresses, observed prompt count, receipt and refusal stages; never wallet recovery material.
 
+**LD-11/12 SDK checks [I]:** From the root, run `pnpm --filter @oriel/sdk typecheck`, `pnpm --filter @oriel/sdk build`, and `pnpm --filter @oriel/sdk test`. Set `ORIEL_LIVE_TEST=1` to include the opt-in testnet read. Headless wallet tests mock the extension and do not prove CAP-71 signing.
+
 ### 3.11 Confirmed manifest and TypeScript bindings | Bagas
 
 **Manifest (`deployments/testnet.json`), LB-21/SH-04**

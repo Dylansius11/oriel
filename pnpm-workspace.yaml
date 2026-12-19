@@ -28,5 +28,13 @@ minimumReleaseAgeExclude:
   - '@typescript/typescript-win32-arm64@7.1.2'
   - '@typescript/typescript-win32-x64@7.1.2'
   - typescript@7.1.2
+  - lenis@1.3.32
 
 pmOnFail: warn
+
+# These transitive wallet dependencies are only used by optional kit integrations.
+allowBuilds:
+  '@reown/appkit': false
+  bufferutil: false
+  secp256k1: false
+  utf-8-validate: false

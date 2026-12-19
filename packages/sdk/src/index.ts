@@ -1,13 +1,35 @@
-import { z } from "zod";
-
-const manifestHeader = z.object({
-  schemaVersion: z
-    .string()
-    .regex(/^1(?:\.|$)/, "Expected schema major version 1"),
-  network: z.literal("testnet"),
-  protocol: z.literal(30),
-});
-
-export function loadManifest(input: unknown) {
-  return manifestHeader.parse(input);
-}
+export { deriveOrielAddress } from "./address.js";
+export { formatAmount7, formatBps, formatNav7, parseAmount7 } from "./amounts.js";
+export { createOrielClient, type FixtureClient, type FixtureClientOptions, type TestnetClientOptions } from "./client.js";
+export type {
+  AccountView,
+  Amount7,
+  AssetId,
+  BasisPoints,
+  CloseReason,
+  ContractAddress,
+  Health,
+  LedgerSeconds,
+  Loan,
+  LoanId,
+  Mode,
+  Nav7,
+  NavReading,
+  OrielSdk,
+  OwnerAddress,
+  Pool,
+  Position,
+  PositionStatus,
+  Result,
+  WalletSession,
+} from "./domain.js";
+export { loadManifest, type DeploymentManifest } from "./manifest.js";
+export {
+  type ContractName,
+  decodeRefusal,
+  decodeSimulationRefusal,
+  type KnownRefusal,
+  type Refusal,
+  type SimulationDiagnostics,
+  type UnknownRefusal,
+} from "./refusals.js";

@@ -7,14 +7,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./fixtures": {
+      "types": "./dist/fixtures.d.ts",
+      "import": "./dist/fixtures.js"
+    },
+    "./wallet": {
+      "types": "./dist/wallet.d.ts",
+      "import": "./dist/wallet.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "lint": "biome lint src test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@stellar/freighter-api": "6.0.0",
     "@stellar/stellar-sdk": "17.5.0",
     "zod": "4.6.7"
   },
