@@ -8,7 +8,9 @@ import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { useAppSession } from "../../lib/data/app-state";
 import { DATA_PROVENANCE } from "../../lib/data/client";
+import { useOrielNav, useOrielPool } from "../../lib/data/hooks";
 import { useWallet } from "../../lib/data/wallet-context";
+import { formatBps, formatNav } from "../../lib/format";
 import { AccountCapsule } from "../app/AccountCapsule";
 import { Logo } from "../brand/Logo";
 import { Tooltip } from "../ui/Tooltip";
@@ -39,7 +41,7 @@ const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
     label: "Vault",
     match: (p) => p === "/app",
     icon: (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.45">
         <rect x="2.5" y="3" width="13" height="12" rx="1.5" />
         <circle cx="9" cy="9" r="2.6" />
       </svg>
@@ -50,7 +52,7 @@ const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
     label: "Borrow",
     match: (p) => p.startsWith("/app/borrow"),
     icon: (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.45">
         <path d="M3 12.5L13.5 4.5M13.5 4.5H7M13.5 4.5V11" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M3 15H15" strokeLinecap="round" />
       </svg>
@@ -61,7 +63,7 @@ const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
     label: "Earn",
     match: (p) => p.startsWith("/app/earn"),
     icon: (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.45">
         <path d="M3 13.5L7.2 9.5L10.4 11.8L15 5.5" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx="15" cy="5.5" r="1.4" fill="currentColor" />
       </svg>
@@ -72,7 +74,7 @@ const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
     label: "Proof",
     match: (p) => p.startsWith("/app/proof"),
     icon: (
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.45">
         <path d="M4 3H14V15H4V3Z" />
         <path d="M6.5 7H11.5M6.5 10H11.5M6.5 12.6H9.5" strokeLinecap="round" />
       </svg>
@@ -86,18 +88,19 @@ export interface AppFrameProps {
 }
 
 /**
- * Vault App Shell (revamp-v2 section 7.2):
- * - No sidebar, no top ribbons, no header plates, no standalone Testnet badge.
- * - Desktop & tablet: floating top capsule (same family as landing nav) with compact mark,
- *   4 destinations + sliding ink highlight, honest "Demo data" chip with tooltip,
- *   Cmd+K palette button, and Account capsule.
- * - Mobile (<768px): slim top bar + floating bottom 4-destination capsule (56px, safe-area aware).
- * - Desktop floating "Demo console" operator trigger bottom-right.
+ * Full-Bleed Institutional Workstation Shell:
+ * - Zero dead horizontal gutters: top command bar and workspace run edge-to-edge on 1440px and 1920px.
+ * - Sticky top desk bar pairs compact 12-dot mark, 4 desk tabs with smooth sliding highlight,
+ *   live protocol telemetry (Active Beat, Issuer NAV, Borrow APR), honest "Demo data" provenance chip,
+ *   Cmd+K palette trigger, and AccountCapsule.
+ * - Mobile (<768px): slim sticky top bar + safe-area 56px floating bottom navigation capsule.
  */
 export function AppFrame({ manifest, children }: AppFrameProps) {
   const pathname = usePathname() ?? "/app";
-  const { openPalette, openConsole, consoleOpen, paletteOpen } = useAppSession();
+  const { activeBeat, openPalette, openConsole, consoleOpen, paletteOpen } = useAppSession();
   const { modalOpen } = useWallet();
+  const { data: navData } = useOrielNav(activeBeat);
+  const { data: poolData } = useOrielPool(activeBeat);
 
   const navRef = useRef<HTMLElement | null>(null);
   const pillRef = useRef<HTMLSpanElement | null>(null);
@@ -130,6 +133,9 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
     return () => window.removeEventListener("resize", onResize);
   }, [targetIdx, syncPill]);
 
+  const navText = navData ? `$${formatNav(navData.price)}` : "$1.0000";
+  const aprText = poolData ? formatBps(poolData.aprBps) : "5.00%";
+
   return (
     <div className="min-h-[100dvh] w-full bg-paper text-ink flex flex-col">
       <a
@@ -139,15 +145,16 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         Skip to content
       </a>
 
-      {/* Desktop & Tablet floating top capsule */}
-      <header className="hidden md:flex pointer-events-none fixed inset-x-0 top-4 z-40 justify-center px-5">
-        <div className="pointer-events-auto flex h-14 w-full max-w-[1160px] items-center justify-between gap-3 rounded-[var(--r-pill)] border border-hairline bg-paper/88 px-3.5 backdrop-blur-[10px] shadow-[var(--shadow-capsule)] capsule-surface">
-          {/* Left: compact mark + Oriel -> home */}
-          <div className="pl-1.5 shrink-0">
+      {/* Desktop & Tablet: Full-bleed edge-to-edge institutional command bar */}
+      <header className="hidden md:flex sticky top-0 z-40 h-14 w-full items-center justify-between gap-4 border-b border-hairline bg-paper/94 px-5 lg:px-7 backdrop-blur-[10px] capsule-surface">
+        {/* Left: Brand mark + hairline rule + 4 desk tabs */}
+        <div className="flex items-center gap-5 min-w-0">
+          <div className="shrink-0">
             <Logo href="/" size={24} optical="compact" tone="ink" wordmarkSize="md" />
           </div>
 
-          {/* Center: 4 destinations with smooth sliding highlight */}
+          <span aria-hidden="true" className="h-5 w-px bg-hairline shrink-0" />
+
           <nav
             ref={navRef}
             aria-label="Vault navigation"
@@ -157,7 +164,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
             <span
               ref={pillRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[var(--r-pill)] bg-ink/[0.08] transition-[transform,width,opacity] duration-250 ease-[var(--ease-out)]"
+              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0 rounded-[var(--r-xs)] bg-ink/[0.08] transition-[transform,width,opacity] duration-250 ease-[var(--ease-out)]"
               style={{ opacity: 0, width: 0 }}
             />
 
@@ -174,48 +181,75 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onFocus={() => setHoveredIdx(idx)}
                   className={cn(
-                    "relative z-10 inline-flex h-9 items-center rounded-[var(--r-pill)] px-4 font-mono text-[11px] font-medium uppercase tracking-[0.08em] transition-colors duration-150",
+                    "relative z-10 inline-flex h-9 items-center gap-2 px-3.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] transition-colors duration-150",
                     isActive ? "text-ink" : "text-ink-2 hover:text-ink",
                   )}
                 >
-                  {dest.label}
+                  <span className={cn("opacity-70", isActive && "opacity-100 text-gilt-600")}>
+                    {dest.icon}
+                  </span>
+                  <span>{dest.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2 -bottom-[11px] h-[2px] bg-ink"
+                    />
+                  )}
                 </Link>
               );
             })}
           </nav>
+        </div>
 
-          {/* Right: Demo data chip (fixture mode only), Cmd+K button, Account capsule */}
-          <div className="flex items-center gap-2 shrink-0">
-            {DATA_PROVENANCE.mode === "fixture" && (
-              <Tooltip content={DATA_PROVENANCE.tooltipText} side="bottom">
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-pill)] border border-sim/30 bg-sim-fill/75 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-sim select-none">
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full border border-dashed border-sim"
-                  />
-                  <span>{DATA_PROVENANCE.chipLabel}</span>
-                </span>
-              </Tooltip>
-            )}
+        {/* Right: Live telemetry strip (opens Demo Console), Demo data chip, Cmd+K, Account */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => openConsole("story")}
+            title="Open Demo Console (Story, Issuer NAV, Keeper)"
+            className="inline-flex h-9 items-center gap-2.5 border border-hairline bg-vellum px-3 font-mono text-[10.5px] uppercase tracking-[0.07em] text-ink-2 transition-colors hover:border-ink hover:text-ink tabular-nums cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-gilt-600" />
+              <span>{activeBeat}</span>
+            </span>
+            <span aria-hidden="true" className="hidden xl:inline h-3 w-px bg-hairline" />
+            <span className="hidden xl:inline">NAV {navText}</span>
+            <span aria-hidden="true" className="hidden xl:inline h-3 w-px bg-hairline" />
+            <span className="hidden xl:inline">APR {aprText}</span>
+            <span aria-hidden="true" className="h-3 w-px bg-hairline" />
+            <span className="text-ink">Demo console</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={openPalette}
-              aria-label="Open command palette"
-              className="inline-flex h-9 items-center gap-2 rounded-[var(--r-pill)] border border-hairline bg-vellum/80 px-3 font-mono text-[11px] uppercase tracking-[0.06em] text-muted transition-colors hover:border-ink/45 hover:text-ink active:scale-[0.97] cursor-pointer"
-            >
-              <span className="hidden lg:inline">Search</span>
-              <kbd className="font-mono text-[10px] text-ink">⌘K</kbd>
-            </button>
+          {DATA_PROVENANCE.mode === "fixture" && (
+            <Tooltip content={DATA_PROVENANCE.tooltipText} side="bottom">
+              <span className="inline-flex h-9 items-center gap-1.5 border border-sim/30 bg-sim-fill/75 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-sim select-none">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 rounded-full border border-dashed border-sim"
+                />
+                <span>{DATA_PROVENANCE.chipLabel}</span>
+              </span>
+            </Tooltip>
+          )}
 
-            <AccountCapsule />
-          </div>
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label="Open command palette"
+            className="inline-flex h-9 items-center gap-2 border border-hairline bg-vellum px-3 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted transition-colors hover:border-ink/45 hover:text-ink active:scale-[0.97] cursor-pointer"
+          >
+            <span className="hidden lg:inline">Command</span>
+            <kbd className="font-mono text-[10px] text-ink">⌘K</kbd>
+          </button>
+
+          <AccountCapsule />
         </div>
       </header>
 
-      {/* Mobile slim top bar */}
+      {/* Mobile slim sticky top bar */}
       <header
-        className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-hairline bg-paper/92 px-4 backdrop-blur-[10px] capsule-surface"
+        className="md:hidden sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-hairline bg-paper/94 px-4 backdrop-blur-[10px] capsule-surface"
         style={{
           paddingTop: "max(10px, env(safe-area-inset-top))",
           paddingBottom: "10px",
@@ -224,7 +258,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         <div className="flex items-center gap-2.5 min-w-0">
           <Logo href="/" size={22} optical="compact" tone="ink" wordmarkSize="sm" />
           {DATA_PROVENANCE.mode === "fixture" && (
-            <span className="rounded-[var(--r-pill)] border border-sim/30 bg-sim-fill/80 px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.07em] text-sim">
+            <span className="border border-sim/30 bg-sim-fill/80 px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.07em] text-sim">
               Demo
             </span>
           )}
@@ -232,9 +266,18 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            onClick={() => openConsole("story")}
+            aria-label="Open Demo console"
+            className="inline-flex h-9 items-center gap-1.5 border border-hairline bg-vellum px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-ink active:scale-[0.97]"
+          >
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-gilt-600" />
+            <span>{activeBeat}</span>
+          </button>
+          <button
+            type="button"
             onClick={openPalette}
             aria-label="Open command palette"
-            className="inline-flex size-9 items-center justify-center rounded-[var(--r-pill)] border border-hairline bg-vellum font-mono text-[10px] text-ink active:scale-[0.97]"
+            className="inline-flex size-9 items-center justify-center border border-hairline bg-vellum font-mono text-[10px] text-ink active:scale-[0.97]"
           >
             ⌘K
           </button>
@@ -242,11 +285,8 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         </div>
       </header>
 
-      {/* Edge-to-edge main workspace (fluid padding, never boxed with dead gutters) */}
-      <main
-        id="vault-main"
-        className="flex-1 w-full pad-x pt-6 pb-28 md:pt-28 md:pb-24"
-      >
+      {/* Edge-to-edge full-bleed workstation canvas (zero boxed horizontal gutters) */}
+      <main id="vault-main" className="flex-1 w-full bg-paper pb-28 md:pb-16">
         {children}
       </main>
 
@@ -256,8 +296,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         className="md:hidden fixed inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
         style={{ bottom: "max(12px, env(safe-area-inset-bottom))" }}
       >
-        <div className="pointer-events-auto relative grid h-14 w-full max-w-[380px] grid-cols-4 items-center rounded-[var(--r-pill)] border border-hairline bg-paper/92 p-1 backdrop-blur-[10px] shadow-[var(--shadow-capsule)] capsule-surface">
-          {/* Smooth sliding ink active indicator */}
+        <div className="pointer-events-auto relative grid h-14 w-full max-w-[380px] grid-cols-4 items-center rounded-[var(--r-pill)] border border-hairline bg-paper/94 p-1 backdrop-blur-[10px] shadow-[var(--shadow-capsule)] capsule-surface">
           <span
             aria-hidden="true"
             className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] rounded-[var(--r-pill)] bg-ink transition-transform duration-250 ease-[var(--ease-out)]"
@@ -285,18 +324,6 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
           })}
         </div>
       </nav>
-
-      {/* Desktop floating Demo Console trigger (bottom-right, tucked cleanly clear of main grid) */}
-      {!consoleOpen && (
-        <button
-          type="button"
-          onClick={() => openConsole("story")}
-          className="hidden md:inline-flex fixed right-5 bottom-4 z-30 min-h-10 items-center gap-2 rounded-[var(--r-pill)] border border-ink bg-ink px-3.5 py-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] text-bone shadow-[var(--shadow-capsule)] transition-[transform,background-color,border-color] duration-150 hover:bg-basalt-2 hover:border-gilt-400/70 active:scale-[0.97] cursor-pointer"
-        >
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-gilt-200" />
-          <span>Demo console</span>
-        </button>
-      )}
 
       {modalOpen && <ConnectModal manifest={manifest} />}
       {paletteOpen && <CommandPalette />}

@@ -252,12 +252,12 @@ export function ProofTables() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] space-y-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-5">
+    <div className="w-full">
+      {/* Full-bleed Header Strip */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 py-5">
         <div>
-          <span className="font-mono-label text-muted">ON-CHAIN VERIFICATION</span>
-          <h1 className="mt-1.5 font-display text-[clamp(36px,4vw,58px)] leading-[1.02] text-ink">
+          <span className="font-mono-label text-muted">ON-CHAIN AUDIT &amp; VERIFICATION DESK</span>
+          <h1 className="mt-1 font-display text-[clamp(32px,3.2vw,48px)] leading-[1.03] text-ink">
             Every claim, with its receipt.
           </h1>
         </div>
@@ -268,11 +268,66 @@ export function ProofTables() {
         />
       </div>
 
-      {/* Section 1: Bank-draft receipt slips (12 beats) */}
-      <section id="receipts" aria-label="Testnet demo receipts" className="space-y-5">
+      {/* Full-bleed 4-Column Audit Telemetry Strip */}
+      <section
+        aria-label="Verification summary"
+        className="grid grid-cols-2 lg:grid-cols-4 border-b border-hairline bg-vellum divide-y lg:divide-y-0 sm:divide-x divide-hairline"
+      >
+        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+            Verified demo beats
+          </span>
+          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+            12 Beats
+          </span>
+          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+            Run {scenario.runId}
+          </span>
+        </div>
+        <div className="px-4 sm:px-5 lg:px-7 py-4">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+            Landed on Stellar testnet
+          </span>
+          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+            9 Transactions
+          </span>
+          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+            Ledgers 6316881 to 6316902
+          </span>
+        </div>
+        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+            Enforced refusal guards
+          </span>
+          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-oxblood tabular-nums">
+            3 Refusals
+          </span>
+          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+            #100 . #300 . #401 verified
+          </span>
+        </div>
+        <div className="px-4 sm:px-5 lg:px-7 py-4">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+            Atomic settlement bad debt
+          </span>
+          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ok tabular-nums">
+            0.00 USDC
+          </span>
+          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+            40,177.45 ORSH returned to Alice
+          </span>
+        </div>
+      </section>
+
+      {/* Section 1: Full-width Bank-draft receipt slips (12 beats) */}
+      <section
+        id="receipts"
+        aria-label="Testnet demo receipts"
+        className="border-b border-hairline px-5 lg:px-7 py-8 space-y-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-display text-[30px] text-ink">Demo run receipts (B01 to B10)</h2>
-          <div className="inline-flex border border-hairline bg-vellum p-1" role="tablist">
+          <h2 className="font-display text-[28px] text-ink">Demo run receipts (B01 to B10)</h2>
+          <div className="inline-flex border border-hairline bg-vellum p-0.5" role="tablist">
             {(
               [
                 { id: "all", label: "All 12" },
@@ -297,17 +352,21 @@ export function ProofTables() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
           {filteredSlips.map((slip) => (
             <BankDraftSlip key={slip.beatId} slip={slip} className="h-full" />
           ))}
         </div>
       </section>
 
-      {/* Section 2: Deployed Contracts on Stellar Testnet */}
-      <section id="contracts" aria-label="Deployed contracts" className="space-y-4">
+      {/* Section 2: Full-width Deployed Contracts on Stellar Testnet */}
+      <section
+        id="contracts"
+        aria-label="Deployed contracts"
+        className="border-b border-hairline px-5 lg:px-7 py-8 space-y-4"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-[30px] text-ink">Deployed testnet contracts</h2>
+          <h2 className="font-display text-[28px] text-ink">Deployed testnet contracts</h2>
           <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
             STELLAR PROTOCOL 30 . SCHEMA 1.0.0
           </span>
@@ -371,10 +430,14 @@ export function ProofTables() {
         </RegistrationFrame>
       </section>
 
-      {/* Section 3: Canonical Real vs Simulated honesty table */}
-      <section id="honesty" aria-label="Real versus simulated boundaries" className="space-y-4">
+      {/* Section 3: Full-width Canonical Real vs Simulated honesty table */}
+      <section
+        id="honesty"
+        aria-label="Real versus simulated boundaries"
+        className="px-5 lg:px-7 py-8 space-y-4"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-[30px] text-ink">Real vs. simulated</h2>
+          <h2 className="font-display text-[28px] text-ink">Real vs. simulated</h2>
           <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
             IDENTICAL TO PRD SECTION 13.1
           </span>

@@ -65,15 +65,20 @@ export function AppSessionProvider({
     setRecentCommands((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 4));
   }, []);
 
-  // Honor ?console=story|issuer|keeper without blocking SSR static prerendering
+  // Honor ?console=story|issuer|keeper and ?state=at-risk|foreclosable|foreclosed|empty
+  // without blocking SSR static prerendering
   useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get(
-      "console",
-    ) as DemoConsoleTab | null;
-    if (param === "story" || param === "issuer" || param === "keeper") {
-      setConsoleTab(param);
+    const params = new URLSearchParams(window.location.search);
+    const consoleParam = params.get("console") as DemoConsoleTab | null;
+    if (consoleParam === "story" || consoleParam === "issuer" || consoleParam === "keeper") {
+      setConsoleTab(consoleParam);
       setConsoleOpen(true);
     }
+    const stateParam = params.get("state");
+    if (stateParam === "at-risk") setActiveBeat("B06");
+    else if (stateParam === "foreclosable") setActiveBeat("B08");
+    else if (stateParam === "foreclosed") setActiveBeat("B09");
+    else if (stateParam === "empty") setActiveBeat("B02b");
   }, []);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette
