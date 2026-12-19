@@ -202,7 +202,7 @@ The receipts as bank-draft slips (shared component with landing S8), the Real ve
 
 ## 9. Demo server routes (contract shared with the SDK lane)
 
-Owned by the backend lane (`apps/web/app/api/demo/**`, `apps/web/src/server/**`, typed client in `@oriel/sdk/demo`). All routes refuse unless `ORIEL_NETWORK=testnet` and `ORIEL_DEMO_MODE=1`; mutating routes also require the header `x-oriel-operator` to equal `ORIEL_OPERATOR_TOKEN` (timing-safe compare). No secret or secret-derived value reaches the client bundle.
+Owned by the backend lane (`apps/web/app/api/demo/**`, `apps/web/src/server/**`, typed client in `@oriel/sdk/demo`). All routes refuse unless `ORIEL_NETWORK=testnet` and `ORIEL_DEMO_MODE=1`; mutating routes also require the header `x-oriel-operator` to equal `ORIEL_DEMO_OPERATOR_TOKEN` (the name `scripts/export-demo-env.ps1` writes; run it with `-OutPath apps/web/.env.local`), compared timing-safe. No secret or secret-derived value reaches the client bundle.
 
 | Method and path | Body | Success | Refusal or disabled |
 | --- | --- | --- | --- |
