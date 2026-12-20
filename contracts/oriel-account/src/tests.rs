@@ -799,6 +799,655 @@ fn tier1_passkey_validation_and_guardian_queue_delay() {
     );
 }
 
+#[contract]
+pub struct OverchargingMarket;
+
+#[contractimpl]
+impl OverchargingMarket {
+    pub fn loan_debt(_env: Env, _loan_id: u64) -> i128 {
+        100_0000000
+    }
+
+    pub fn repay_by_account(
+        env: Env,
+        _loan_id: u64,
+        payer: Address,
+        amount: i128,
+    ) -> crate::types::AccountRepayment {
+        // Attempt to pull amount + 1 stroop (mismatches authorize_as_current_contract!)
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        let self_addr = env.current_contract_address();
+        TokenClient::new(&env, &stable).transfer(&payer, &self_addr, &(amount + 1));
+        crate::types::AccountRepayment {
+            paid: amount + 1,
+            debt_remaining: 0,
+            closed: true,
+            loan_account: payer,
+            asset: stable,
+            released_pledge: 0,
+        }
+    }
+
+    pub fn set_stable(env: Env, stable: Address) {
+        env.storage().instance().set(&0u32, &stable);
+    }
+}
+
+fn set_source_auth(env: &Env, signer_g: &Address, acct_addr: &Address, call: &OwnerCall) {
+    let sc: ScAddress = signer_g.try_into().unwrap();
+    let ScAddress::Account(acct_id) = sc else {
+        panic!("expected classic G-address");
+    };
+    let contract_sc: ScAddress = acct_addr.try_into().unwrap();
+    let arg_val: soroban_sdk::Val = call.clone().into_val(env);
+    let arg_sc: ScVal = ScVal::try_from_val(env, &arg_val).unwrap();
+    let entry = SorobanAuthorizationEntry {
+        credentials: SorobanCredentials::SourceAccount,
+        root_invocation: SorobanAuthorizedInvocation {
+            function: SorobanAuthorizedFunction::ContractFn(InvokeContractArgs {
+                contract_address: contract_sc,
+                function_name: StringM::try_from("owner_call").unwrap().into(),
+                args: VecM::try_from(std::vec![arg_sc]).unwrap(),
+            }),
+            sub_invocations: VecM::default(),
+        },
+    };
+    env.host().set_source_account(acct_id).unwrap();
+    env.set_auths(&[entry]);
+}
+
+fn call_as_owner(
+    env: &Env,
+    acct: &OrielAccountClient<'_>,
+    owner: &Address,
+    call: &OwnerCall,
+) -> soroban_sdk::Val {
+    set_source_auth(env, owner, &acct.address, call);
+    acct.owner_call(call)
+}
+
+fn try_call_as_owner(
+    env: &Env,
+    acct: &OrielAccountClient<'_>,
+    signer: &Address,
+    call: &OwnerCall,
+) -> Result<
+    Result<soroban_sdk::Val, soroban_sdk::ConversionError>,
+    Result<AccountError, soroban_sdk::InvokeError>,
+> {
+    set_source_auth(env, signer, &acct.address, call);
+    acct.try_owner_call(call)
+}
+
+#[contract]
+pub struct RealisticMarket;
+
+#[contractimpl]
+impl RealisticMarket {
+    pub fn init(env: Env, stable: Address, fund: Address) {
+        env.storage().instance().set(&0u32, &stable);
+        env.storage().instance().set(&1u32, &fund);
+        env.storage().instance().set(&2u32, &0i128); // debt
+        env.storage().instance().set(&3u32, &0i128); // pledged
+    }
+
+    pub fn set_strategy(env: Env, strat: Address, ok: bool) {
+        env.storage().persistent().set(&strat, &ok);
+    }
+
+    pub fn strategy_allowed(env: Env, strat: Address) -> bool {
+        env.storage().persistent().get(&strat).unwrap_or(false)
+    }
+
+    pub fn open_loan_by_account(
+        env: Env,
+        account: Address,
+        _asset: Address,
+        pledge: i128,
+        draw: i128,
+    ) -> u64 {
+        account.require_auth();
+        let self_addr = env.current_contract_address();
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&self_addr, &account, &draw);
+        env.storage().instance().set(&2u32, &(draw + 2_500_0000000));
+        env.storage().instance().set(&3u32, &pledge);
+        env.storage().instance().set(&4u32, &account);
+        1
+    }
+
+    pub fn borrow_more(env: Env, _loan_id: u64, draw: i128) -> i128 {
+        let acct: Address = env.storage().instance().get(&4u32).unwrap();
+        acct.require_auth();
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&env.current_contract_address(), &acct, &draw);
+        let debt: i128 = env.storage().instance().get(&2u32).unwrap();
+        let next = debt + draw;
+        env.storage().instance().set(&2u32, &next);
+        next
+    }
+
+    pub fn add_collateral_by_account(env: Env, _loan_id: u64, amount: i128) -> (Address, i128) {
+        let acct: Address = env.storage().instance().get(&4u32).unwrap();
+        acct.require_auth();
+        let fund: Address = env.storage().instance().get(&1u32).unwrap();
+        let p: i128 = env.storage().instance().get(&3u32).unwrap();
+        let next = p + amount;
+        env.storage().instance().set(&3u32, &next);
+        (fund, next)
+    }
+
+    pub fn release_collateral_by_account(env: Env, _loan_id: u64, amount: i128) -> (Address, i128) {
+        let acct: Address = env.storage().instance().get(&4u32).unwrap();
+        acct.require_auth();
+        let fund: Address = env.storage().instance().get(&1u32).unwrap();
+        let p: i128 = env.storage().instance().get(&3u32).unwrap();
+        let next = p - amount;
+        env.storage().instance().set(&3u32, &next);
+        (fund, next)
+    }
+
+    pub fn loan_debt(env: Env, _loan_id: u64) -> i128 {
+        env.storage().instance().get(&2u32).unwrap_or(0)
+    }
+
+    pub fn repay_by_account(
+        env: Env,
+        _loan_id: u64,
+        payer: Address,
+        amount: i128,
+    ) -> crate::types::AccountRepayment {
+        payer.require_auth();
+        let debt: i128 = env.storage().instance().get(&2u32).unwrap();
+        let paid = amount.min(debt);
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&payer, &env.current_contract_address(), &paid);
+        let rem = debt - paid;
+        env.storage().instance().set(&2u32, &rem);
+        let acct: Address = env.storage().instance().get(&4u32).unwrap();
+        let fund: Address = env.storage().instance().get(&1u32).unwrap();
+        let released = if rem == 0 {
+            let p: i128 = env.storage().instance().get(&3u32).unwrap();
+            env.storage().instance().set(&3u32, &0i128);
+            p
+        } else {
+            0
+        };
+        crate::types::AccountRepayment {
+            paid,
+            debt_remaining: rem,
+            closed: rem == 0,
+            loan_account: acct,
+            asset: fund,
+            released_pledge: released,
+        }
+    }
+
+    pub fn repay_and_close_by_account(
+        env: Env,
+        _loan_id: u64,
+        payer: Address,
+        max_amount: i128,
+    ) -> crate::types::AccountRepayment {
+        payer.require_auth();
+        let debt: i128 = env.storage().instance().get(&2u32).unwrap();
+        assert!(debt <= max_amount);
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&payer, &env.current_contract_address(), &debt);
+        env.storage().instance().set(&2u32, &0i128);
+        let p: i128 = env.storage().instance().get(&3u32).unwrap();
+        let acct: Address = env.storage().instance().get(&4u32).unwrap();
+        let fund: Address = env.storage().instance().get(&1u32).unwrap();
+        env.storage().instance().set(&3u32, &0i128);
+        crate::types::AccountRepayment {
+            paid: debt,
+            debt_remaining: 0,
+            closed: true,
+            loan_account: acct,
+            asset: fund,
+            released_pledge: p,
+        }
+    }
+}
+
+#[contract]
+pub struct RealisticStrategy;
+
+#[contractimpl]
+impl RealisticStrategy {
+    pub fn init(env: Env, stable: Address) {
+        env.storage().instance().set(&0u32, &stable);
+    }
+
+    pub fn deposit_by_account(env: Env, account: Address, amount: i128) -> i128 {
+        account.require_auth();
+        let self_addr = env.current_contract_address();
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&account, &self_addr, &amount);
+        amount
+    }
+
+    pub fn withdraw_by_account(env: Env, account: Address, amount: i128) -> (i128, bool) {
+        account.require_auth();
+        let self_addr = env.current_contract_address();
+        let stable: Address = env.storage().instance().get(&0u32).unwrap();
+        TokenClient::new(&env, &stable).transfer(&self_addr, &account, &amount);
+        (amount, true)
+    }
+}
+
+#[test]
+fn owner_call_real_auth_refusal_matrix_and_control_plane() {
+    let env = Env::default();
+    env.ledger().set_timestamp(10_000);
+
+    let owner = Address::from_str(&env, ALICE_G);
+    let attacker = Address::from_str(&env, HELPER_G);
+    let issuer = Address::generate(&env);
+
+    let fund = env.register(MockFundSac, ());
+    let stable_sac_reg = env.register_stellar_asset_contract_v2(issuer.clone());
+    let stable = stable_sac_reg.address();
+    let market = env.register(RealisticMarket, ());
+    RealisticMarketClient::new(&env, &market).init(&stable, &fund);
+    let strat = env.register(RealisticStrategy, ());
+    RealisticStrategyClient::new(&env, &strat).init(&stable);
+    RealisticMarketClient::new(&env, &market).set_strategy(&strat, &true);
+
+    let account = env.register(
+        OrielAccount,
+        (owner.clone(), market.clone(), stable.clone()),
+    );
+    let acct = OrielAccountClient::new(&env, &account);
+
+    {
+        let mf = MockFundSacClient::new(&env, &fund);
+        let stable_sac = StellarAssetClient::new(&env, &stable);
+        mf.set_authorized(&account, &true);
+        mf.set_authorized(&owner, &true);
+        mf.set_authorized(&attacker, &true);
+        mf.mint(&account, &1_500_000_0000000);
+        stable_sac.mock_all_auths().mint(&account, &500_000_0000000);
+        stable_sac
+            .mock_all_auths()
+            .mint(&market, &2_000_000_0000000);
+    }
+    env.set_auths(&[]);
+
+    // 1. Wrong caller (attacker signs instead of owner) -> rejected by host auth
+    let move_call = OwnerCall::TransferAsset(fund.clone(), attacker.clone(), 100_0000000);
+    assert!(try_call_as_owner(&env, &acct, &attacker, &move_call).is_err());
+
+    // 2. Unpledged TransferAsset(ORSH) succeeds with ONLY owner auth
+    let unpledged_move = OwnerCall::TransferAsset(fund.clone(), owner.clone(), 100_000_0000000);
+    call_as_owner(&env, &acct, &owner, &unpledged_move);
+    assert_eq!(
+        TokenClient::new(&env, &fund).balance(&owner),
+        100_000_0000000
+    );
+    assert_eq!(
+        TokenClient::new(&env, &fund).balance(&account),
+        1_400_000_0000000
+    );
+
+    // 3. ApproveAsset(ORSH) refused even without lien (#102 ApprovalDisabled)
+    let bad_approve = OwnerCall::ApproveAsset(fund.clone(), attacker.clone(), 100, 1000);
+    assert_eq!(
+        try_call_as_owner(&env, &acct, &owner, &bad_approve)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::ApprovalDisabled
+    );
+
+    // 4. ApproveAsset(USDC) succeeds when unprotected, revoking to 0 works
+    let ok_approve = OwnerCall::ApproveAsset(stable.clone(), market.clone(), 10_000_0000000, 1000);
+    call_as_owner(&env, &acct, &owner, &ok_approve);
+    assert_eq!(
+        TokenClient::new(&env, &stable).allowance(&account, &market),
+        10_000_0000000
+    );
+    call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::ApproveAsset(stable.clone(), market.clone(), 0, 1000),
+    );
+
+    // 5. Control-plane works BEFORE lien (Autopilot 200k buffer + Strategy cap 100k)
+    let policy = RescuePolicy {
+        helper: attacker.clone(),
+        enabled: true,
+        warning_bps: 8_700,
+        buffer: 200_000_0000000,
+        per_call: 50_000_0000000,
+        daily_cap: 100_000_0000000,
+        day_spent: 0,
+        day_index: 0,
+    };
+    call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::SetAutopilotPolicy(policy.clone()),
+    );
+    call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::SetStrategyCap(strat.clone(), 100_000_0000000, 100_000_0000000),
+    );
+
+    // StrategyDeposit + StrategyWithdraw via owner_call with REAL nested authorize_as_current_contract!
+    let minted_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::StrategyDeposit(strat.clone(), 100_000_0000000),
+    );
+    assert_eq!(
+        i128::try_from_val(&env, &minted_val).unwrap(),
+        100_000_0000000
+    );
+    let wdr_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::StrategyWithdraw(strat.clone(), 100_000_0000000),
+    );
+    assert_eq!(i128::try_from_val(&env, &wdr_val).unwrap(), 100_000_0000000);
+
+    // Protected floor enforced on TransferAsset(USDC) & ApproveAsset(USDC, >0)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::TransferAsset(stable.clone(), attacker.clone(), 300_000_0000001)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::ProtectedBalance
+    );
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::ApproveAsset(stable.clone(), attacker.clone(), 1, 1000)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::ApprovalDisabled
+    );
+    let recipient = Address::generate(&env);
+    let sent_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::SendStable(recipient.clone(), 100_000_0000000),
+    );
+    assert_eq!(
+        i128::try_from_val(&env, &sent_val).unwrap(),
+        100_000_0000000
+    );
+    assert_eq!(
+        TokenClient::new(&env, &stable).balance(&recipient),
+        100_000_0000000
+    );
+
+    // 6. Full market lifecycle via owner_call (ONLY owner signs — ZERO mock_all_auths!)
+    let lid_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::OpenLoan(fund.clone(), 1_200_000_0000000, 900_000_0000000),
+    );
+    let loan_id = u64::try_from_val(&env, &lid_val).unwrap();
+    assert_eq!(loan_id, 1);
+
+    // Refusal matrix under active lien (real error codes):
+    // a) TransferAsset(ORSH) -> LienActive (#100)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::TransferAsset(fund.clone(), attacker.clone(), 1)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::LienActive
+    );
+    // b) ApproveAsset(ORSH) -> LienActive (#100)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::ApproveAsset(fund.clone(), attacker.clone(), 1, 1000)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::LienActive
+    );
+    // c) Control-plane changes under lien -> AccountLocked (#101)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::SetAutopilotPolicy(RescuePolicy {
+                enabled: false,
+                buffer: 0,
+                ..policy
+            })
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::AccountLocked
+    );
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::SetPasskey(PasskeyConfig {
+                public_key: BytesN::from_array(&env, &[0x04; 65]),
+                rp_id_hash: BytesN::from_array(&env, &[0xAA; 32]),
+            })
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::AccountLocked
+    );
+    assert_eq!(
+        try_call_as_owner(&env, &acct, &owner, &OwnerCall::ClearPasskey)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::AccountLocked
+    );
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::SetGuardian(GuardianConfig {
+                public_key: BytesN::from_array(&env, &[0x55; 1312]),
+                threshold: 50_000_0000000,
+                delay_secs: 600,
+            })
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::AccountLocked
+    );
+    assert_eq!(
+        try_call_as_owner(&env, &acct, &owner, &OwnerCall::ClearGuardian)
+            .unwrap_err()
+            .unwrap(),
+        AccountError::AccountLocked
+    );
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::SetStrategyCap(strat.clone(), 0, 0)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::AccountLocked
+    );
+
+    // d) BorrowMore, AddCollateral, ReleaseCollateral via owner_call
+    let debt_after = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::BorrowMore(loan_id, 50_000_0000000),
+    );
+    assert_eq!(
+        i128::try_from_val(&env, &debt_after).unwrap(),
+        952_500_0000000
+    );
+    let pledged_add = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::AddCollateral(loan_id, 100_000_0000000),
+    );
+    assert_eq!(
+        i128::try_from_val(&env, &pledged_add).unwrap(),
+        1_300_000_0000000
+    );
+    let pledged_rel = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::ReleaseCollateral(loan_id, 100_000_0000000),
+    );
+    assert_eq!(
+        i128::try_from_val(&env, &pledged_rel).unwrap(),
+        1_200_000_0000000
+    );
+
+    // e) WithdrawFree moves ONLY free surplus (200k); +1 stroop -> LienExceedsBalance (#104)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::WithdrawFree(fund.clone(), 200_000_0000001)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::LienExceedsBalance
+    );
+    let moved = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::WithdrawFree(fund.clone(), 200_000_0000000),
+    );
+    assert_eq!(i128::try_from_val(&env, &moved).unwrap(), 200_000_0000000);
+
+    // f) Partial Repay + RepayAndClose via owner_call (proving real authorize_as_current_contract!)
+    let rep1_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::Repay(loan_id, 100_000_0000000),
+    );
+    let rep1 = crate::types::Repayment::try_from_val(&env, &rep1_val).unwrap();
+    assert_eq!(rep1.paid, 100_000_0000000);
+    assert!(!rep1.closed);
+
+    // RepayAndClose with max_amount > debt still pre-authorizes EXACT debt!
+    let rep2_val = call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::RepayAndClose(loan_id, 900_000_0000000),
+    );
+    let rep2 = crate::types::Repayment::try_from_val(&env, &rep2_val).unwrap();
+    assert!(rep2.closed);
+    assert_eq!(rep2.paid, 852_500_0000000);
+    assert_eq!(acct.liens(&fund), None);
+
+    // g) After close, TransferAsset(ORSH) moves remaining 1.2M shares cleanly!
+    call_as_owner(
+        &env,
+        &acct,
+        &owner,
+        &OwnerCall::TransferAsset(fund.clone(), owner.clone(), 1_200_000_0000000),
+    );
+    assert_eq!(TokenClient::new(&env, &fund).balance(&account), 0);
+
+    // h) Unallowlisted strategy deposit refused (#111 StrategyNotAllowed)
+    assert_eq!(
+        try_call_as_owner(
+            &env,
+            &acct,
+            &owner,
+            &OwnerCall::StrategyDeposit(Address::generate(&env), 1_000_0000000)
+        )
+        .unwrap_err()
+        .unwrap(),
+        AccountError::StrategyNotAllowed
+    );
+
+    // i) __check_auth MUST reject direct *_by_account invocations (#116 UnsupportedContext)
+    let init_ref = AccountInit {
+        owner: owner.clone(),
+        market: market.clone(),
+        stablecoin: stable.clone(),
+    };
+    env.as_contract(&account, || {
+        let bypass_ctx = vec![
+            &env,
+            Context::Contract(ContractContext {
+                contract: market.clone(),
+                fn_name: Symbol::new(&env, "open_loan_by_account"),
+                args: vec![&env],
+            }),
+        ];
+        assert_eq!(
+            enforce_auth_contexts(&env, &init_ref, &bypass_ctx),
+            Err(AccountError::UnsupportedContext)
+        );
+    });
+}
+
+#[test]
+fn owner_call_rejects_mismatched_nested_transfer_args() {
+    let env = Env::default();
+    let owner = Address::from_str(&env, ALICE_G);
+    let issuer = Address::generate(&env);
+    let stable_sac_reg = env.register_stellar_asset_contract_v2(issuer);
+    let stable = stable_sac_reg.address();
+
+    let bad_market = env.register(OverchargingMarket, ());
+    OverchargingMarketClient::new(&env, &bad_market).set_stable(&stable);
+    let account = env.register(
+        OrielAccount,
+        (owner.clone(), bad_market.clone(), stable.clone()),
+    );
+    StellarAssetClient::new(&env, &stable)
+        .mock_all_auths()
+        .mint(&account, &500_0000000);
+
+    // owner_call::Repay pre-authorizes EXACT (account, bad_market, 100_0000000).
+    // OverchargingMarket tries to pull 100_0000001 -> Soroban host MUST abort the tx!
+    let repay_call = OwnerCall::Repay(1, 100_0000000);
+    let acct = OrielAccountClient::new(&env, &account);
+    assert!(try_call_as_owner(&env, &acct, &owner, &repay_call).is_err());
+    // Balance untouched
+    assert_eq!(
+        TokenClient::new(&env, &stable).balance(&account),
+        500_0000000
+    );
+}
+
 #[test]
 #[should_panic]
 fn constructor_rejects_contract_owner() {

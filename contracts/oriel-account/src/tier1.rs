@@ -13,17 +13,26 @@ use crate::types::{
 };
 use soroban_sdk::{token, xdr::ToXdr, Address, Bytes, BytesN, Env, Symbol};
 
-fn require_self_unlocked(env: &Env) -> Result<Address, AccountError> {
-    let self_addr = env.current_contract_address();
-    self_addr.require_auth();
+fn require_unlocked(env: &Env) -> Result<Address, AccountError> {
     if load_lien_count(env) > 0 {
         return Err(AccountError::AccountLocked);
     }
-    Ok(self_addr)
+    Ok(env.current_contract_address())
+}
+
+fn require_self_unlocked(env: &Env) -> Result<Address, AccountError> {
+    let self_addr = env.current_contract_address();
+    self_addr.require_auth();
+    require_unlocked(env)
 }
 
 pub fn set_autopilot_policy(env: &Env, policy: RescuePolicy) -> Result<(), AccountError> {
-    let self_addr = require_self_unlocked(env)?;
+    require_self_unlocked(env)?;
+    set_autopilot_policy_inner(env, policy)
+}
+
+pub fn set_autopilot_policy_inner(env: &Env, policy: RescuePolicy) -> Result<(), AccountError> {
+    let self_addr = require_unlocked(env)?;
     let init = load_init(env)?;
 
     if !is_account_address(env, &policy.helper) || policy.helper == init.owner {
@@ -171,6 +180,16 @@ pub fn set_strategy_cap(
     total_cap: i128,
 ) -> Result<(), AccountError> {
     require_self_unlocked(env)?;
+    set_strategy_cap_inner(env, strategy, cap, total_cap)
+}
+
+pub fn set_strategy_cap_inner(
+    env: &Env,
+    strategy: Address,
+    cap: i128,
+    total_cap: i128,
+) -> Result<(), AccountError> {
+    require_unlocked(env)?;
     let init = load_init(env)?;
 
     if !is_contract_address(env, &strategy)
@@ -216,10 +235,18 @@ pub fn set_strategy_cap(
 }
 
 pub fn reserve_strategy(env: &Env, strategy: Address, amount: i128) -> Result<(), AccountError> {
+    strategy.require_auth();
+    reserve_strategy_inner(env, strategy, amount)
+}
+
+pub fn reserve_strategy_inner(
+    env: &Env,
+    strategy: Address,
+    amount: i128,
+) -> Result<(), AccountError> {
     let init = load_init(env)?;
     let key = AccountKey::Strategy(strategy.clone());
     let mut rec = load_strategy(env, &strategy).ok_or(AccountError::StrategyNotAllowed)?;
-    strategy.require_auth();
 
     if amount <= 0 || amount > MAX_AMOUNT {
         return Err(AccountError::InvalidAmount);
@@ -261,9 +288,13 @@ pub fn reserve_strategy(env: &Env, strategy: Address, amount: i128) -> Result<()
 }
 
 pub fn clear_strategy(env: &Env, strategy: Address) -> Result<(), AccountError> {
+    strategy.require_auth();
+    clear_strategy_inner(env, strategy)
+}
+
+pub fn clear_strategy_inner(env: &Env, strategy: Address) -> Result<(), AccountError> {
     let key = AccountKey::Strategy(strategy.clone());
     let mut rec = load_strategy(env, &strategy).ok_or(AccountError::StrategyNotAllowed)?;
-    strategy.require_auth();
 
     let prev = rec.allocated;
     rec.allocated = 0;
@@ -288,6 +319,11 @@ pub fn clear_strategy(env: &Env, strategy: Address) -> Result<(), AccountError> 
 pub fn withdraw_free(env: &Env, asset: Address, amount: i128) -> Result<i128, AccountError> {
     let self_addr = env.current_contract_address();
     self_addr.require_auth();
+    withdraw_free_inner(env, asset, amount)
+}
+
+pub fn withdraw_free_inner(env: &Env, asset: Address, amount: i128) -> Result<i128, AccountError> {
+    let self_addr = env.current_contract_address();
     let init = load_init(env)?;
 
     if !is_contract_address(env, &asset) || asset == init.stablecoin {
@@ -333,6 +369,11 @@ pub fn withdraw_free(env: &Env, asset: Address, amount: i128) -> Result<i128, Ac
 
 pub fn set_passkey(env: &Env, config: Option<PasskeyConfig>) -> Result<(), AccountError> {
     require_self_unlocked(env)?;
+    set_passkey_inner(env, config)
+}
+
+pub fn set_passkey_inner(env: &Env, config: Option<PasskeyConfig>) -> Result<(), AccountError> {
+    require_unlocked(env)?;
     let enabled = match config {
         Some(cfg) => {
             // Uncompressed SEC-1 P-256 key starts with 0x04
@@ -354,6 +395,11 @@ pub fn set_passkey(env: &Env, config: Option<PasskeyConfig>) -> Result<(), Accou
 
 pub fn set_guardian(env: &Env, config: Option<GuardianConfig>) -> Result<(), AccountError> {
     require_self_unlocked(env)?;
+    set_guardian_inner(env, config)
+}
+
+pub fn set_guardian_inner(env: &Env, config: Option<GuardianConfig>) -> Result<(), AccountError> {
+    require_unlocked(env)?;
     if load_queued_total(env) > 0 {
         return Err(AccountError::ProtectedBalance);
     }
@@ -378,6 +424,15 @@ pub fn set_guardian(env: &Env, config: Option<GuardianConfig>) -> Result<(), Acc
 pub fn queue_payment(env: &Env, recipient: Address, amount: i128) -> Result<u64, AccountError> {
     let self_addr = env.current_contract_address();
     self_addr.require_auth();
+    queue_payment_inner(env, recipient, amount)
+}
+
+pub fn queue_payment_inner(
+    env: &Env,
+    recipient: Address,
+    amount: i128,
+) -> Result<u64, AccountError> {
+    let self_addr = env.current_contract_address();
     let init = load_init(env)?;
 
     let guardian = load_guardian(env).ok_or(AccountError::InvalidAccountConfig)?;
@@ -540,6 +595,15 @@ pub fn execute_payment(env: &Env, id: u64) -> Result<i128, AccountError> {
 pub fn send_stable(env: &Env, recipient: Address, amount: i128) -> Result<i128, AccountError> {
     let self_addr = env.current_contract_address();
     self_addr.require_auth();
+    send_stable_inner(env, recipient, amount)
+}
+
+pub fn send_stable_inner(
+    env: &Env,
+    recipient: Address,
+    amount: i128,
+) -> Result<i128, AccountError> {
+    let self_addr = env.current_contract_address();
     let init = load_init(env)?;
 
     if load_guardian(env).is_some() {

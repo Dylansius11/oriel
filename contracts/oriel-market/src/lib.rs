@@ -15,8 +15,9 @@ use crate::storage::{
     load_open_count, load_params, load_pool, save_pool,
 };
 use crate::types::{
-    AssetConfig, CollateralMode, ForeclosureReceipt, Health, Loan, LoanQuote, MarketError,
-    MarketInit, MarketKey, Params, Pool, PoolView, RepayMode, Repayment, BPS_DENOM, R_SCALE,
+    AccountRepayment, AssetConfig, CollateralMode, ForeclosureReceipt, Health, Loan, LoanQuote,
+    MarketError, MarketInit, MarketKey, Params, Pool, PoolView, RepayMode, Repayment, BPS_DENOM,
+    R_SCALE,
 };
 use soroban_sdk::{contract, contractimpl, contractmeta, panic_with_error, Address, Env};
 
@@ -258,6 +259,16 @@ impl OrielMarket {
         loans::open_loan(&env, account, asset, pledge, draw)
     }
 
+    pub fn open_loan_by_account(
+        env: Env,
+        account: Address,
+        asset: Address,
+        pledge: i128,
+        draw: i128,
+    ) -> Result<u64, MarketError> {
+        loans::open_loan_by_account(&env, account, asset, pledge, draw)
+    }
+
     pub fn borrow_more(env: Env, loan_id: u64, draw: i128) -> Result<i128, MarketError> {
         loans::borrow_more(&env, loan_id, draw)
     }
@@ -271,8 +282,24 @@ impl OrielMarket {
         loans::add_collateral(&env, loan_id, amount, mode)
     }
 
+    pub fn add_collateral_by_account(
+        env: Env,
+        loan_id: u64,
+        amount: i128,
+    ) -> Result<(Address, i128), MarketError> {
+        loans::add_collateral_by_account(&env, loan_id, amount)
+    }
+
     pub fn release_collateral(env: Env, loan_id: u64, amount: i128) -> Result<i128, MarketError> {
         loans::release_collateral(&env, loan_id, amount)
+    }
+
+    pub fn release_collateral_by_account(
+        env: Env,
+        loan_id: u64,
+        amount: i128,
+    ) -> Result<(Address, i128), MarketError> {
+        loans::release_collateral_by_account(&env, loan_id, amount)
     }
 
     pub fn repay(
@@ -285,6 +312,15 @@ impl OrielMarket {
         loans::repay(&env, loan_id, payer, amount, mode)
     }
 
+    pub fn repay_by_account(
+        env: Env,
+        loan_id: u64,
+        payer: Address,
+        amount: i128,
+    ) -> Result<AccountRepayment, MarketError> {
+        loans::repay_by_account(&env, loan_id, payer, amount)
+    }
+
     pub fn repay_and_close(
         env: Env,
         loan_id: u64,
@@ -292,6 +328,15 @@ impl OrielMarket {
         max_amount: i128,
     ) -> Result<Repayment, MarketError> {
         loans::repay_and_close(&env, loan_id, payer, max_amount)
+    }
+
+    pub fn repay_and_close_by_account(
+        env: Env,
+        loan_id: u64,
+        payer: Address,
+        max_amount: i128,
+    ) -> Result<AccountRepayment, MarketError> {
+        loans::repay_and_close_by_account(&env, loan_id, payer, max_amount)
     }
 
     pub fn rescue_repay(
@@ -323,6 +368,10 @@ impl OrielMarket {
 
     pub fn active_loan(env: Env, account: Address) -> Option<u64> {
         env.storage().persistent().get(&MarketKey::Active(account))
+    }
+
+    pub fn loan_debt(env: Env, loan_id: u64) -> Result<i128, MarketError> {
+        loans::loan_debt(&env, loan_id)
     }
 
     pub fn health(env: Env, loan_id: u64) -> Result<Health, MarketError> {

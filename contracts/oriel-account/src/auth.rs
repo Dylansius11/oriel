@@ -101,6 +101,16 @@ pub fn verify_passkey(
     Ok(())
 }
 
+fn is_owner_call_only_fn(env: &Env, fn_name: &Symbol) -> bool {
+    *fn_name == Symbol::new(env, "open_loan_by_account")
+        || *fn_name == Symbol::new(env, "add_collateral_by_account")
+        || *fn_name == Symbol::new(env, "release_collateral_by_account")
+        || *fn_name == Symbol::new(env, "repay_by_account")
+        || *fn_name == Symbol::new(env, "repay_and_close_by_account")
+        || *fn_name == Symbol::new(env, "deposit_by_account")
+        || *fn_name == Symbol::new(env, "withdraw_by_account")
+}
+
 fn is_operational_self_call(env: &Env, fn_name: &Symbol) -> bool {
     *fn_name == Symbol::new(env, "withdraw_free")
         || *fn_name == Symbol::new(env, "send_stable")
@@ -160,6 +170,11 @@ pub fn enforce_owner_contexts(
     for ctx in auth_contexts.iter() {
         match ctx {
             Context::Contract(c) => {
+                // `*_by_account` entrypoints skip re-entrant account callbacks and MUST ONLY
+                // be invoked directly by `OrielAccount::owner_call`, never via `__check_auth`.
+                if is_owner_call_only_fn(env, &c.fn_name) {
+                    return Err(AccountError::UnsupportedContext);
+                }
                 if env
                     .storage()
                     .persistent()
@@ -270,6 +285,11 @@ pub fn enforce_helper_contexts(
     for ctx in auth_contexts.iter() {
         match ctx {
             Context::Contract(c) => {
+                // `*_by_account` entrypoints skip re-entrant account callbacks and MUST ONLY
+                // be invoked directly by `OrielAccount::owner_call`, never via `__check_auth`.
+                if is_owner_call_only_fn(env, &c.fn_name) {
+                    return Err(AccountError::UnsupportedContext);
+                }
                 if env
                     .storage()
                     .persistent()

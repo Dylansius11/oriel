@@ -143,7 +143,74 @@ pub enum RepayMode {
     Rescue,
 }
 
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Repayment {
+    pub paid: i128,
+    pub debt_remaining: i128,
+    pub closed: bool,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AccountRepayment {
+    pub paid: i128,
+    pub debt_remaining: i128,
+    pub closed: bool,
+    pub loan_account: Address,
+    pub asset: Address,
+    pub released_pledge: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OwnerCall {
+    OpenLoan(Address, i128, i128),
+    BorrowMore(u64, i128),
+    AddCollateral(u64, i128),
+    ReleaseCollateral(u64, i128),
+    Repay(u64, i128),
+    RepayAndClose(u64, i128),
+    TransferAsset(Address, Address, i128),
+    ApproveAsset(Address, Address, i128, u32),
+    WithdrawFree(Address, i128),
+    SendStable(Address, i128),
+    SetAutopilotPolicy(RescuePolicy),
+    SetStrategyCap(Address, i128, i128),
+    SetPasskey(PasskeyConfig),
+    ClearPasskey,
+    SetGuardian(GuardianConfig),
+    ClearGuardian,
+    QueuePayment(Address, i128),
+    StrategyDeposit(Address, i128),
+    StrategyWithdraw(Address, i128),
+}
+
 #[contractclient(name = "MarketClient")]
 pub trait MarketInterface {
     fn strategy_allowed(env: Env, strategy: Address) -> bool;
+    fn open_loan_by_account(
+        env: Env,
+        account: Address,
+        asset: Address,
+        pledge: i128,
+        draw: i128,
+    ) -> u64;
+    fn borrow_more(env: Env, loan_id: u64, draw: i128) -> i128;
+    fn add_collateral_by_account(env: Env, loan_id: u64, amount: i128) -> (Address, i128);
+    fn release_collateral_by_account(env: Env, loan_id: u64, amount: i128) -> (Address, i128);
+    fn repay_by_account(env: Env, loan_id: u64, payer: Address, amount: i128) -> AccountRepayment;
+    fn repay_and_close_by_account(
+        env: Env,
+        loan_id: u64,
+        payer: Address,
+        max_amount: i128,
+    ) -> AccountRepayment;
+    fn loan_debt(env: Env, loan_id: u64) -> i128;
+}
+
+#[contractclient(name = "StrategyClient")]
+pub trait StrategyInterface {
+    fn deposit_by_account(env: Env, account: Address, amount: i128) -> i128;
+    fn withdraw_by_account(env: Env, account: Address, amount: i128) -> (i128, bool);
 }

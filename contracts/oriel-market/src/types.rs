@@ -157,6 +157,17 @@ pub struct Repayment {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AccountRepayment {
+    pub paid: i128,
+    pub debt_remaining: i128,
+    pub closed: bool,
+    pub loan_account: Address,
+    pub asset: Address,
+    pub released_pledge: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ForeclosureReceipt {
     pub debt: i128,
     pub fee_due: i128,

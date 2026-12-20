@@ -256,15 +256,32 @@ impl SafeStrategy {
     }
 
     pub fn deposit(env: Env, account: Address, amount: i128) -> Result<i128, StrategyError> {
-        let init = load_init(&env)?;
+        Self::deposit_impl(&env, account, amount, false)
+    }
+
+    pub fn deposit_by_account(
+        env: Env,
+        account: Address,
+        amount: i128,
+    ) -> Result<i128, StrategyError> {
+        Self::deposit_impl(&env, account, amount, true)
+    }
+
+    fn deposit_impl(
+        env: &Env,
+        account: Address,
+        amount: i128,
+        skip_account_callback: bool,
+    ) -> Result<i128, StrategyError> {
+        let init = load_init(env)?;
         let self_addr = env.current_contract_address();
 
-        let market = MarketClient::new(&env, &init.market);
+        let market = MarketClient::new(env, &init.market);
         if !market.strategy_allowed(&self_addr) {
             return Err(StrategyError::StrategyNotAllowed);
         }
         let factory_addr = market.factory();
-        if !FactoryClient::new(&env, &factory_addr).is_oriel_account(&account) {
+        if !FactoryClient::new(env, &factory_addr).is_oriel_account(&account) {
             return Err(StrategyError::StrategyNotAllowed);
         }
 
@@ -273,31 +290,33 @@ impl SafeStrategy {
             return Err(StrategyError::InvalidAmount);
         }
 
-        let marked = checkpoint_yield(&env, &init)?;
-        let total_units = load_total_units(&env);
+        let marked = checkpoint_yield(env, &init)?;
+        let total_units = load_total_units(env);
         let minted = if total_units == 0 || marked == 0 {
             amount
         } else {
-            mul_div_floor(&env, amount, total_units, marked)?
+            mul_div_floor(env, amount, total_units, marked)?
         };
         if minted <= 0 {
             return Err(StrategyError::InvalidAmount);
         }
 
-        // Reserve principal under account caps; map account #112 -> StrategyError::CapExceeded (501)
-        let res = AccountClient::new(&env, &account).try_reserve_strategy(&self_addr, &amount);
-        match res {
-            Ok(Ok(())) => {}
-            Err(Ok(err)) if err == Error::from_contract_error(112) => {
-                return Err(StrategyError::CapExceeded);
+        if !skip_account_callback {
+            // Reserve principal under account caps; map account #112 -> StrategyError::CapExceeded (501)
+            let res = AccountClient::new(env, &account).try_reserve_strategy(&self_addr, &amount);
+            match res {
+                Ok(Ok(())) => {}
+                Err(Ok(err)) if err == Error::from_contract_error(112) => {
+                    return Err(StrategyError::CapExceeded);
+                }
+                Err(Ok(err)) if err == Error::from_contract_error(111) => {
+                    return Err(StrategyError::StrategyNotAllowed);
+                }
+                _ => return Err(StrategyError::StrategyNotAllowed),
             }
-            Err(Ok(err)) if err == Error::from_contract_error(111) => {
-                return Err(StrategyError::StrategyNotAllowed);
-            }
-            _ => return Err(StrategyError::StrategyNotAllowed),
         }
 
-        token::TokenClient::new(&env, &init.stablecoin).transfer(&account, &self_addr, &amount);
+        token::TokenClient::new(env, &init.stablecoin).transfer(&account, &self_addr, &amount);
 
         let new_marked = marked
             .checked_add(amount)
@@ -312,27 +331,45 @@ impl SafeStrategy {
             .ok_or(StrategyError::InvalidAmount)?;
 
         env.storage().persistent().set(&pos_key, &new_pos);
-        bump_persistent(&env, &pos_key);
+        bump_persistent(env, &pos_key);
         env.storage()
             .instance()
             .set(&StrategyKey::MarkedAssets, &new_marked);
         env.storage()
             .instance()
             .set(&StrategyKey::TotalUnits, &new_total);
-        bump_instance(&env);
+        bump_instance(env);
 
         StrategyDeposit {
             account,
             amount,
             minted,
         }
-        .publish(&env);
+        .publish(env);
 
         Ok(minted)
     }
 
     pub fn withdraw(env: Env, account: Address, amount: i128) -> Result<i128, StrategyError> {
-        let init = load_init(&env)?;
+        let (out, _) = Self::withdraw_impl(&env, account, amount, false)?;
+        Ok(out)
+    }
+
+    pub fn withdraw_by_account(
+        env: Env,
+        account: Address,
+        amount: i128,
+    ) -> Result<(i128, bool), StrategyError> {
+        Self::withdraw_impl(&env, account, amount, true)
+    }
+
+    fn withdraw_impl(
+        env: &Env,
+        account: Address,
+        amount: i128,
+        skip_account_callback: bool,
+    ) -> Result<(i128, bool), StrategyError> {
+        let init = load_init(env)?;
         let self_addr = env.current_contract_address();
 
         // Registry removal MUST NOT block withdrawals of an existing position.
@@ -347,23 +384,23 @@ impl SafeStrategy {
             return Err(StrategyError::InvalidAmount);
         }
 
-        let marked = checkpoint_yield(&env, &init)?;
-        let total_units = load_total_units(&env);
+        let marked = checkpoint_yield(env, &init)?;
+        let total_units = load_total_units(env);
         if total_units <= 0 || marked <= 0 {
             return Err(StrategyError::StrategyLiquidityLow);
         }
 
-        let acct_val = mul_div_floor(&env, acct_units, marked, total_units)?;
+        let acct_val = mul_div_floor(env, acct_units, marked, total_units)?;
         if amount > acct_val {
             return Err(StrategyError::InvalidAmount);
         }
 
-        let stable = token::TokenClient::new(&env, &init.stablecoin);
+        let stable = token::TokenClient::new(env, &init.stablecoin);
         if stable.balance(&self_addr) < amount {
             return Err(StrategyError::StrategyLiquidityLow);
         }
 
-        let burned = mul_div_ceil(&env, amount, total_units, marked)?.min(acct_units);
+        let burned = mul_div_ceil(env, amount, total_units, marked)?.min(acct_units);
         let new_acct_units = acct_units
             .checked_sub(burned)
             .ok_or(StrategyError::InvalidAmount)?;
@@ -380,7 +417,7 @@ impl SafeStrategy {
             env.storage().persistent().remove(&pos_key);
         } else {
             env.storage().persistent().set(&pos_key, &new_acct_units);
-            bump_persistent(&env, &pos_key);
+            bump_persistent(env, &pos_key);
         }
         env.storage()
             .instance()
@@ -388,13 +425,13 @@ impl SafeStrategy {
         env.storage()
             .instance()
             .set(&StrategyKey::TotalUnits, &new_total);
-        bump_instance(&env);
+        bump_instance(env);
 
         // Pay ONLY to the owning account
         stable.transfer(&self_addr, &account, &amount);
 
-        if new_acct_units == 0 {
-            AccountClient::new(&env, &account).clear_strategy(&self_addr);
+        if new_acct_units == 0 && !skip_account_callback {
+            AccountClient::new(env, &account).clear_strategy(&self_addr);
         }
 
         StrategyWithdraw {
@@ -402,9 +439,9 @@ impl SafeStrategy {
             amount,
             burned,
         }
-        .publish(&env);
+        .publish(env);
 
-        Ok(amount)
+        Ok((amount, new_acct_units == 0))
     }
 
     pub fn value(env: Env, account: Address) -> Result<i128, StrategyError> {

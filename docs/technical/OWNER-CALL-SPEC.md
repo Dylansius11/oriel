@@ -1,6 +1,6 @@
 # Change spec: `owner_call` on `oriel-account` (Plan B becomes the main path)
 
-> Status: proposed by the lead (Dylan's lane) on 2026-12-20 for Bagas to implement, review and amend. Decision record: D-15 in `docs/OPEN-DECISIONS.md`. Build tasks: LB-35 (contract) and LD-15 (SDK and UI) in `docs/BUILD-PLAN.md`. Labels: [V] verified with a source, [I] inference or recommendation, [U] unknown, for Bagas to settle. Everything about contract internals below comes from reading `dev` at `8c893d8`; Bagas owns the final design.
+> Status: **implemented and verified by Bagas on 2026-12-20** (replaces CAP-71 browser flow per D-15 revised). Build tasks: LB-35 (contract) and LB-36 (security review) complete; LD-15 (SDK and UI) unblocked. Labels: [V] verified with a source, [I] inference or recommendation.
 
 ## 1. Why this change
 
@@ -72,3 +72,18 @@ Market (`oriel-market`): `open_loan`, `borrow_more`, `add_collateral`, `release_
 ## 7. Web follow-up (Dylan's lane, after the ABI exists)
 
 LD-15: replace the CAP-71 flow in `@oriel/sdk` with an `owner_call` transaction builder plus `signTransaction`; drop the wallet note and the Freighter-only ordering from `apps/web` Connect modal; move the `/s4-harness` page to a `signTransaction` plus simulate check; update the Proof page and fixtures from the new receipts.
+
+## 8. Final implementation notes & LB-36 security review (Bagas, 2026-12-20)
+
+- **Factory WASM hash answer (Section 4):** [V] `OrielFactory` stores `account_wasm_hash` immutably in `__constructor` with no setter/upgrade export, and `OrielMarket` pins `factory` permanently (`AlreadyBound #202`). Therefore a single clean redeploy of `oriel-factory`, `oriel-market`, `oriel-account` WASM (Tier 1 + `owner_call`), and `safe-strategy` is required. G2 receipts remain valid as historical proof.
+- **Permissionless counterfactual deploy:** `OrielFactory::get_or_deploy` no longer requires `owner.require_auth()` because the derived address is deterministic, idempotent, immutable to `owner`, and moves zero funds. This lets testnet setup deploy Dylan's `OrielAccount` (`GASDAWYOEX7GEHNCJQWUB5WSM4ASTHCDTWZAM72PIN6U7YN5QHKCRSOL`) and pre-fund it with `ORSH` ready for immediate browser `owner_call(OpenLoan)`.
+- **Soroban Protocol 30 non-reentrancy architecture (`*_by_account`):** [V] Soroban host forbids `A -> B -> A` re-entry (`Error(Context, InvalidAction): "Contract re-entry is not allowed"`). Calling `market.open_loan` from `OrielAccount::owner_call` would re-enter `OrielAccount::register_lien`. To solve this with zero re-entry and 100% atomicity:
+  - `oriel-market` exposes `open_loan_by_account`, `add_collateral_by_account`, `release_collateral_by_account`, `repay_by_account`, `repay_and_close_by_account`, and read-only `loan_debt(loan_id)` (independent of NAV staleness so `repay_and_close` pre-authorizes exact payoff even under stale NAV).
+  - `safe-strategy` exposes `deposit_by_account` and `withdraw_by_account`.
+  - `OrielAccount::owner_call` calls `*_by_account` as direct invoker and updates its own lien / strategy storage atomically inside the same frame (any error reverts the entire transaction).
+  - **Security invariant (LB-36):** `OrielAccount::__check_auth` (`enforce_owner_contexts` and `enforce_helper_contexts`) explicitly rejects all 7 `*_by_account` function names with `AccountError::UnsupportedContext (#116)`, and every `*_by_account` checks `Factory::is_oriel_account` + `account.require_auth()`. Therefore NO external caller, CAP-71 signer, passkey, or helper can ever invoke `*_by_account` outside `OrielAccount::owner_call`.
+- **Final `OwnerCall` enum (19 typed variants, deny-by-default):** `OpenLoan`, `BorrowMore`, `AddCollateral`, `ReleaseCollateral`, `Repay`, `RepayAndClose`, `TransferAsset`, `ApproveAsset`, `WithdrawFree`, `SendStable`, `SetAutopilotPolicy`, `SetStrategyCap`, `SetPasskey`, `ClearPasskey`, `SetGuardian`, `ClearGuardian`, `QueuePayment`, `StrategyDeposit`, `StrategyWithdraw`. (`SetPasskey`/`ClearPasskey` and `SetGuardian`/`ClearGuardian` split to avoid `Option<T>` inside Soroban `#[contracttype]` enum tuple XDR.)
+- **LB-36 security review verdict:** Reviewed full diff across `oriel-account`, `oriel-market`, `oriel-factory`, and `safe-strategy`:
+  - `LienActive (#100)` blocks `TransferAsset` and `ApproveAsset` on any liened token; `AccountLocked (#101)` blocks all 6 control-plane mutations under any lien; `ApprovalDisabled (#102)` blocks non-stablecoin and protected positive approvals; `ProtectedBalance (#115)` guards rescue buffer and guardian queue on `TransferAsset`, `SendStable`, `Repay`, `RepayAndClose`, `StrategyDeposit`; `TransferAsset` also explicitly blocks `asset == self` and `asset == init.market`.
+  - Exact nested `authorize_as_current_contract` proven with `owner_call_rejects_mismatched_nested_transfer_args` (overcharging `+1` stroop rejected by host).
+  - Residual note (accepted): any SEP-41 `USDC` allowance granted *before* arming Autopilot/Guardian persists until revoked to `0`; UI should prompt revocation before enabling protected modes.

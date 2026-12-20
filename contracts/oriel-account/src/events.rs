@@ -1,4 +1,4 @@
-use soroban_sdk::{contractevent, Address};
+use soroban_sdk::{contractevent, Address, Symbol};
 
 #[contractevent(topics = ["LienRegistered"], data_format = "vec")]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -126,4 +126,11 @@ pub struct StablecoinSent {
     #[topic]
     pub recipient: Address,
     pub amount: i128,
+}
+
+#[contractevent(topics = ["OwnerCallExecuted"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OwnerCallExecuted {
+    #[topic]
+    pub action: Symbol,
 }

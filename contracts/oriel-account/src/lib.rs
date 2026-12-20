@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod events;
+pub mod owner_call;
 pub mod storage;
 pub mod tier1;
 pub mod types;
@@ -13,17 +14,132 @@ use crate::storage::{
     load_lien_count, load_queue, load_rescue_policy, load_strategy,
 };
 use crate::types::{
-    AccountAuth, AccountError, AccountInit, AccountKey, GuardianConfig, Lien, PasskeyConfig,
-    QueuedPayment, RescuePolicy, StrategyRecord,
+    AccountAuth, AccountError, AccountInit, AccountKey, GuardianConfig, Lien, OwnerCall,
+    PasskeyConfig, QueuedPayment, RescuePolicy, StrategyRecord,
 };
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contractimpl, contractmeta,
     crypto::Hash,
-    panic_with_error, token, Address, BytesN, Env, Vec,
+    panic_with_error, token, Address, BytesN, Env, Val, Vec,
 };
 
-contractmeta!(key = "ver", val = "0.2.0");
+contractmeta!(key = "ver", val = "0.3.0");
+
+pub(crate) fn register_lien_inner(
+    env: &Env,
+    init: &AccountInit,
+    asset: Address,
+    loan_id: u64,
+    amount: i128,
+) -> Result<Lien, AccountError> {
+    if loan_id == 0 {
+        return Err(AccountError::InvalidLien);
+    }
+    if amount <= 0 {
+        return Err(AccountError::InvalidAmount);
+    }
+    if !is_contract_address(env, &asset) || asset == init.stablecoin {
+        return Err(AccountError::InvalidAccountConfig);
+    }
+
+    let key = AccountKey::Lien(asset.clone());
+    let existing: Option<Lien> = env.storage().persistent().get(&key);
+    let (old_pledged, is_new) = match existing {
+        Some(l) => {
+            if l.loan_id != loan_id {
+                return Err(AccountError::InvalidLien);
+            }
+            (l.pledged, false)
+        }
+        None => (0i128, true),
+    };
+
+    let new_pledged = old_pledged
+        .checked_add(amount)
+        .ok_or(AccountError::InvalidAmount)?;
+
+    let self_addr = env.current_contract_address();
+    let bal = token::TokenClient::new(env, &asset).balance(&self_addr);
+    if bal < new_pledged {
+        return Err(AccountError::LienExceedsBalance);
+    }
+
+    let updated = Lien {
+        loan_id,
+        pledged: new_pledged,
+    };
+    env.storage().persistent().set(&key, &updated);
+    bump_persistent(env, &key);
+
+    if is_new {
+        let count = load_lien_count(env)
+            .checked_add(1)
+            .ok_or(AccountError::InvalidLien)?;
+        env.storage().instance().set(&AccountKey::LienCount, &count);
+    }
+    bump_instance(env);
+
+    LienRegistered {
+        asset,
+        loan_id,
+        amount,
+        total_pledged: new_pledged,
+    }
+    .publish(env);
+
+    Ok(updated)
+}
+
+pub(crate) fn release_lien_inner(
+    env: &Env,
+    asset: Address,
+    loan_id: u64,
+    amount: i128,
+) -> Result<i128, AccountError> {
+    if amount <= 0 {
+        return Err(AccountError::InvalidAmount);
+    }
+
+    let key = AccountKey::Lien(asset.clone());
+    let existing: Lien = env
+        .storage()
+        .persistent()
+        .get(&key)
+        .ok_or(AccountError::InvalidLien)?;
+
+    if existing.loan_id != loan_id || amount > existing.pledged {
+        return Err(AccountError::InvalidLien);
+    }
+
+    let residual = existing
+        .pledged
+        .checked_sub(amount)
+        .ok_or(AccountError::InvalidLien)?;
+    if residual == 0 {
+        env.storage().persistent().remove(&key);
+        let count = load_lien_count(env).saturating_sub(1);
+        env.storage().instance().set(&AccountKey::LienCount, &count);
+    } else {
+        let updated = Lien {
+            loan_id,
+            pledged: residual,
+        };
+        env.storage().persistent().set(&key, &updated);
+        bump_persistent(env, &key);
+    }
+    bump_instance(env);
+
+    LienReleased {
+        asset,
+        loan_id,
+        amount,
+        residual,
+    }
+    .publish(env);
+
+    Ok(residual)
+}
 
 #[contract]
 pub struct OrielAccount;
@@ -60,63 +176,7 @@ impl OrielAccount {
             return Err(AccountError::NotMarket);
         }
         market.require_auth();
-
-        if loan_id == 0 {
-            return Err(AccountError::InvalidLien);
-        }
-        if amount <= 0 {
-            return Err(AccountError::InvalidAmount);
-        }
-        if !is_contract_address(&env, &asset) || asset == init.stablecoin {
-            return Err(AccountError::InvalidAccountConfig);
-        }
-
-        let key = AccountKey::Lien(asset.clone());
-        let existing: Option<Lien> = env.storage().persistent().get(&key);
-        let (old_pledged, is_new) = match existing {
-            Some(l) => {
-                if l.loan_id != loan_id {
-                    return Err(AccountError::InvalidLien);
-                }
-                (l.pledged, false)
-            }
-            None => (0i128, true),
-        };
-
-        let new_pledged = old_pledged
-            .checked_add(amount)
-            .ok_or(AccountError::InvalidAmount)?;
-
-        let self_addr = env.current_contract_address();
-        let bal = token::TokenClient::new(&env, &asset).balance(&self_addr);
-        if bal < new_pledged {
-            return Err(AccountError::LienExceedsBalance);
-        }
-
-        let updated = Lien {
-            loan_id,
-            pledged: new_pledged,
-        };
-        env.storage().persistent().set(&key, &updated);
-        bump_persistent(&env, &key);
-
-        if is_new {
-            let count = load_lien_count(&env)
-                .checked_add(1)
-                .ok_or(AccountError::InvalidLien)?;
-            env.storage().instance().set(&AccountKey::LienCount, &count);
-        }
-        bump_instance(&env);
-
-        LienRegistered {
-            asset,
-            loan_id,
-            amount,
-            total_pledged: new_pledged,
-        }
-        .publish(&env);
-
-        Ok(updated)
+        register_lien_inner(&env, &init, asset, loan_id, amount)
     }
 
     pub fn release_lien(
@@ -131,49 +191,7 @@ impl OrielAccount {
             return Err(AccountError::NotMarket);
         }
         market.require_auth();
-
-        if amount <= 0 {
-            return Err(AccountError::InvalidAmount);
-        }
-
-        let key = AccountKey::Lien(asset.clone());
-        let existing: Lien = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .ok_or(AccountError::InvalidLien)?;
-
-        if existing.loan_id != loan_id || amount > existing.pledged {
-            return Err(AccountError::InvalidLien);
-        }
-
-        let residual = existing
-            .pledged
-            .checked_sub(amount)
-            .ok_or(AccountError::InvalidLien)?;
-        if residual == 0 {
-            env.storage().persistent().remove(&key);
-            let count = load_lien_count(&env).saturating_sub(1);
-            env.storage().instance().set(&AccountKey::LienCount, &count);
-        } else {
-            let updated = Lien {
-                loan_id,
-                pledged: residual,
-            };
-            env.storage().persistent().set(&key, &updated);
-            bump_persistent(&env, &key);
-        }
-        bump_instance(&env);
-
-        LienReleased {
-            asset,
-            loan_id,
-            amount,
-            residual,
-        }
-        .publish(&env);
-
-        Ok(residual)
+        release_lien_inner(&env, asset, loan_id, amount)
     }
 
     pub fn release_to_liquidator(
@@ -243,6 +261,12 @@ impl OrielAccount {
         .publish(&env);
 
         Ok(amount)
+    }
+
+    // ---- Owner entry point (D-15 Plan B: ordinary signTransaction from any wallet) ----
+
+    pub fn owner_call(env: Env, call: OwnerCall) -> Result<Val, AccountError> {
+        owner_call::execute_owner_call(&env, call)
     }
 
     // ---- Tier 1 extensions (F11, F12, F13, F14, F16) ----

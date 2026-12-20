@@ -740,3 +740,29 @@ fn tier1_autopilot_rescue_and_helper_collateral() {
     let new_pledge = market.add_collateral(&loan_id, &50_000_0000000, &CollateralMode::Helper);
     assert_eq!(new_pledge, 1_250_000_0000000);
 }
+
+#[test]
+fn loan_debt_view_matches_accrued_payoff_and_stale_nav() {
+    let f = setup_full();
+    let market = OrielMarketClient::new(&f.env, &f.market_id);
+    let stable_sac = StellarAssetClient::new(&f.env, &f.stable);
+
+    assert_eq!(
+        market.try_loan_debt(&99).unwrap_err().unwrap(),
+        MarketError::LoanNotFound
+    );
+
+    let loan_id = market.open_loan(&f.account, &f.fund, &1_200_000_0000000, &1_000_000_0000000);
+    assert_eq!(market.loan_debt(&loan_id), 1_002_500_0000000);
+
+    // Advance past NAV max_age (stale NAV) -> loan_debt still returns exact accrued payoff!
+    f.env.ledger().set_timestamp(1_000_000 + 80 * 3_600);
+    let d_stale = market.loan_debt(&loan_id);
+    assert_eq!(d_stale, market.health(&loan_id).debt);
+    assert!(d_stale > 1_002_500_0000000);
+
+    stable_sac.mint(&f.account, &20_000_0000000);
+    let rep = market.repay_and_close(&loan_id, &f.account, &d_stale);
+    assert!(rep.closed);
+    assert_eq!(market.loan_debt(&loan_id), 0);
+}
