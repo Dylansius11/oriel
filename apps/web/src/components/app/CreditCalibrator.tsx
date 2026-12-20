@@ -3,7 +3,6 @@
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { formatBps, formatUnits, formatUsdc } from "../../lib/format";
-import { WaxSeal } from "../engraving";
 import { Art } from "../ui/Art";
 
 export interface CreditCalibratorProps {
@@ -24,11 +23,10 @@ export interface CreditCalibratorProps {
 }
 
 /**
- * Bespoke Oriel Instrument #3: Visual Credit Sculpting & CAP-71 Blueprint Desk.
- * Replaces raw range forms on /app/borrow with:
- * 1. Live Stacked Collateral Anatomy Bar (Drawn USDC + 0.25% Fee + Opening Headroom + 85-100% Volatility Reserve)
- * 2. Custom Mechanical Vernier Slider with floating LTV/NAV callout riding above the brass thumb
- * 3. Visual CAP-71 Single-Signature Deed Card featuring authentic Signet Ring (A09) vignette
+ * Dead-Simple Visual Borrow Meter & 1-Signature Summary Card:
+ * Shows your $1,200,000 fund shares filling up live as you choose how much USDC to borrow,
+ * with a clean custom slider, plain-English 85% safety stop explanation, and authentic
+ * Signet Ring (A09) confirmation card proving zero shares leave your vault.
  */
 export function CreditCalibrator({
   manifest,
@@ -57,150 +55,117 @@ export function CreditCalibrator({
     Math.max(0, (sliderNumeric / Math.max(1, sliderUpperUsdc)) * 100),
   );
   const tick85Left = (85 / 92) * 100;
-  const tick87Left = (87 / 92) * 100;
-  const tick90Left = (90 / 92) * 100;
 
   return (
     <div className="space-y-6">
-      {/* 1. LIVE COLLATERAL ANATOMY BLUEPRINT BAR */}
-      <div className="border border-hairline bg-paper p-4 sm:p-5 space-y-3.5">
+      {/* 1. CLEAN VISUAL BORROW LIMIT BAR */}
+      <div className="rounded-[14px] bg-paper p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink">
-            COLLATERAL ANATOMY (1,200,000 ORSH = ${formatUnits(collateralUsd, { maxFractionDigits: 0 })})
+          <span className="text-[14px] font-semibold text-ink">
+            How much of your ${formatUnits(collateralUsd, { maxFractionDigits: 0 })} shares you are using
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted tabular-nums">
-            OPENING CAP 85.00% . LIQUIDATION 90.00%
+          <span className="text-[13px] font-semibold text-ink tabular-nums">
+            {formatBps(ltvBps)} used (Max 85%)
           </span>
         </div>
 
-        {/* Stacked Architectural Meter */}
-        <div className="relative h-9 w-full border border-hairline bg-vellum flex overflow-visible">
-          {/* Net Drawn USDC */}
+        {/* Rounded Clear Stacked Bar */}
+        <div className="relative h-8 w-full rounded-full bg-vellum border border-hairline flex overflow-hidden">
           <div
             className={cn(
-              "h-full transition-[width,background-color] duration-200 flex items-center justify-center overflow-hidden px-1.5",
-              isOverLimit ? "bg-oxblood text-bone" : "bg-ink text-bone",
+              "h-full transition-[width,background-color] duration-200 flex items-center justify-center px-2",
+              isOverLimit ? "bg-danger text-bone" : "bg-ink text-bone",
             )}
             style={{ width: `${drawnPct}%` }}
           >
-            {drawnPct >= 18 && (
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.07em] truncate tabular-nums">
-                DRAWN {drawnPct.toFixed(1)}%
+            {drawnPct >= 20 && (
+              <span className="text-[12px] font-semibold truncate tabular-nums">
+                Borrowing {drawnPct.toFixed(0)}%
               </span>
             )}
           </div>
 
-          {/* 0.25% Origination Fee sliver */}
           {feePct > 0 && (
             <div
-              title="0.25% Origination Fee"
+              title="0.25% One-Time Fee"
               className="h-full bg-gilt-400 transition-[width] duration-200"
-              style={{ width: `${Math.max(0.6, feePct)}%` }}
+              style={{ width: `${Math.max(0.8, feePct)}%` }}
             />
           )}
 
-          {/* Remaining headroom up to 85% */}
           {remainingOpeningPct > 0 && (
             <div
-              className="h-full bg-paper-2/75 transition-[width] duration-200 flex items-center justify-center overflow-hidden"
+              className="h-full bg-ok/20 transition-[width] duration-200"
               style={{ width: `${remainingOpeningPct}%` }}
-            >
-              {remainingOpeningPct >= 14 && (
-                <span className="font-mono text-[9px] uppercase tracking-[0.07em] text-muted truncate">
-                  HEADROOM
-                </span>
-              )}
-            </div>
+            />
           )}
 
-          {/* Locked Volatility Reserve Zone (85% to 100%) */}
+          {/* Reserved 85%..100% safety zone */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 right-0 oriel-hatch-oxblood border-l-2 border-ink"
             style={{ left: "85%" }}
           />
-          {/* 90% Liquidation pin */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-1.5 -bottom-1.5 w-[2px] bg-oxblood"
-            style={{ left: "90%" }}
-          />
         </div>
 
-        {/* Legend Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ink-2 tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-2 tabular-nums">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 bg-ink" />
-              <span>Net Drawn ({formatUsdc(parsedDraw, 0)})</span>
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-ink" />
+              <span>Cash ({formatUsdc(parsedDraw, 0)})</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 bg-gilt-400" />
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-gilt-400" />
               <span>0.25% Fee ({formatUsdc(feeAmount, 0)})</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 border border-oxblood/50 oriel-hatch-oxblood" />
-              <span>85%-100% Risk Reserve</span>
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-danger/30 border border-danger/50" />
+              <span>Safety buffer (15%)</span>
             </span>
           </div>
-          <span className="font-medium text-ink">
-            Max {formatUsdc(maxBorrow, 0)}
-          </span>
+          <span className="font-semibold text-ink">Max {formatUsdc(maxBorrow, 0)}</span>
         </div>
       </div>
 
-      {/* 2. CUSTOM MECHANICAL VERNIER SLIDER WITH FLOATING LTV CALLOUT */}
-      <div className="pt-5 space-y-3 overflow-x-clip">
+      {/* 2. TACTILE SLIDER WITH FRIENDLY FLOATING PILL */}
+      <div className="pt-5 space-y-2.5 overflow-x-clip">
         <div className="relative h-9 flex items-center">
-          {/* Floating Live LTV + NAV Buffer Pill riding above mechanical thumb */}
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute -top-5 -translate-x-1/2 px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] whitespace-nowrap tabular-nums transition-colors",
+              "pointer-events-none absolute -top-5 -translate-x-1/2 rounded-full px-3 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums",
               isOverLimit
-                ? "bg-oxblood text-bone"
+                ? "bg-danger text-bone"
                 : snapAlert
-                  ? "bg-ochre text-ochre-ink border border-ochre-text"
+                  ? "bg-ochre text-ochre-ink"
                   : "bg-ink text-bone",
             )}
-            style={{ left: `${Math.min(76, Math.max(24, sliderFillPct))}%` }}
+            style={{ left: `${Math.min(78, Math.max(22, sliderFillPct))}%` }}
           >
-            {formatBps(ltvBps)} LTV
+            {formatBps(ltvBps)}
             {navDropPct !== null ? (
-              <span className="hidden sm:inline">{` . -${navDropPct.toFixed(1)}% NAV`}</span>
+              <span className="hidden sm:inline">{` . Safe to -${navDropPct.toFixed(1)}%`}</span>
             ) : null}
           </div>
 
-          {/* Engraved Track */}
-          <div className="pointer-events-none absolute inset-x-0 h-2.5 border border-hairline bg-paper-2 overflow-visible">
+          <div className="pointer-events-none absolute inset-x-0 h-3 rounded-full bg-paper-2 overflow-visible">
             <div
               className={cn(
-                "h-full transition-[width] duration-150",
-                isOverLimit ? "bg-oxblood" : "bg-gilt-600",
+                "h-full rounded-full transition-[width] duration-150",
+                isOverLimit ? "bg-danger" : "bg-gilt-600",
               )}
               style={{ width: `${sliderFillPct}%` }}
             />
-            {/* Hard brass stop pin at 85% */}
             <span
               aria-hidden="true"
-              className="absolute -top-2 -bottom-2 w-[2px] bg-ink"
+              className="absolute -top-1 -bottom-1 w-[2.5px] rounded-full bg-ink"
               style={{ left: `${tick85Left}%` }}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -top-1.5 -bottom-1.5 w-[1.5px] bg-ochre-text"
-              style={{ left: `${tick87Left}%` }}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute -top-2 -bottom-2 w-[2px] bg-oxblood"
-              style={{ left: `${tick90Left}%` }}
             />
           </div>
 
           <input
             type="range"
-            aria-label="Borrow amount slider"
+            aria-label="Choose how much USDC to borrow"
             min={0}
             max={sliderUpperUsdc}
             step={5000}
@@ -210,95 +175,57 @@ export function CreditCalibrator({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-muted tabular-nums">
-          <span>0% LTV</span>
-          <span className="flex items-center gap-3">
-            <span className="font-medium text-ink">STOP 85%</span>
-            <span className="text-ochre-text">WARN 87%</span>
-            <span className="text-oxblood">LIQ 90%</span>
-          </span>
+        <div className="flex items-center justify-between text-[12.5px] font-medium text-muted">
+          <span>$0</span>
+          <span className="text-ink font-semibold">85% Max Limit</span>
         </div>
 
-        {/* Inline OverMaxLtv / Snap Alert */}
-        <div id="borrow-limit-note" className="min-h-[24px]">
+        <div id="borrow-limit-note">
           {isOverLimit ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border border-oxblood/45 bg-danger-fill/60 px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <WaxSeal label="OverMaxLtv" code="#200" tone="oxblood" size="sm" />
-                <span className="text-[13.5px] text-ink">
-                  Opening debt cannot exceed 85.00% LTV ({formatBps(ltvBps)} requested).
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-danger/35 bg-danger-fill/70 px-4 py-3">
+              <span className="text-[13.5px] font-medium text-ink">
+                <strong className="text-danger">Too high (#200):</strong> You can borrow up to 85%
+                of your shares ({formatBps(ltvBps)} requested).
+              </span>
               <button
                 type="button"
                 onClick={onApplyMax}
-                className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-oxblood underline cursor-pointer"
+                className="rounded-full bg-danger px-3.5 py-1 text-[12.5px] font-semibold text-bone hover:opacity-90 cursor-pointer"
               >
-                Cap to 85%
+                Set to 85% Max
               </button>
             </div>
           ) : snapAlert ? (
-            <p className="font-mono text-[11px] text-ochre-text">
-              Mechanical stop at 85.00% opening cap (OverMaxLtv #200). 87% warning and 90%
-              foreclosure are reserved for NAV movement.
+            <p className="text-[13px] font-medium text-ochre-text">
+              Stopped at 85% maximum so your loan always starts with a built-in safety cushion.
             </p>
           ) : null}
         </div>
       </div>
 
-      {/* 3. VISUAL CAP-71 SINGLE-SIGNATURE DEED PREVIEW (WITH ANTIQUE SIGNET RING A09) */}
-      <div className="border border-hairline bg-paper/85 p-4 sm:p-5">
-        <div className="grid grid-cols-1 md:grid-cols-[auto_1fr_auto_1fr] items-center gap-4">
-          {/* Authentic Signet Ring Art Vignette (uncropped object-contain) */}
-          <div className="flex items-center gap-3 md:pr-2">
-            <div className="relative size-16 shrink-0 rounded-full border border-hairline bg-vellum p-1.5 flex items-center justify-center shadow-[var(--shadow-layer)]">
-              <div className="relative size-12">
-                <Art id="A09" manifest={manifest} fill priority sizes="56px" />
-              </div>
-            </div>
-            <div className="md:hidden">
-              <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-gilt-600">
-                CAP-71 SINGLE SIGNATURE
-              </span>
-              <span className="font-serif text-[18px] text-ink">Atomic Credit Deed</span>
-            </div>
+      {/* 3. VISUAL 1-SIGNATURE PROMISE CARD WITH ANTIQUE SIGNET RING (A09) */}
+      <div className="rounded-[14px] border border-hairline bg-paper/75 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <div className="relative size-16 shrink-0 rounded-full border border-hairline bg-vellum p-1.5 flex items-center justify-center">
+          <div className="relative size-12">
+            <Art id="A09" manifest={manifest} fill priority sizes="52px" />
           </div>
+        </div>
 
-          {/* Left Effect: Collateral Stays In Place */}
-          <div className="border border-hairline bg-vellum p-3.5 space-y-1">
-            <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
-              LOCKED IN YOUR VAULT ({orielAccountShort})
-            </span>
-            <span className="block font-mono text-[17px] font-medium text-ink tabular-nums">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 w-full">
+          <div className="rounded-[10px] bg-vellum border border-hairline/80 p-3">
+            <span className="block text-[12px] text-muted">Stays in your vault ({orielAccountShort})</span>
+            <span className="mt-0.5 block text-[17px] font-semibold text-ink tabular-nums">
               1,200,000 ORSH
             </span>
-            <span className="block font-mono text-[10px] text-ok">
-              0 shares moved to pool
-            </span>
+            <span className="block text-[12px] font-medium text-ok">0 shares sent to pool</span>
           </div>
 
-          {/* Single-Sig Seal Connector */}
-          <div className="hidden md:flex flex-col items-center gap-1 px-1">
-            <span className="font-mono text-[9px] font-medium uppercase tracking-[0.09em] text-gilt-600">
-              1 SIG
-            </span>
-            <span aria-hidden="true" className="h-px w-8 bg-ink/40" />
-            <span className="font-mono text-[8.5px] uppercase tracking-[0.07em] text-muted">
-              CAP-71
-            </span>
-          </div>
-
-          {/* Right Effect: Instant USDC Disbursed */}
-          <div className="border border-hairline bg-vellum p-3.5 space-y-1">
-            <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
-              DISBURSED TO YOUR WALLET
-            </span>
-            <span className="block font-mono text-[17px] font-medium text-ink tabular-nums">
+          <div className="rounded-[10px] bg-vellum border border-hairline/80 p-3">
+            <span className="block text-[12px] text-muted">Cash sent to your wallet</span>
+            <span className="mt-0.5 block text-[17px] font-semibold text-ink tabular-nums">
               {formatUsdc(parsedDraw, 2)}
             </span>
-            <span className="block font-mono text-[10px] text-ink-2">
-              + {formatUsdc(feeAmount, 2)} origination fee
-            </span>
+            <span className="block text-[12px] text-ink-2">1 wallet signature total</span>
           </div>
         </div>
       </div>
