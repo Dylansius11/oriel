@@ -38,7 +38,7 @@ pub struct NavReading {
 
 #[contractclient(name = "NavClient")]
 pub trait NavInterface {
-    fn latest_nav(env: Env, asset: Address) -> NavReading;
+    fn get_nav(env: Env, asset: Address) -> NavReading;
 }
 
 #[contracttype]
@@ -189,7 +189,7 @@ fn check_nav_and_band(
     }
 
     let reading = NavClient::new(env, &init.nav_feed)
-        .try_latest_nav(&profile.asset)
+        .try_get_nav(&profile.asset)
         .map_err(|_| GuardError::NavStale)?
         .map_err(|_| GuardError::NavStale)?;
 

@@ -22,7 +22,7 @@ impl MockNavFeed {
         env.storage().instance().set(&asset, &(price, observed_at));
     }
 
-    pub fn latest_nav(env: Env, asset: Address) -> NavReading {
+    pub fn get_nav(env: Env, asset: Address) -> NavReading {
         let (price, observed_at): (i128, u64) = env.storage().instance().get(&asset).unwrap();
         let now = env.ledger().timestamp();
         NavReading {
