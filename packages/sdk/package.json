@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./delegated": {
+      "types": "./dist/delegated.d.ts",
+      "import": "./dist/delegated.js"
+    },
     "./demo": {
       "types": "./dist/demo.d.ts",
       "import": "./dist/demo.js"
