@@ -8,6 +8,11 @@ members = [
     "spike-market",
     "spike-forwarder",
     "strategies/safe-strategy",
+    "strategies/zenex-strategy",
+    "touchstone-guard",
+    "issuer-gate",
+    "oriel-route",
+    "oriel-auction",
 ]
 
 [workspace.package]
