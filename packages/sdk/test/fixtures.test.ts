@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import manifest from "../../../deployments/testnet.json" with { type: "json" };
 import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
 import { fixturePool, fixtureScenario } from "../src/fixtures.js";
-import { createOrielClient, deriveOrielAddress, formatAmount7, formatBps, formatNav7, loadManifest, parseAmount7 } from "../src/index.js";
+import { createOrielClient, decodeSimulationRefusal, deriveOrielAddress, formatAmount7, formatBps, formatNav7, loadManifest, parseAmount7 } from "../src/index.js";
+import lienSimulation from "./fixtures/lien-active-2026-12-19.json" with { type: "json" };
 
 it("replays all recorded demo beats in order without live transaction evidence", () => {
   expect(fixtureScenario.steps).toHaveLength(12);
@@ -24,7 +25,7 @@ it("carries the exact borrow, stress refusal, override and foreclosure amounts",
     source: "fixture", pledgedShares: 12_000_000_000_000n, debt: 10_025_000_000_000n,
     ltvBps: 8354, status: "Active", closeReason: null, nav: { price: 10_000_000n, timestamp: 1797607950n },
   });
-  expect(pledgedRefusal.refusal).toMatchObject({ code: 100, name: "LienActive" });
+  expect(pledgedRefusal.refusal).toEqual({ ...decodeSimulationRefusal({ events: lienSimulation.events }), source: "fixture" });
   expect(warning.position).toMatchObject({ status: "AtRisk", ltvBps: 8747, nav: { price: 9_550_000n, timestamp: 1797608120n } });
   expect(shockRefusal.attemptedNav).toBe(9_000_000n);
   expect(shockRefusal.refusal).toMatchObject({ code: 401, name: "StepTooLarge" });

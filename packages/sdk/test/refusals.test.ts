@@ -1,6 +1,7 @@
-import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { xdr } from "@stellar/stellar-sdk";
 import { expect, it } from "vitest";
 import { decodeRefusal, decodeSimulationRefusal } from "../src/index.js";
+import lienSimulation from "./fixtures/lien-active-2026-12-19.json" with { type: "json" };
 import observed from "./fixtures/nav-missing-2026-12-19.json" with { type: "json" };
 
 // Checked against docs/technical/SMART-CONTRACT.md section 5, Encoding, errors and auth.
@@ -31,22 +32,13 @@ it("decodes the raw DiagnosticEvent XDR recorded by a testnet read", () => {
   expect(decodeSimulationRefusal(observed)).toEqual(decodeRefusal(402));
 });
 
-it("finds a custom-account refusal behind a generic host auth error", () => {
-  // Synthetic #100 event: the real demo account's loan is already closed.
-  const captured = xdr.DiagnosticEvent.fromXDR(observed.events[0], "base64");
-  const event = new xdr.DiagnosticEvent({
-    inSuccessfulContractCall: false,
-    event: new xdr.ContractEvent({
-      ext: captured.event.ext,
-      contractId: null,
-      type: captured.event.type,
-      body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({
-        topics: [nativeToScVal("error", { type: "symbol" }), xdr.ScVal.scvError(xdr.ScError.sceContract(100))],
-        data: xdr.ScVal.scvVoid(),
-      })),
-    }),
+it("decodes LienActive from Bagas's four recorded enforcing simulation events", () => {
+  expect(lienSimulation.events).toHaveLength(4);
+  expect(decodeSimulationRefusal({ events: lienSimulation.events })).toMatchObject({
+    kind: "known", code: 100, name: "LienActive", contract: "oriel-account",
   });
-  expect(decodeSimulationRefusal({ error: "HostError: Error(Auth, InvalidAction)", events: ["invalid", event] })).toEqual(decodeRefusal(100));
+  const events = lienSimulation.events.map((event) => xdr.DiagnosticEvent.fromXDR(event, "base64"));
+  expect(decodeSimulationRefusal({ error: lienSimulation.error, events: ["invalid", ...events] })).toEqual(decodeRefusal(100));
 });
 
 it("separates unknown contract numbers from undecodable host errors", () => {

@@ -1,8 +1,9 @@
 import manifestJson from "../../../deployments/testnet.json" with { type: "json" };
 import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
+import recordedLienSimulation from "../test/fixtures/lien-active-2026-12-19.json" with { type: "json" };
 import type { LoanId, NavReading, Pool, Position } from "./domain.js";
 import { loadManifest } from "./manifest.js";
-import { decodeRefusal, type Refusal } from "./refusals.js";
+import { decodeRefusal, decodeSimulationRefusal, type Refusal } from "./refusals.js";
 
 const source = "fixture" as const;
 export const fixtureManifest = { ...loadManifest(manifestJson), source };
@@ -173,7 +174,14 @@ function buildSteps(): readonly FixtureStep[] {
         break;
       }
     }
-    const refusal = raw.refusalCode === undefined ? null : { ...decodeRefusal(Number(raw.refusalCode)), source };
+    // B05 replays the demo receipt, but its refusal evidence is Bagas's recorded
+    // enforcing simulation of a separate loan (#2), not the B05 transaction.
+    const refusal = beat.beatId === "B05"
+      ? decodeSimulationRefusal({ events: recordedLienSimulation.events })
+      : raw.refusalCode === undefined ? null : decodeRefusal(Number(raw.refusalCode));
+    if (beat.beatId === "B05" && refusal?.code !== 100) {
+      throw new Error("Recorded B05 refusal evidence is missing LienActive");
+    }
     if (ledger !== null) poolLedger = ledger;
     const pool: Pool<"fixture"> = {
       source,
@@ -197,7 +205,7 @@ function buildSteps(): readonly FixtureStep[] {
       position,
       nav,
       pool,
-      refusal,
+      refusal: refusal ? { ...refusal, source } : null,
       foreclosure,
       drawn,
       attemptedNav,
