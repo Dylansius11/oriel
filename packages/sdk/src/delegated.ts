@@ -10,7 +10,8 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-import spikeDeployment from "../../../deployments/spike-s1-s4.json" with { type: "json" };
+/** S4a spike market (`deployments/spike-s1-s4.json` `s1.spikeMarketId`; that file starts with a BOM, so bundlers cannot import it). */
+const SPIKE_MARKET_ID = "CAUNHUXOQJHVFCVU5GTAIGY6HZ6CNT22EPDQB7NCPUH7Z5G2MSTRT5TV";
 import testnetDeployment from "../../../deployments/testnet.json" with { type: "json" };
 import { deriveOrielAddress } from "./address.js";
 import type { WalletSession } from "./domain.js";
@@ -141,7 +142,7 @@ export function simulateOrielShareTransfer(wallet: Signer, session: WalletSessio
 /** The S4a spike's permission check: requires the account's authorization and just returns tag 42. */
 export function simulateS4OwnerGated(wallet: Signer, session: WalletSession) {
   return simulateDelegatedInvocation({ wallet, session, invocation: {
-    contract: spikeDeployment.s1.spikeMarketId,
+    contract: SPIKE_MARKET_ID,
     method: "spike_owner_gated",
     args: [new Address(deriveOrielAddress(session.owner, manifest)).toScVal(), nativeToScVal(42n, { type: "u64" })],
   } });
