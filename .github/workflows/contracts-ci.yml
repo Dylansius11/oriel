@@ -19,8 +19,8 @@ jobs:
         working-directory: contracts
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust stable + wasm32v1-none + clippy + rustfmt
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust 1.100.1 + wasm32v1-none + clippy + rustfmt
+        uses: dtolnay/rust-toolchain@1.100.1
         with:
           targets: wasm32v1-none
           components: clippy, rustfmt

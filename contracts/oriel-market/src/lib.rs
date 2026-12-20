@@ -295,11 +295,11 @@ impl OrielMarket {
     }
 
     pub fn rescue_repay(
-        _env: Env,
-        _loan_id: u64,
-        _max_amount: i128,
+        env: Env,
+        loan_id: u64,
+        max_amount: i128,
     ) -> Result<Repayment, MarketError> {
-        Err(MarketError::RescueNotAllowed)
+        loans::rescue_repay(&env, loan_id, max_amount)
     }
 
     pub fn foreclose(

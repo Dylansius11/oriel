@@ -117,11 +117,11 @@ Order follows the cut order in reverse priority: F11 first. Bagas may run these 
 
 | | Id | Task | Feature | After | Done when |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G2 | Rescue at 87% works; helper transfer elsewhere refused (`HelperScopeViolation`) |
-| [ ] | LB-31 | Strategy adapter and safe strategy (S8 first) | F12 | LB-30 | Deposit and withdraw within caps; over-cap refused |
-| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G2 | Passkey-signed borrow and a sponsored call land |
-| [ ] | LB-33 | Free surplus accounting | F14 | G2 | Surplus moves; one more share refused |
-| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G2 | Large transfer queued and cancelled by guardian |
+| [x] | LB-30 | Autopilot Protect: rescue policy, buffer, helper scope, market rescue checks | F11 | G2 | [V 2026-12-19] `oriel-account` (`set_autopilot_policy`, `consume_rescue`, `enforce_helper_contexts`, `send_stable`) + `oriel-market` (`repay(..., Rescue)`, `rescue_repay`, `add_collateral(..., Helper)`) implemented; `tier1_autopilot_helper_scope_and_protected_balance` & `tier1_autopilot_rescue_and_helper_collateral` green (rescue at 8747 bps, `#110 HelperScopeViolation`, `#115 ProtectedBalance`); contracts not yet deployed to testnet (G2 addresses unchanged) |
+| [x] | LB-31 | Strategy adapter and safe strategy (S8 first) | F12 | LB-30 | [V 2026-12-19] `contracts/strategies/safe-strategy` + account `set_strategy_cap`/`reserve_strategy`/`clear_strategy` implemented; `safe_strategy_deposit_yield_cap_and_delisted_exit` & `tier1_free_surplus_withdraw_free_and_strategy_caps` green (5% S8 subsidy yield, `#501 CapExceeded`, delisted exit works); not yet deployed to testnet (G2 addresses unchanged) |
+| [ ] | LB-32 | Passkey signer and relayer (S7 first) | F13 | G2 | [V 2026-12-19] Contract P-256 `secp256r1_verify` (`AccountAuth::Passkey`, `set_passkey`) + `services/relayer` (`@oriel/relayer` fee-bump sponsor, 2/2 unit tests green) implemented; live testnet passkey + S7 fee-bump tx not yet executed |
+| [x] | LB-33 | Free surplus accounting | F14 | G2 | [V 2026-12-19] `oriel-account::withdraw_free` implemented; `tier1_free_surplus_withdraw_free_and_strategy_caps` green (exact 300k surplus moves to immutable owner, +1 stroop refused `#104 LienExceedsBalance`, frozen owner refused `#117 CollateralFrozen`); not yet deployed to testnet |
+| [ ] | LB-34 | Guardian veto (S5 first) | F16 | G2 | [V 2026-12-19] `oriel-account` ML-DSA-44 `ml_dsa_44_verify` (`set_guardian`, `queue_payment`, `cancel_payment`, `execute_payment`) implemented; `tier1_passkey_validation_and_guardian_queue_delay` green (600s delay `#114 QueueNotReady`, stale cancel `#113 GuardianRefused`, execute after delay); live S5 ML-DSA-44 signing vector not yet executed |
 
 ### B5. Tier 2 (only if Tier 1 is green; reverse cut order)
 
