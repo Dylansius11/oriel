@@ -127,13 +127,13 @@ Order follows the cut order in reverse priority: F11 first. Bagas may run these 
 
 ### B5. Tier 2 (only if Tier 1 is green; reverse cut order)
 
-| | Id | Task | Feature |
-| --- | --- | --- | --- |
-| [ ] | LB-40 | Touchstone price guard and exploit replay | F19 |
-| [ ] | LB-41 | Zenex strategy (S9 first) and best-earn agent support | F18 |
-| [ ] | LB-42 | Clawback Clock `issuer-gate` | F20 |
-| [ ] | LB-43 | Route: payee limits and auto-repay | F17 |
-| [ ] | LB-44 | Sealed-bid liquidator auction | F21 |
+| | Id | Task | Feature | Done when |
+| --- | --- | --- | --- | --- |
+| [x] | LB-40 | Touchstone price guard and exploit replay | F19 | [V 2026-12-20] `contracts/touchstone-guard` (`3/3` unit tests green, WASM `11,205 B`) + **live testnet proof** (`deployments/testnet-tier2-receipts.json`): `CB7K...DG5J`, two-pool replay refuses thin pool (`DepthTooThin #600`) & manipulated deep pool (`OutsideNavBand #601`), real Ed25519-signed quote passes (`9b04...fbf6` ledger `6349902`, `deviation_bps=50`) |
+| [x] | LB-41 | Zenex strategy (S9 first) and best-earn agent support | F18 | [V 2026-12-20] `contracts/strategies/zenex-strategy` (`StrategyAdapter` ABI, `risk_label=Hedge`, `rank_best_earn` allowlist-only ranking, WASM `12,040 B`) + **live testnet proof** (`deployments/testnet-tier2-receipts.json`): `CCES...WU4O`, `rank_best_earn` ranks Zenex `850 bps Hedge` over Safe `500 bps Safe`, live Carol deposit (`8ea9...9702`) & full withdraw (`f453...835c`) |
+| [x] | LB-42 | Clawback Clock `issuer-gate` | F20 | [V 2026-12-20] `contracts/issuer-gate` (`3/3` unit tests green, mandatory 24h `86,400 s` timelock, WASM `12,566 B`) + **live testnet Protocol 30 proof** (`deployments/testnet-tier2-receipts.json`): `CCBT...W5HB` (admin of `CLWK3` SAC `CDNQ...W3EP`), early execute refused `DelayNotElapsed #701`, **live 2-of-3 committee + FIPS 204 ML-DSA-44 (1,312B pk / 2,420B sig) `emergency_execute` froze target** (`06d0...c514`, `authorized=false`) |
+| [x] | LB-43 | Route: payee limits and auto-repay | F17 | [V 2026-12-20] `contracts/oriel-route` (allowlist/cap/expiry + permissionless `sweep_repay`, WASM `10,407 B`) + **live testnet proof** (`deployments/testnet-tier2-receipts.json`): `CAVH...3YAG`, allowlisted `pay` (`5dd0...a70c`), over-cap refused `CapExceeded #803`, **permissionless `sweep_repay` by third-party `sponsor` swept 750 USDC into live `oriel-market::repay`** (`8292...8917` ledger `6349943`), temp loan #5 closed cleanly (`a5c0...438e`) |
+| [x] | LB-44 | Sealed-bid liquidator auction | F21 | [V 2026-12-20] `contracts/oriel-auction` (`2/2` unit tests green, SHA-256 commit/reveal + atomic outbid refund + 100% surplus to owner, WASM `13,604 B`) + **live testnet proof** (`deployments/testnet-tier2-receipts.json`): `CCE3...G6Q3`, 2 sealed commits (`23aa...87fc`, `b63d...c5b0`), 2 reveals (`a0be...4680`, `cc46...989a`), **permissionless `settle_auction` (`5c44...6122` ledger `6349963`) paid 100 USDC debt + 20 USDC surplus directly to owner** |
 
 ## Lane D: Dylan (product, frontend, wiring)
 
