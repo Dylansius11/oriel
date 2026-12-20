@@ -34,7 +34,7 @@ if (typeof window !== "undefined") {
 export const networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CCSF5EYLASUU2INWLPHEH2JGTZXTBKTOELX5D6KJTPTQPIUO6IO7ZFCO",
+    contractId: "CBM7KFA44IUA7MW7IFTAQZAH5LT5UMKZYLZRCO2GKMP2P5MCWXD3WK4H",
   }
 } as const
 
@@ -171,6 +171,16 @@ export type CollateralMode = {tag: "Owner", values: void} | {tag: "Helper", valu
 export type MaybeNavReading = {tag: "None", values: void} | {tag: "Some", values: readonly [NavReading]};
 
 
+export interface AccountRepayment {
+  asset: string;
+  closed: boolean;
+  debt_remaining: i128;
+  loan_account: string;
+  paid: i128;
+  released_pledge: i128;
+}
+
+
 export interface ForeclosureReceipt {
   bad_debt: i128;
   debt: i128;
@@ -183,6 +193,7 @@ export interface ForeclosureReceipt {
   shares_sold: i128;
   shares_unsold: i128;
 }
+
 
 
 
@@ -238,6 +249,11 @@ export interface Client {
    * Construct and simulate a foreclose transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   foreclose: ({loan_id, liquidator}: {loan_id: u64, liquidator: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<ForeclosureReceipt>>>
+
+  /**
+   * Construct and simulate a loan_debt transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  loan_debt: ({loan_id}: {loan_id: u64}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
   /**
    * Construct and simulate a open_loan transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -315,6 +331,11 @@ export interface Client {
   repay_and_close: ({loan_id, payer, max_amount}: {loan_id: u64, payer: string, max_amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<Repayment>>>
 
   /**
+   * Construct and simulate a repay_by_account transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  repay_by_account: ({loan_id, payer, amount}: {loan_id: u64, payer: string, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<AccountRepayment>>>
+
+  /**
    * Construct and simulate a strategy_allowed transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   strategy_allowed: ({strategy}: {strategy: string}, options?: MethodOptions) => Promise<AssembledTransaction<boolean>>
@@ -323,6 +344,26 @@ export interface Client {
    * Construct and simulate a release_collateral transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   release_collateral: ({loan_id, amount}: {loan_id: u64, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a open_loan_by_account transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  open_loan_by_account: ({account, asset, pledge, draw}: {account: string, asset: string, pledge: i128, draw: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u64>>>
+
+  /**
+   * Construct and simulate a add_collateral_by_account transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  add_collateral_by_account: ({loan_id, amount}: {loan_id: u64, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<readonly [string, i128]>>>
+
+  /**
+   * Construct and simulate a repay_and_close_by_account transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  repay_and_close_by_account: ({loan_id, payer, max_amount}: {loan_id: u64, payer: string, max_amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<AccountRepayment>>>
+
+  /**
+   * Construct and simulate a release_collateral_by_account transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  release_collateral_by_account: ({loan_id, amount}: {loan_id: u64, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<readonly [string, i128]>>>
 
 }
 export class Client extends ContractClient {
@@ -352,6 +393,7 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAIZ2V0X2xvYW4AAAABAAAAAAAAAAdsb2FuX2lkAAAAAAYAAAABAAAD6QAAB9AAAAAETG9hbgAAB9AAAAALTWFya2V0RXJyb3IA",
         "AAAAAAAAAAAAAAAId2l0aGRyYXcAAAADAAAAAAAAAAJscAAAAAAAEwAAAAAAAAAGc2hhcmVzAAAAAAALAAAAAAAAAAptaW5fYW1vdW50AAAAAAALAAAAAQAAA+kAAAALAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
         "AAAAAAAAAAAAAAAJZm9yZWNsb3NlAAAAAAAAAgAAAAAAAAAHbG9hbl9pZAAAAAAGAAAAAAAAAApsaXF1aWRhdG9yAAAAAAATAAAAAQAAA+kAAAfQAAAAEkZvcmVjbG9zdXJlUmVjZWlwdAAAAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
+        "AAAAAAAAAAAAAAAJbG9hbl9kZWJ0AAAAAAAAAQAAAAAAAAAHbG9hbl9pZAAAAAAGAAAAAQAAA+kAAAALAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
         "AAAAAAAAAAAAAAAJb3Blbl9sb2FuAAAAAAAABAAAAAAAAAAHYWNjb3VudAAAAAATAAAAAAAAAAVhc3NldAAAAAAAABMAAAAAAAAABnBsZWRnZQAAAAAACwAAAAAAAAAEZHJhdwAAAAsAAAABAAAD6QAAAAYAAAfQAAAAC01hcmtldEVycm9yAA==",
         "AAAAAAAAAAAAAAAJc2V0X2Fzc2V0AAAAAAAAAgAAAAAAAAAFYWRtaW4AAAAAAAATAAAAAAAAAAZjb25maWcAAAAAB9AAAAALQXNzZXRDb25maWcAAAAAAQAAA+kAAAACAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
         "AAAAAAAAAAAAAAAKbHBfYmFsYW5jZQAAAAAAAQAAAAAAAAACbHAAAAAAABMAAAABAAAACw==",
@@ -368,8 +410,13 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAOYWRkX2NvbGxhdGVyYWwAAAAAAAMAAAAAAAAAB2xvYW5faWQAAAAABgAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAARtb2RlAAAH0AAAAA5Db2xsYXRlcmFsTW9kZQAAAAAAAQAAA+kAAAALAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
         "AAAAAAAAAAAAAAAOc2V0X2xpcXVpZGF0b3IAAAAAAAMAAAAAAAAABWFkbWluAAAAAAAAEwAAAAAAAAAKbGlxdWlkYXRvcgAAAAAAEwAAAAAAAAAHYWxsb3dlZAAAAAABAAAAAQAAA+kAAAACAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
         "AAAAAAAAAAAAAAAPcmVwYXlfYW5kX2Nsb3NlAAAAAAMAAAAAAAAAB2xvYW5faWQAAAAABgAAAAAAAAAFcGF5ZXIAAAAAAAATAAAAAAAAAAptYXhfYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAACVJlcGF5bWVudAAAAAAAB9AAAAALTWFya2V0RXJyb3IA",
+        "AAAAAAAAAAAAAAAQcmVwYXlfYnlfYWNjb3VudAAAAAMAAAAAAAAAB2xvYW5faWQAAAAABgAAAAAAAAAFcGF5ZXIAAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAB9AAAAAQQWNjb3VudFJlcGF5bWVudAAAB9AAAAALTWFya2V0RXJyb3IA",
         "AAAAAAAAAAAAAAAQc3RyYXRlZ3lfYWxsb3dlZAAAAAEAAAAAAAAACHN0cmF0ZWd5AAAAEwAAAAEAAAAB",
         "AAAAAAAAAAAAAAAScmVsZWFzZV9jb2xsYXRlcmFsAAAAAAACAAAAAAAAAAdsb2FuX2lkAAAAAAYAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAACwAAB9AAAAALTWFya2V0RXJyb3IA",
+        "AAAAAAAAAAAAAAAUb3Blbl9sb2FuX2J5X2FjY291bnQAAAAEAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAABWFzc2V0AAAAAAAAEwAAAAAAAAAGcGxlZGdlAAAAAAALAAAAAAAAAARkcmF3AAAACwAAAAEAAAPpAAAABgAAB9AAAAALTWFya2V0RXJyb3IA",
+        "AAAAAAAAAAAAAAAZYWRkX2NvbGxhdGVyYWxfYnlfYWNjb3VudAAAAAAAAAIAAAAAAAAAB2xvYW5faWQAAAAABgAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAPtAAAAAgAAABMAAAALAAAH0AAAAAtNYXJrZXRFcnJvcgA=",
+        "AAAAAAAAAAAAAAAacmVwYXlfYW5kX2Nsb3NlX2J5X2FjY291bnQAAAAAAAMAAAAAAAAAB2xvYW5faWQAAAAABgAAAAAAAAAFcGF5ZXIAAAAAAAATAAAAAAAAAAptYXhfYW1vdW50AAAAAAALAAAAAQAAA+kAAAfQAAAAEEFjY291bnRSZXBheW1lbnQAAAfQAAAAC01hcmtldEVycm9yAA==",
+        "AAAAAAAAAAAAAAAdcmVsZWFzZV9jb2xsYXRlcmFsX2J5X2FjY291bnQAAAAAAAACAAAAAAAAAAdsb2FuX2lkAAAAAAYAAAAAAAAABmFtb3VudAAAAAAACwAAAAEAAAPpAAAD7QAAAAIAAAATAAAACwAAB9AAAAALTWFya2V0RXJyb3IA",
         "AAAAAQAAAAAAAAAAAAAABExvYW4AAAAHAAAAAAAAAAdhY2NvdW50AAAAABMAAAAAAAAABWFzc2V0AAAAAAAAEwAAAAAAAAAMY2xvc2VfcmVhc29uAAAH0AAAAAtDbG9zZVJlYXNvbgAAAAAAAAAACWNsb3NlZF9hdAAAAAAAA+gAAAAGAAAAAAAAAApkZWJ0X3VuaXRzAAAAAAALAAAAAAAAAAlvcGVuZWRfYXQAAAAAAAAGAAAAAAAAAAdwbGVkZ2VkAAAAAAs=",
         "AAAAAQAAAAAAAAAAAAAABkhlYWx0aAAAAAAACAAAAAAAAAAEZGVidAAAAAsAAAAAAAAACWVmZmVjdGl2ZQAAAAAAAAsAAAAAAAAAD2xpcXVpZGF0aW9uX25hdgAAAAALAAAAAAAAAAdsdHZfYnBzAAAAAAQAAAAAAAAAA25hdgAAAAfQAAAAD01heWJlTmF2UmVhZGluZwAAAAAAAAAADHBhdXNlX3JlYXNvbgAAA+gAAAAEAAAAAAAAAAdwbGVkZ2VkAAAAAAsAAAAAAAAABXN0YXRlAAAAAAAH0AAAAAlMb2FuU3RhdGUAAAA=",
         "AAAAAQAAAAAAAAAAAAAABlBhcmFtcwAAAAAABgAAAAAAAAAIYmFzZV9icHMAAAAEAAAAAAAAAAhraW5rX2JwcwAAAAQAAAAAAAAAD29yaWdpbmF0aW9uX2JwcwAAAAAEAAAAAAAAAAtyZXNlcnZlX2JwcwAAAAAEAAAAAAAAAApzbG9wZTFfYnBzAAAAAAAEAAAAAAAAAApzbG9wZTJfYnBzAAAAAAAE",
@@ -385,6 +432,7 @@ export class Client extends ContractClient {
         "AAAABAAAAAAAAAAAAAAAC01hcmtldEVycm9yAAAAABYAAAAAAAAADVVua25vd25Jc3N1ZXIAAAAAAAEsAAAAAAAAAA1Bc3NldERpc2FibGVkAAAAAAABLQAAAAAAAAAITmF2U3RhbGUAAAEuAAAAAAAAAApPdmVyTWF4THR2AAAAAAEvAAAAAAAAAAtQb29sQ2FzaExvdwAAAAEwAAAAAAAAAA9Ob3RGb3JlY2xvc2FibGUAAAABMQAAAAAAAAAUTGlxdWlkYXRvck5vdEFsbG93ZWQAAAEyAAAAAAAAABBDb2xsYXRlcmFsRnJvemVuAAABMwAAAAAAAAAPTm90T3JpZWxBY2NvdW50AAAAATQAAAAAAAAADExvYW5Ob3RGb3VuZAAAATUAAAAAAAAADUludmFsaWRBbW91bnQAAAAAAAE2AAAAAAAAAA9Mb2FuQWxyZWFkeU9wZW4AAAABNwAAAAAAAAAKTG9hbkNsb3NlZAAAAAABOAAAAAAAAAAITm90QWRtaW4AAAE5AAAAAAAAAA1JbnZhbGlkQ29uZmlnAAAAAAABOgAAAAAAAAAPQXJpdGhtZXRpY0xpbWl0AAAAATsAAAAAAAAAC0xwU2hhcmVzTG93AAAAATwAAAAAAAAAEFJlc2N1ZU5vdEFsbG93ZWQAAAE9AAAAAAAAABJTdHJhdGVneU5vdEFsbG93ZWQAAAAAAT4AAAAAAAAADVBvb2xJbnNvbHZlbnQAAAAAAAE/AAAAAAAAAAxUb29GZXdTaGFyZXMAAAFAAAAAAAAAAA1QYXlvZmZDaGFuZ2VkAAAAAAABQQ==",
         "AAAAAgAAAAAAAAAAAAAADkNvbGxhdGVyYWxNb2RlAAAAAAACAAAAAAAAAAAAAAAFT3duZXIAAAAAAAAAAAAAAAAAAAZIZWxwZXIAAA==",
         "AAAAAgAAAAAAAAAAAAAAD01heWJlTmF2UmVhZGluZwAAAAACAAAAAAAAAAAAAAAETm9uZQAAAAEAAAAAAAAABFNvbWUAAAABAAAH0AAAAApOYXZSZWFkaW5nAAA=",
+        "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",
@@ -397,6 +445,7 @@ export class Client extends ContractClient {
         "AAAABQAAAAAAAAAAAAAACkxvYW5SZXBhaWQAAAAAAAEAAAAKTG9hblJlcGFpZAAAAAAABAAAAAAAAAAHbG9hbl9pZAAAAAAGAAAAAQAAAAAAAAAFcGF5ZXIAAAAAAAATAAAAAQAAAAAAAAAEcGFpZAAAAAsAAAAAAAAAAAAAAA5kZWJ0X3JlbWFpbmluZwAAAAAACwAAAAAAAAAB",
         "AAAABQAAAAAAAAAAAAAACkxwV2l0aGRyYXcAAAAAAAEAAAAKTHBXaXRoZHJhdwAAAAAAAwAAAAAAAAACbHAAAAAAABMAAAABAAAAAAAAAAZidXJuZWQAAAAAAAsAAAAAAAAAAAAAAAZhbW91bnQAAAAAAAsAAAAAAAAAAQ==",
         "AAAABQAAAAAAAAAAAAAAC1N0cmF0ZWd5U2V0AAAAAAEAAAALU3RyYXRlZ3lTZXQAAAAAAgAAAAAAAAAIc3RyYXRlZ3kAAAATAAAAAQAAAAAAAAAHYWxsb3dlZAAAAAABAAAAAAAAAAE=",
+        "AAAABQAAAAAAAAAAAAAADFJlc2N1ZVJlcGFpZAAAAAEAAAAMUmVzY3VlUmVwYWlkAAAABAAAAAAAAAAHbG9hbl9pZAAAAAAGAAAAAQAAAAAAAAAHYWNjb3VudAAAAAATAAAAAQAAAAAAAAAEcGFpZAAAAAsAAAAAAAAAAAAAABBidWZmZXJfcmVtYWluaW5nAAAACwAAAAAAAAAB",
         "AAAABQAAAAAAAAAAAAAADUxpcXVpZGF0b3JTZXQAAAAAAAABAAAADUxpcXVpZGF0b3JTZXQAAAAAAAACAAAAAAAAAApsaXF1aWRhdG9yAAAAAAATAAAAAQAAAAAAAAAHYWxsb3dlZAAAAAABAAAAAAAAAAE=",
         "AAAABQAAAAAAAAAAAAAAD0NvbGxhdGVyYWxBZGRlZAAAAAABAAAAD0NvbGxhdGVyYWxBZGRlZAAAAAAEAAAAAAAAAAdsb2FuX2lkAAAAAAYAAAABAAAAAAAAAAdhY2NvdW50AAAAABMAAAABAAAAAAAAAAVhZGRlZAAAAAAAAAsAAAAAAAAAAAAAAA10b3RhbF9wbGVkZ2VkAAAAAAAACwAAAAAAAAAB",
         "AAAABQAAAAAAAAAAAAAAEkNvbGxhdGVyYWxSZWxlYXNlZAAAAAAAAQAAABJDb2xsYXRlcmFsUmVsZWFzZWQAAAAAAAQAAAAAAAAAB2xvYW5faWQAAAAABgAAAAEAAAAAAAAAB2FjY291bnQAAAAAEwAAAAEAAAAAAAAACHJlbGVhc2VkAAAACwAAAAAAAAAAAAAADXRvdGFsX3BsZWRnZWQAAAAAAAALAAAAAAAAAAE=" ]),
@@ -412,6 +461,7 @@ export class Client extends ContractClient {
         get_loan: this.txFromJSON<Result<Loan>>,
         withdraw: this.txFromJSON<Result<i128>>,
         foreclose: this.txFromJSON<Result<ForeclosureReceipt>>,
+        loan_debt: this.txFromJSON<Result<i128>>,
         open_loan: this.txFromJSON<Result<u64>>,
         set_asset: this.txFromJSON<Result<void>>,
         lp_balance: this.txFromJSON<i128>,
@@ -427,7 +477,12 @@ export class Client extends ContractClient {
         add_collateral: this.txFromJSON<Result<i128>>,
         set_liquidator: this.txFromJSON<Result<void>>,
         repay_and_close: this.txFromJSON<Result<Repayment>>,
+        repay_by_account: this.txFromJSON<Result<AccountRepayment>>,
         strategy_allowed: this.txFromJSON<boolean>,
-        release_collateral: this.txFromJSON<Result<i128>>
+        release_collateral: this.txFromJSON<Result<i128>>,
+        open_loan_by_account: this.txFromJSON<Result<u64>>,
+        add_collateral_by_account: this.txFromJSON<Result<readonly [string, i128]>>,
+        repay_and_close_by_account: this.txFromJSON<Result<AccountRepayment>>,
+        release_collateral_by_account: this.txFromJSON<Result<readonly [string, i128]>>
   }
 }

@@ -34,7 +34,7 @@ if (typeof window !== "undefined") {
 export const networks = {
   testnet: {
     networkPassphrase: "Test SDF Network ; September 2015",
-    contractId: "CBICM4PIPOJPU6L74YJWVYANG74LWH3UWCARFVNO7OIQDIEDRF53PS75",
+    contractId: "CBYJTMF4UEM7UQVMYAOHAD6KPHW77TWJXKRPDEIQBXQOGI7KFKAZATIE",
   }
 } as const
 
