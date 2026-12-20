@@ -8,7 +8,6 @@ import { useAppSession } from "../../lib/data/app-state";
 import type { FixtureBeatId } from "../../lib/data/client";
 import { txExplorerUrl } from "../../lib/explorer";
 import { shortenHash } from "../../lib/format";
-import { SerialStamp, WaxSeal } from "../engraving";
 import type { BankDraftSlipData } from "../shared/BankDraftSlip";
 import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
@@ -16,16 +15,16 @@ import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, CopyIcon } from "../ui/Ico
 import { useToast } from "../ui/Toast";
 
 interface ChapterGroup {
-  roman: string;
+  step: string;
   label: string;
   beats: ReadonlyArray<FixtureBeatId>;
 }
 
 const CHAPTERS: ReadonlyArray<ChapterGroup> = [
-  { roman: "I", label: "Custody Setup", beats: ["B01", "B02a", "B02b", "B02c"] },
-  { roman: "II", label: "Pinning & Borrow", beats: ["B03", "B04", "B05"] },
-  { roman: "III", label: "NAV & Step Guards", beats: ["B06", "B07", "B08"] },
-  { roman: "IV", label: "Atomic Settlement", beats: ["B09", "B10"] },
+  { step: "1", label: "Setup & Vault", beats: ["B01", "B02a", "B02b", "B02c"] },
+  { step: "2", label: "Borrow & Lock", beats: ["B03", "B04", "B05"] },
+  { step: "3", label: "Price Drops", beats: ["B06", "B07", "B08"] },
+  { step: "4", label: "Clean Payoff", beats: ["B09", "B10"] },
 ];
 
 export interface LifecycleRibbonProps {
@@ -36,10 +35,10 @@ export interface LifecycleRibbonProps {
 }
 
 /**
- * Bespoke Oriel Instrument #5: 12-Beat Interactive Lifecycle Story Ribbon + Dossier Inspector.
- * Organizes all 12 testnet beats into 4 visual architectural chapters with color-coded landed
- * vs. refusal guard nodes (#300, #100, #401), paired with an engraved Wax Scroll (A12)
- * split inspector and one-click "Inspect this Beat in Vault ->" navigation.
+ * Interactive 4-Stage Story Timeline & Spotlight Receipt Card (/app/proof):
+ * Lets anyone click through all 12 recorded steps (9 on-chain successes + 3 blocked attacks),
+ * read what happened in plain English with an authentic Wax Scroll (A12) vignette,
+ * verify the live hash on Stellar Expert, or jump straight into that state inside /app.
  */
 export function LifecycleRibbon({
   manifest,
@@ -59,7 +58,7 @@ export function LifecycleRibbon({
     try {
       await navigator.clipboard.writeText(hash);
       setCopiedHash(true);
-      push({ title: "Transaction hash copied", description: shortenHash(hash, 8, 6), tone: "info" });
+      push({ title: "Receipt hash copied", description: shortenHash(hash, 8, 6), tone: "info" });
       window.setTimeout(() => setCopiedHash(false), 1600);
     } catch {
       // Clipboard blocked
@@ -73,41 +72,43 @@ export function LifecycleRibbon({
 
   return (
     <div className="space-y-5">
-      {/* 4-CHAPTER VISUAL LIFECYCLE RIBBON */}
-      <div className="border border-hairline bg-vellum p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
-          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-ink">
-            12-BEAT PROTOCOL LIFECYCLE TIMELINE (CLICK ANY NODE TO INSPECT)
-          </span>
-          <div className="flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+      {/* 4-STAGE CLICKABLE STORY TIMELINE */}
+      <div className="rounded-[18px] border border-hairline bg-vellum p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-[24px] leading-tight text-ink">
+              Step-by-step timeline
+            </h2>
+            <p className="text-[13.5px] text-ink-2 mt-0.5">
+              Click any step below to see its full receipt or preview it live in your Vault.
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-[12.5px] font-medium text-ink-2">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 rounded-full bg-ok" />
-              <span>Settled (9)</span>
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-ok" />
+              <span>Confirmed (9)</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 rotate-45 bg-oxblood" />
-              <span>Refused Guard (3)</span>
+              <span aria-hidden="true" className="size-2.5 rounded-[3px] rotate-45 bg-danger" />
+              <span>Blocked Attack (3)</span>
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
           {CHAPTERS.map((chap) => (
-            <div key={chap.roman} className="border border-hairline bg-paper p-3.5 space-y-3">
+            <div key={chap.step} className="rounded-[14px] bg-paper p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.09em] text-ink">
-                  {chap.roman}. {chap.label}
+                <span className="text-[13px] font-semibold text-ink">
+                  {chap.step}. {chap.label}
                 </span>
-                <span className="font-mono text-[9px] text-muted">
-                  {chap.beats.length} beats
-                </span>
+                <span className="text-[12px] text-muted">{chap.beats.length} steps</span>
               </div>
 
               <div className="relative flex items-center justify-between gap-1.5 pt-1">
-                {/* Connecting horizontal hairline rule */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-4 top-[18px] h-px bg-hairline"
+                  className="pointer-events-none absolute inset-x-4 top-[19px] h-[1.5px] bg-hairline"
                 />
 
                 {chap.beats.map((bId) => {
@@ -126,14 +127,14 @@ export function LifecycleRibbon({
                     >
                       <span
                         className={cn(
-                          "flex size-7 items-center justify-center border transition-all duration-150",
-                          isRefused ? "rotate-45 rounded-[2px]" : "rounded-full",
+                          "flex size-8 items-center justify-center border-2 transition-all duration-150",
+                          isRefused ? "rotate-45 rounded-[4px]" : "rounded-full",
                           isSelected
                             ? isRefused
-                              ? "border-oxblood bg-oxblood text-bone scale-110 shadow-sm"
+                              ? "border-danger bg-danger text-bone scale-110 shadow-sm"
                               : "border-gilt-600 bg-ink text-bone scale-110 shadow-sm"
                             : isRefused
-                              ? "border-oxblood/60 bg-danger-fill text-oxblood group-hover:border-oxblood"
+                              ? "border-danger/60 bg-danger-fill text-danger group-hover:border-danger"
                               : "border-ok/60 bg-vellum text-ok group-hover:border-ink",
                         )}
                       >
@@ -146,8 +147,8 @@ export function LifecycleRibbon({
                       </span>
                       <span
                         className={cn(
-                          "font-mono text-[9.5px] uppercase tracking-[0.05em] tabular-nums transition-colors",
-                          isSelected ? "font-semibold text-ink" : "text-muted group-hover:text-ink",
+                          "font-mono text-[11px] tabular-nums transition-colors",
+                          isSelected ? "font-bold text-ink" : "text-muted group-hover:text-ink",
                         )}
                       >
                         {bId}
@@ -161,99 +162,91 @@ export function LifecycleRibbon({
         </div>
       </div>
 
-      {/* SPLIT-PANE SELECTED RECEIPT DOSSIER (WITH WAX SCROLL A12 VIGNETTE) */}
+      {/* SPOTLIGHT RECEIPT CARD */}
       {selected && (
-        <div className="border border-ink/35 bg-vellum p-5 lg:p-6 shadow-[var(--shadow-layer)]">
+        <div className="rounded-[18px] border-2 border-ink/20 bg-vellum p-6 shadow-[var(--shadow-layer)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            {/* Left 8 cols: Narrative + Wax Seal + Hash Verification */}
             <div className="lg:col-span-8 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline">
-                <div className="flex flex-wrap items-center gap-3">
-                  <SerialStamp
-                    serial={`BEAT ${selected.beatId}`}
-                    ledger={selected.ledger ?? "PREFLIGHT SIMULATION"}
-                  />
-                  {selected.outcome === "refused" ? (
-                    <WaxSeal
-                      label="Refused"
-                      code={selected.refusalCode}
-                      tone="oxblood"
-                      size="sm"
-                    />
-                  ) : (
-                    <WaxSeal label="Settled on testnet" tone="ok" size="sm" />
-                  )}
-                </div>
-
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="rounded-full bg-paper px-3 py-1 font-mono text-[12px] font-semibold text-ink">
+                  Step {selected.beatId}
+                </span>
+                {selected.outcome === "refused" ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-fill px-3 py-1 text-[12.5px] font-semibold text-danger">
+                    Blocked safely ({selected.refusalCode})
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-ok-fill px-3 py-1 text-[12.5px] font-semibold text-ok">
+                    Confirmed on-chain {selected.ledger ? `. Ledger ${selected.ledger}` : ""}
+                  </span>
+                )}
                 {selected.simulated && (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-sim">
+                  <span className="rounded-full bg-sim-fill px-2.5 py-1 text-[12px] font-medium text-sim">
                     Simulated inputs
                   </span>
                 )}
               </div>
 
-              <div className="space-y-2">
-                <h2 className="font-display text-[clamp(26px,2.5vw,36px)] leading-[1.06] text-ink">
+              <div className="space-y-1.5">
+                <h3 className="font-display text-[clamp(26px,2.6vw,34px)] leading-tight text-ink">
                   {selected.title}
-                </h2>
-                <p className="max-w-[66ch] text-[15px] leading-relaxed text-ink-2">
+                </h3>
+                <p className="text-[15px] leading-relaxed text-ink-2 max-w-[64ch]">
                   {selected.explanation}
                 </p>
               </div>
 
-              {/* Outcome Highlight + Cryptographic Proof Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border border-hairline bg-paper px-4 py-3 font-mono text-[11.5px] tabular-nums">
-                <span className="font-medium text-ink">{selected.highlight}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-paper px-4 py-3 text-[13.5px]">
+                <span className="font-semibold text-ink">{selected.highlight}</span>
                 {selected.txHash ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted">TX {shortenHash(selected.txHash, 8, 6)}</span>
+                  <div className="flex items-center gap-2 font-mono text-[12.5px] text-ink-2">
+                    <span>{shortenHash(selected.txHash, 8, 6)}</span>
                     <button
                       type="button"
                       onClick={() => void handleCopyHash(selected.txHash)}
                       aria-label="Copy transaction hash"
-                      className="inline-flex size-6 items-center justify-center rounded-[var(--r-xs)] text-muted hover:bg-paper-2 hover:text-ink cursor-pointer"
+                      className="inline-flex size-7 items-center justify-center rounded-full hover:bg-vellum text-muted hover:text-ink cursor-pointer"
                     >
-                      {copiedHash ? <CheckIcon size={12} className="text-ok" /> : <CopyIcon size={12} />}
+                      {copiedHash ? <CheckIcon size={13} className="text-ok" /> : <CopyIcon size={13} />}
                     </button>
                   </div>
                 ) : (
-                  <span className="text-muted">Refused before submission (no tx hash by design)</span>
+                  <span className="text-[12.5px] text-muted">
+                    Caught in pre-check (never submitted on-chain)
+                  </span>
                 )}
               </div>
             </div>
 
-            {/* Right 4 cols: Wax Scroll Art Vignette + Action Buttons */}
             <div className="lg:col-span-4 flex flex-col justify-between gap-4 border-t lg:border-t-0 lg:border-l border-hairline pt-5 lg:pt-0 lg:pl-6">
-              <div className="flex items-center gap-4">
-                <div className="relative size-20 shrink-0 rounded-full border border-hairline bg-paper p-2 flex items-center justify-center">
-                  <div className="relative size-16">
-                    <Art id="A12" manifest={manifest} fill priority sizes="64px" />
+              <div className="flex items-center gap-3.5">
+                <div className="relative size-16 shrink-0 rounded-full border border-hairline bg-paper p-2 flex items-center justify-center">
+                  <div className="relative size-12">
+                    <Art id="A12" manifest={manifest} fill priority sizes="56px" />
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
-                    CRYPTOGRAPHIC DOSSIER
-                  </span>
-                  <span className="block font-serif text-[18px] leading-tight text-ink">
-                    Jump directly into this ledger state
+                <div>
+                  <span className="block text-[12px] font-medium text-muted">Live preview</span>
+                  <span className="block font-display text-[20px] leading-tight text-ink">
+                    See this exact moment in Vault
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-2">
                 <Button variant="primary" size="md" onClick={inspectInVault} className="w-full">
-                  Inspect Beat {selectedBeat} in Vault
-                  <ArrowRightIcon size={13} />
+                  Open Step {selectedBeat} in Vault
+                  <ArrowRightIcon size={14} />
                 </Button>
                 {selected.txHash && (
                   <a
                     href={txExplorerUrl(selected.txHash)}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 border border-hairline bg-paper font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink transition-colors hover:border-ink"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-hairline bg-paper text-[13.5px] font-semibold text-ink transition-colors hover:border-ink/50"
                   >
                     <span>Verify on Stellar Expert</span>
-                    <ArrowUpRightIcon size={12} />
+                    <ArrowUpRightIcon size={13} />
                   </a>
                 )}
               </div>
