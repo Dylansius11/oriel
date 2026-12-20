@@ -31,6 +31,7 @@ import { ArrowRightIcon } from "../ui/Icons";
 import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
 import { AstrolabeDial } from "./AstrolabeDial";
+import { CreditCalibrator } from "./CreditCalibrator";
 
 const COLLATERAL_SHARES = 12_000_000_000_000n; // 1,200,000 ORSH (7 decimals)
 const MAX_LTV_BPS = 8500;
@@ -46,11 +47,11 @@ export interface BorrowFormProps {
 
 /**
  * Institutional Borrow Desk (/app/borrow):
- * Full-bleed edge-to-edge hairline workstation with 4-metric KPI strip, ledger-line draw input,
- * quick LTV target presets, engraved 85/87/90 gilt slider with snap lock, exact CAP-71
- * authorization preview, and sticky live Astrolabe risk preview rail.
+ * Full-bleed workstation pairing our bespoke CreditCalibrator (Collateral Anatomy Bar,
+ * Mechanical Vernier Slider with floating LTV pill, and CAP-71 Signet Deed with A09 art)
+ * alongside the live Astrolabe Loan Simulation rail.
  */
-export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
+export function BorrowForm({ manifest }: BorrowFormProps) {
   const router = useRouter();
   const devState = useDevStateParam();
   const fixtureManifest = useOrielManifest();
@@ -117,10 +118,6 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
   const maxBorrowNumeric = Number(maxBorrow / 10_000_000n);
   const ltvPct = ltvBps / 100;
 
-  const tick85Left = (85 / 92) * 100;
-  const tick87Left = (87 / 92) * 100;
-  const tick90Left = (90 / 92) * 100;
-
   const handleSliderChange = (nextVal: number) => {
     if (nextVal > maxBorrowNumeric) {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -170,6 +167,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
 
   const fundIssuerShort = shortenAddress(fixtureManifest.assets.fundShare.issuer, 6, 4);
   const marketShort = shortenAddress(fixtureManifest.contracts["oriel-market"].contractId, 6, 4);
+  const orielAccountShort = shortenAddress(fixtureScenario.account, 6, 4);
   const aprText = formatBps(poolData?.aprBps ?? 500);
 
   return (
@@ -191,14 +189,14 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
       )}
 
       {/* Full-bleed Header Strip */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 py-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 py-4">
         <div>
           <span className="font-mono-label text-muted">SINGLE-SIGNATURE CREDIT DESK</span>
-          <h1 className="mt-1 font-display text-[clamp(32px,3.2vw,48px)] leading-[1.03] text-ink">
+          <h1 className="mt-1 font-display text-[clamp(30px,3vw,44px)] leading-[1.03] text-ink">
             Borrow up to {formatUsdc(maxBorrow, 2)}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted tabular-nums">
           <span>COLLATERAL 1,200,000 ORSH ({fundIssuerShort})</span>
           <span className="opacity-40">.</span>
           <span className={isNavStale ? "text-oxblood font-medium" : "text-ok"}>
@@ -212,47 +210,47 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
         aria-label="Borrow terms summary"
         className="grid grid-cols-2 lg:grid-cols-4 border-b border-hairline bg-vellum divide-y lg:divide-y-0 sm:divide-x divide-hairline"
       >
-        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Collateral value (NAV)
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
             ${formatUnits(collateralUsd, { maxFractionDigits: 2 })}
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-sim">
+          <span className="mt-0.5 block font-mono text-[10px] text-sim">
             1,200,000 ORSH . Simulated
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Max opening borrow (85%)
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
             {formatUsdc(maxBorrow, 2)}
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             OverMaxLtv #200 enforced
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Pool available cash
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
             {formatUsdc(poolCash, 0)}
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             Beat {activeBeat} liquidity
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Borrow APR / Origination
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
-            {aprText} <span className="text-[13px] sm:text-[14px] text-muted">/ 0.25% fee</span>
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
+            {aprText} <span className="text-[13px] text-muted">/ 0.25% fee</span>
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             Variable kink rate model
           </span>
         </div>
@@ -260,34 +258,13 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
 
       {/* Main 12-Column Full-Bleed Hairline Split */}
       <div className="grid grid-cols-1 xl:grid-cols-12 border-b border-hairline">
-        {/* Left Desk (8 cols): Amount Builder + Gilt Slider + CAP-71 Authorization */}
-        <div className="xl:col-span-8 xl:border-r border-hairline bg-vellum p-6 lg:p-8 space-y-7">
-          {/* Pinned collateral identity line */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-hairline">
-            <div>
-              <span className="block font-mono-label text-muted">PINNED COLLATERAL ACCOUNT</span>
-              <span className="mt-1 block font-serif text-[22px] text-ink">
-                {formatShares(COLLATERAL_SHARES, 0)} ORSH in{" "}
-                <span className="font-mono text-[15px] text-ink-2">
-                  {shortenAddress(fixtureScenario.account, 6, 4)}
-                </span>
-              </span>
-            </div>
-            <div className="text-left sm:text-right">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-sim">
-                Simulated fund share
-              </span>
-              <span className="mt-1 block font-mono text-[11.5px] text-muted tabular-nums">
-                ISSUER {fundIssuerShort}
-              </span>
-            </div>
-          </div>
-
-          {/* Ledger-line amount input + institutional LTV target presets */}
-          <div className="space-y-4">
+        {/* Left Desk (8 cols): Draw Input + Bespoke CreditCalibrator + CAP-71 Execution */}
+        <div className="xl:col-span-8 xl:border-r border-hairline bg-vellum p-5 sm:p-6 lg:p-8 space-y-6">
+          {/* Ledger-line Draw Amount Input + LTV Target Presets */}
+          <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label htmlFor="borrow-amount-input" className="font-mono-label text-ink">
-                DRAW AMOUNT (USDC)
+                DRAW AMOUNT (USDC) . {formatShares(COLLATERAL_SHARES, 0)} ORSH PINNED
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
@@ -300,7 +277,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                     key={preset.label}
                     type="button"
                     onClick={() => applyTargetLtv(preset.bps)}
-                    className="border border-hairline bg-paper px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink hover:border-ink cursor-pointer transition-colors"
+                    className="border border-hairline bg-paper px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-ink hover:border-ink cursor-pointer transition-colors"
                   >
                     {preset.label}
                   </button>
@@ -330,102 +307,37 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                 }}
                 aria-invalid={isOverLimit || undefined}
                 aria-describedby="borrow-limit-note"
-                className="w-full min-w-0 bg-transparent font-display-num text-[clamp(40px,4.8vw,66px)] leading-none text-ink focus:outline-none"
+                className="w-full min-w-0 bg-transparent font-display-num text-[clamp(38px,4.4vw,60px)] leading-none text-ink focus:outline-none"
               />
               <span className="shrink-0 font-mono text-[13px] font-medium uppercase tracking-[0.09em] text-muted">
                 USDC
               </span>
             </div>
-
-            {/* Engraved gilt slider with 85 / 87 / 90 ticks & snap lock */}
-            <div className="pt-4 space-y-3">
-              <div className="relative h-6 flex items-center">
-                <div className="pointer-events-none absolute inset-x-0 h-[3px] bg-hairline">
-                  <div
-                    className={cn(
-                      "h-full transition-[width] duration-150",
-                      isOverLimit ? "bg-oxblood" : "bg-gilt-600",
-                    )}
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (sliderNumeric / Math.max(1, sliderUpperUsdc)) * 100))}%`,
-                    }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-2 h-4 w-[1.5px] bg-ink"
-                    style={{ left: `${tick85Left}%` }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1.5 h-3 w-[1.5px] bg-ochre-text"
-                    style={{ left: `${tick87Left}%` }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-2 h-4 w-[1.5px] bg-oxblood"
-                    style={{ left: `${tick90Left}%` }}
-                  />
-                </div>
-
-                <input
-                  type="range"
-                  aria-label="Borrow amount slider"
-                  min={0}
-                  max={sliderUpperUsdc}
-                  step={5000}
-                  value={Math.min(sliderUpperUsdc, Math.max(0, sliderNumeric))}
-                  onChange={(e) => handleSliderChange(Number(e.target.value))}
-                  className="relative z-10 w-full cursor-pointer appearance-none bg-transparent accent-ink"
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-muted tabular-nums">
-                <span>0%</span>
-                <span className="flex items-center gap-3">
-                  <span className="font-medium text-ink">MAX 85%</span>
-                  <span className="text-ochre-text">WARN 87%</span>
-                  <span className="text-oxblood">LIQ 90%</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Inline refusal or snap-lock explanation */}
-            <div id="borrow-limit-note" className="min-h-[24px]">
-              {isOverLimit ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border border-oxblood/40 bg-danger-fill/60 px-4 py-3">
-                  <div className="flex items-center gap-2.5">
-                    <WaxSeal label="OverMaxLtv" code="#200" tone="oxblood" size="sm" />
-                    <span className="text-[13.5px] text-ink">
-                      Opening debt cannot exceed 85.00% LTV ({formatBps(ltvBps)} requested).
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={applyMax}
-                    className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-oxblood underline cursor-pointer"
-                  >
-                    Cap to 85%
-                  </button>
-                </div>
-              ) : snapAlert ? (
-                <p className="font-mono text-[11.5px] text-ochre-text">
-                  Locked at 85.00% opening limit (OverMaxLtv #200). 87% warning and 90% foreclosure
-                  are reserved for NAV movement.
-                </p>
-              ) : (
-                <p className="text-[14px] text-ink-2">
-                  Your <strong>1,200,000 ORSH</strong> stay locked inside your own Oriel smart
-                  account under a market lien. Zero shares ever transfer to the pool.
-                </p>
-              )}
-            </div>
           </div>
+
+          {/* INSTRUMENT #3: Visual Credit Sculpting & CAP-71 Signet Deed */}
+          <CreditCalibrator
+            manifest={manifest}
+            collateralUsd={collateralUsd}
+            parsedDraw={parsedDraw}
+            feeAmount={feeAmount}
+            maxBorrow={maxBorrow}
+            ltvBps={ltvBps}
+            navDropPct={navDropPct}
+            sliderNumeric={sliderNumeric}
+            sliderUpperUsdc={sliderUpperUsdc}
+            isOverLimit={isOverLimit}
+            snapAlert={snapAlert}
+            orielAccountShort={orielAccountShort}
+            onSliderChange={handleSliderChange}
+            onApplyMax={applyMax}
+          />
 
           {/* CAP-71 Exact Authorization Confirm Panel */}
           {(step === "review" || step === "building" || step === "signing" || step === "submitted") && (
-            <div className="border border-hairline bg-paper p-5 lg:p-6 space-y-4">
+            <div className="border border-ink/40 bg-paper p-5 lg:p-6 space-y-4 animate-receipt-print">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
-                <span className="font-mono-label text-ink">CAP-71 AUTHORIZATION PREVIEW</span>
+                <span className="font-mono-label text-ink">CAP-71 AUTHORIZATION ENVELOPE</span>
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-ok">
                   1 Freighter signature
                 </span>
@@ -437,7 +349,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                 </div>
                 <div className="flex justify-between gap-4 border-b border-hairline/70 pb-2">
                   <dt className="text-muted">Oriel account</dt>
-                  <dd className="text-ink">{shortenAddress(fixtureScenario.account, 6, 4)}</dd>
+                  <dd className="text-ink">{orielAccountShort}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-hairline/70 pb-2">
                   <dt className="text-muted">Invocation</dt>
@@ -475,7 +387,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2.5 pt-2">
+              <div className="flex flex-wrap gap-2.5 pt-1">
                 <Button
                   variant="primary"
                   size="lg"
@@ -498,7 +410,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
 
           {/* Confirmed receipt banner */}
           {step === "confirmed" && (
-            <div className="border border-ok/40 bg-ok-fill/45 p-5 space-y-3">
+            <div className="border border-ok/40 bg-ok-fill/45 p-5 space-y-3 animate-receipt-print">
               <div className="flex items-center justify-between gap-2">
                 <WaxSeal label="Settled" tone="ok" size="sm" />
                 <SerialStamp
@@ -541,7 +453,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                 Review CAP-71 authorization
                 <ArrowRightIcon size={14} />
               </Button>
-              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
                 0.25% origination fee . 1 signature . 0 pooled custody
               </span>
             </div>
@@ -557,7 +469,7 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
           />
           <MicroTextBorder className="border-t-0" />
 
-          <div className="relative z-10 p-6 lg:p-7 space-y-5">
+          <div className="relative z-10 p-5 lg:p-6 space-y-5">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
               <span className="font-mono-label text-muted">LIVE LOAN SIMULATION</span>
               <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-sim">
@@ -582,36 +494,36 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
 
             <dl className="divide-y divide-hairline border-y border-hairline text-[13px]">
               <div className="flex items-baseline justify-between py-2.5">
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
                   Net USDC drawn
                 </dt>
-                <dd className="font-mono text-[15px] font-medium text-ink tabular-nums">
+                <dd className="font-mono text-[14.5px] font-medium text-ink tabular-nums">
                   <Odometer value={formatUsdc(parsedDraw, 2)} triggerOnView={false} />
                 </dd>
               </div>
               <div className="flex items-baseline justify-between py-2.5">
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
                   Origination fee (0.25%)
                 </dt>
-                <dd className="font-mono text-[13.5px] text-ink-2 tabular-nums">
+                <dd className="font-mono text-[13px] text-ink-2 tabular-nums">
                   <Odometer value={formatUsdc(feeAmount, 2)} triggerOnView={false} />
                 </dd>
               </div>
               <div className="flex items-baseline justify-between py-2.5">
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
                   Opening debt
                 </dt>
-                <dd className="font-mono text-[15px] font-medium text-ink tabular-nums">
+                <dd className="font-mono text-[14.5px] font-medium text-ink tabular-nums">
                   <Odometer value={formatUsdc(totalDebt, 2)} triggerOnView={false} />
                 </dd>
               </div>
               <div className="flex items-baseline justify-between py-2.5">
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
                   NAV drop to liquidation
                 </dt>
                 <dd
                   className={cn(
-                    "font-mono text-[13.5px] font-medium tabular-nums",
+                    "font-mono text-[13px] font-medium tabular-nums",
                     navDropPct !== null && navDropPct <= 5 ? "text-oxblood" : "text-ink",
                   )}
                 >
@@ -619,10 +531,10 @@ export function BorrowForm({ manifest: _manifest }: BorrowFormProps) {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between py-2.5">
-                <dt className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
                   Borrow APR
                 </dt>
-                <dd className="font-mono text-[13.5px] text-ink tabular-nums">{aprText}</dd>
+                <dd className="font-mono text-[13px] text-ink tabular-nums">{aprText}</dd>
               </div>
             </dl>
           </div>

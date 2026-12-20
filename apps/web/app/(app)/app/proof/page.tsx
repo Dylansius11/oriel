@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProofTables } from "../../../../src/components/app/ProofTables";
+import { resolveArtManifest } from "../../../../src/lib/art-resolve";
 
 export const metadata: Metadata = {
   title: "Proof",
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function AppProofPage() {
-  return <ProofTables />;
+  const manifest = resolveArtManifest();
+  return <ProofTables manifest={manifest} />;
 }

@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
+import { useAppSession } from "../../lib/data/app-state";
+import type { FixtureBeatId } from "../../lib/data/client";
 import { useOrielManifest, useOrielScenario } from "../../lib/data/hooks";
 import { contractExplorerUrl, ledgerExplorerUrl } from "../../lib/explorer";
 import { shortenAddress } from "../../lib/format";
@@ -9,6 +12,9 @@ import { RegistrationFrame, SerialStamp, WaxSeal } from "../engraving";
 import { BankDraftSlip, type BankDraftSlipData } from "../shared/BankDraftSlip";
 import { ArrowUpRightIcon, CheckIcon, CopyIcon } from "../ui/Icons";
 import { useToast } from "../ui/Toast";
+import { LifecycleRibbon } from "./LifecycleRibbon";
+
+type ProofSection = "story" | "contracts" | "honesty";
 
 const ALL_RECEIPT_SLIPS: ReadonlyArray<BankDraftSlipData> = [
   {
@@ -186,32 +192,55 @@ const REAL_VS_SIMULATED = [
   },
 ];
 
+export interface ProofTablesProps {
+  manifest: ArtManifest;
+}
+
 /**
- * Proof Screen (/app/proof, revamp-v2 section 7.6):
- * Bank-draft receipt slips (shared with landing S8), deployed testnet contract registry,
- * and canonical Real vs Simulated honesty matrix preserving all 17+ explorer links.
+ * Proof & Audit Desk (/app/proof):
+ * Segmented verification workspace featuring our bespoke 12-beat LifecycleRibbon
+ * with Wax Scroll (A12) Split Receipt Dossier, Deployed Testnet Contracts registry,
+ * and canonical PRD Real vs. Simulated honesty matrix.
  */
-export function ProofTables() {
-  const manifest = useOrielManifest();
+export function ProofTables({ manifest }: ProofTablesProps) {
+  const protocolManifest = useOrielManifest();
   const scenario = useOrielScenario();
+  const { activeBeat } = useAppSession();
   const { push } = useToast();
+
+  const [section, setSection] = useState<ProofSection>("story");
+  const [selectedBeat, setSelectedBeat] = useState<FixtureBeatId>(activeBeat);
   const [filter, setFilter] = useState<"all" | "success" | "refused">("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Sync deep-link hashes (#contracts, #honesty) gracefully to active tab
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncHash = () => {
+      const h = window.location.hash;
+      if (h === "#contracts") setSection("contracts");
+      else if (h === "#honesty") setSection("honesty");
+      else if (h === "#receipts") setSection("story");
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
 
   const contracts = [
     {
       name: "Oriel Market (Pool & Loans)",
-      id: manifest.contracts["oriel-market"].contractId,
+      id: protocolManifest.contracts["oriel-market"].contractId,
       kind: "Real",
     },
     {
       name: "Oriel Account Factory",
-      id: manifest.contracts["oriel-factory"].contractId,
+      id: protocolManifest.contracts["oriel-factory"].contractId,
       kind: "Real",
     },
     {
       name: "NAV Feed Oracle",
-      id: manifest.contracts["nav-feed"].contractId,
+      id: protocolManifest.contracts["nav-feed"].contractId,
       kind: "Real",
     },
     {
@@ -220,18 +249,18 @@ export function ProofTables() {
       kind: "Real",
     },
     {
-      name: `Simulated Fund Share (${manifest.assets.fundShare.code})`,
-      id: manifest.assets.fundShare.contractId,
+      name: `Simulated Fund Share (${protocolManifest.assets.fundShare.code})`,
+      id: protocolManifest.assets.fundShare.contractId,
       kind: "Simulated",
     },
     {
-      name: `Simulated USDC (${manifest.assets.usdc.code})`,
-      id: manifest.assets.usdc.contractId,
+      name: `Simulated USDC (${protocolManifest.assets.usdc.code})`,
+      id: protocolManifest.assets.usdc.contractId,
       kind: "Simulated",
     },
     {
-      name: `Lookalike Test Token (${manifest.assets.lookalike.code})`,
-      id: manifest.assets.lookalike.contractId,
+      name: `Lookalike Test Token (${protocolManifest.assets.lookalike.code})`,
+      id: protocolManifest.assets.lookalike.contractId,
       kind: "Simulated",
     },
   ];
@@ -254,15 +283,15 @@ export function ProofTables() {
   return (
     <div className="w-full">
       {/* Full-bleed Header Strip */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 py-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 py-4">
         <div>
           <span className="font-mono-label text-muted">ON-CHAIN AUDIT &amp; VERIFICATION DESK</span>
-          <h1 className="mt-1 font-display text-[clamp(32px,3.2vw,48px)] leading-[1.03] text-ink">
+          <h1 className="mt-1 font-display text-[clamp(30px,3vw,44px)] leading-[1.03] text-ink">
             Every claim, with its receipt.
           </h1>
         </div>
         <SerialStamp
-          serial={`COMMIT ${manifest.gitCommit.slice(0, 7).toUpperCase()}`}
+          serial={`COMMIT ${protocolManifest.gitCommit.slice(0, 7).toUpperCase()}`}
           ledger={6316902}
           href={ledgerExplorerUrl(6316902)}
         />
@@ -273,205 +302,278 @@ export function ProofTables() {
         aria-label="Verification summary"
         className="grid grid-cols-2 lg:grid-cols-4 border-b border-hairline bg-vellum divide-y lg:divide-y-0 sm:divide-x divide-hairline"
       >
-        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Verified demo beats
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
             12 Beats
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             Run {scenario.runId}
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Landed on Stellar testnet
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ink tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ink tabular-nums">
             9 Transactions
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             Ledgers 6316881 to 6316902
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4 border-r border-hairline sm:border-r-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5 border-r border-hairline sm:border-r-0">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Enforced refusal guards
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-oxblood tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-oxblood tabular-nums">
             3 Refusals
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             #100 . #300 . #401 verified
           </span>
         </div>
-        <div className="px-4 sm:px-5 lg:px-7 py-4">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="px-4 sm:px-5 lg:px-6 py-3.5">
+          <span className="block font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted">
             Atomic settlement bad debt
           </span>
-          <span className="mt-1.5 block font-mono text-[17px] sm:text-[22px] font-medium text-ok tabular-nums">
+          <span className="mt-1 block font-mono text-[17px] sm:text-[21px] font-medium text-ok tabular-nums">
             0.00 USDC
           </span>
-          <span className="mt-0.5 block font-mono text-[10.5px] text-muted">
+          <span className="mt-0.5 block font-mono text-[10px] text-muted">
             40,177.45 ORSH returned to Alice
           </span>
         </div>
       </section>
 
-      {/* Section 1: Full-width Bank-draft receipt slips (12 beats) */}
-      <section
-        id="receipts"
-        aria-label="Testnet demo receipts"
-        className="border-b border-hairline px-5 lg:px-7 py-8 space-y-5"
+      {/* Clean Segmented Proof Section Bar (eliminates endless wall-of-tables scrolling) */}
+      <div
+        role="tablist"
+        aria-label="Proof sections"
+        className="flex items-center justify-between gap-4 border-b border-hairline bg-paper px-5 lg:px-7 overflow-x-auto oriel-scroll"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-display text-[28px] text-ink">Demo run receipts (B01 to B10)</h2>
-          <div className="inline-flex border border-hairline bg-vellum p-0.5" role="tablist">
-            {(
-              [
-                { id: "all", label: "All 12" },
-                { id: "success", label: "Settled (9)" },
-                { id: "refused", label: "Refused (3)" },
-              ] as const
-            ).map((opt) => (
+        <div className="flex items-center gap-6">
+          {(
+            [
+              { id: "story", label: "Story Timeline & Receipts", meta: "12 beats" },
+              { id: "contracts", label: "Deployed Contracts", meta: "7 IDs" },
+              { id: "honesty", label: "Real vs. Simulated", meta: "PRD 13.1" },
+            ] as const
+          ).map((tab) => {
+            const active = section === tab.id;
+            return (
               <button
-                key={opt.id}
+                key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={filter === opt.id}
-                onClick={() => setFilter(opt.id)}
+                aria-selected={active}
+                onClick={() => setSection(tab.id)}
                 className={cn(
-                  "min-h-9 px-3.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] transition-colors cursor-pointer",
-                  filter === opt.id ? "bg-ink text-bone" : "text-ink-2 hover:text-ink",
+                  "relative inline-flex min-h-12 items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] whitespace-nowrap transition-colors cursor-pointer",
+                  active ? "text-ink" : "text-muted hover:text-ink",
                 )}
               >
-                {opt.label}
+                <span>{tab.label}</span>
+                <span className="text-[10px] opacity-65">{tab.meta}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-gilt-600"
+                  />
+                )}
               </button>
-            ))}
+            );
+          })}
+        </div>
+        <span className="hidden lg:inline font-mono text-[10px] uppercase tracking-[0.08em] text-muted whitespace-nowrap">
+          STELLAR PROTOCOL 30 . SCHEMA 1.0.0
+        </span>
+      </div>
+
+      {/* SECTION 1: INTERACTIVE LIFECYCLE RIBBON + SPLIT DOSSIER + BANK DRAFT SLIPS */}
+      {section === "story" && (
+        <section
+          id="receipts"
+          aria-label="Testnet demo receipts"
+          className="px-5 lg:px-7 py-6 space-y-7"
+        >
+          {/* INSTRUMENT #5: 12-Beat Interactive Architectural Timeline + Split Dossier */}
+          <LifecycleRibbon
+            manifest={manifest}
+            slips={ALL_RECEIPT_SLIPS}
+            selectedBeat={selectedBeat}
+            onSelectBeat={setSelectedBeat}
+          />
+
+          {/* Compact Bank Draft Archive Grid */}
+          <div className="space-y-4 pt-2 border-t border-hairline">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">
+                COMPLETE BANK-DRAFT RECEIPT ARCHIVE (CLICK SLIP TO INSPECT ABOVE)
+              </span>
+              <div className="inline-flex border border-hairline bg-vellum p-0.5" role="tablist">
+                {(
+                  [
+                    { id: "all", label: "All 12" },
+                    { id: "success", label: "Settled (9)" },
+                    { id: "refused", label: "Refused (3)" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === opt.id}
+                    onClick={() => setFilter(opt.id)}
+                    className={cn(
+                      "min-h-8 px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] transition-colors cursor-pointer",
+                      filter === opt.id ? "bg-ink text-bone" : "text-ink-2 hover:text-ink",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+              {filteredSlips.map((slip) => {
+                const isSelected = slip.beatId === selectedBeat;
+                return (
+                  <div
+                    key={slip.beatId}
+                    className={cn(
+                      "flex flex-col transition-shadow duration-150",
+                      isSelected && "ring-2 ring-gilt-600 ring-offset-2 ring-offset-paper",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBeat(slip.beatId as FixtureBeatId)}
+                      className={cn(
+                        "flex w-full items-center justify-between border-x border-t border-hairline px-3.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] transition-colors cursor-pointer",
+                        isSelected
+                          ? "bg-ink text-bone"
+                          : "bg-paper text-muted hover:bg-paper-2 hover:text-ink",
+                      )}
+                    >
+                      <span>{isSelected ? "Inspecting above" : `Inspect ${slip.beatId} above`}</span>
+                      <span aria-hidden="true">^</span>
+                    </button>
+                    <BankDraftSlip slip={slip} className="h-full" />
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </section>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
-          {filteredSlips.map((slip) => (
-            <BankDraftSlip key={slip.beatId} slip={slip} className="h-full" />
-          ))}
-        </div>
-      </section>
-
-      {/* Section 2: Full-width Deployed Contracts on Stellar Testnet */}
-      <section
-        id="contracts"
-        aria-label="Deployed contracts"
-        className="border-b border-hairline px-5 lg:px-7 py-8 space-y-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-[28px] text-ink">Deployed testnet contracts</h2>
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-            STELLAR PROTOCOL 30 . SCHEMA 1.0.0
-          </span>
-        </div>
-
-        <RegistrationFrame surface="vellum" padded={false} className="overflow-hidden">
-          <div className="overflow-x-auto oriel-scroll">
-            <table className="w-full min-w-[640px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-hairline bg-paper/80 font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted">
-                  <th className="px-5 py-3.5 font-medium">Contract</th>
-                  <th className="px-5 py-3.5 font-medium">Kind</th>
-                  <th className="px-5 py-3.5 font-medium">Contract ID</th>
-                  <th className="px-5 py-3.5 font-medium text-right">Explorer</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-[14px]">
-                {contracts.map((c) => (
-                  <tr key={c.id} className="hover:bg-paper/50 transition-colors">
-                    <td className="px-5 py-4 font-medium text-ink">{c.name}</td>
-                    <td className="px-5 py-4">
-                      <WaxSeal
-                        label={c.kind}
-                        tone={c.kind === "Real" ? "ok" : "sim"}
-                        size="sm"
-                      />
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="inline-flex items-center gap-2 font-mono text-[12px] text-ink-2 tabular-nums">
-                        <span>{shortenAddress(c.id, 10, 8)}</span>
-                        <button
-                          type="button"
-                          onClick={() => void copyContract(c.id, c.name)}
-                          aria-label={`Copy ${c.name} ID`}
-                          className="inline-flex size-7 items-center justify-center rounded-[var(--r-xs)] text-muted hover:bg-paper-2 hover:text-ink cursor-pointer"
+      {/* SECTION 2: DEPLOYED TESTNET CONTRACTS */}
+      {section === "contracts" && (
+        <section
+          id="contracts"
+          aria-label="Deployed contracts"
+          className="px-5 lg:px-7 py-6 space-y-4"
+        >
+          <RegistrationFrame surface="vellum" padded={false} className="overflow-hidden">
+            <div className="overflow-x-auto oriel-scroll">
+              <table className="w-full min-w-[640px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-hairline bg-paper/80 font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted">
+                    <th className="px-5 py-3.5 font-medium">Contract</th>
+                    <th className="px-5 py-3.5 font-medium">Kind</th>
+                    <th className="px-5 py-3.5 font-medium">Contract ID</th>
+                    <th className="px-5 py-3.5 font-medium text-right">Explorer</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline text-[14px]">
+                  {contracts.map((c) => (
+                    <tr key={c.id} className="hover:bg-paper/50 transition-colors">
+                      <td className="px-5 py-4 font-medium text-ink">{c.name}</td>
+                      <td className="px-5 py-4">
+                        <WaxSeal
+                          label={c.kind}
+                          tone={c.kind === "Real" ? "ok" : "sim"}
+                          size="sm"
+                        />
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="inline-flex items-center gap-2 font-mono text-[12px] text-ink-2 tabular-nums">
+                          <span>{shortenAddress(c.id, 10, 8)}</span>
+                          <button
+                            type="button"
+                            onClick={() => void copyContract(c.id, c.name)}
+                            aria-label={`Copy ${c.name} ID`}
+                            className="inline-flex size-7 items-center justify-center rounded-[var(--r-xs)] text-muted hover:bg-paper-2 hover:text-ink cursor-pointer"
+                          >
+                            {copiedId === c.id ? (
+                              <CheckIcon size={13} className="text-ok" />
+                            ) : (
+                              <CopyIcon size={13} />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <a
+                          href={contractExplorerUrl(c.id)}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink underline-offset-4 hover:text-gilt-600 hover:underline"
                         >
-                          {copiedId === c.id ? (
-                            <CheckIcon size={13} className="text-ok" />
-                          ) : (
-                            <CopyIcon size={13} />
-                          )}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <a
-                        href={contractExplorerUrl(c.id)}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink underline-offset-4 hover:text-gilt-600 hover:underline"
-                      >
-                        <span>Stellar Expert</span>
-                        <ArrowUpRightIcon size={12} />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </RegistrationFrame>
-      </section>
+                          <span>Stellar Expert</span>
+                          <ArrowUpRightIcon size={12} />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </RegistrationFrame>
+        </section>
+      )}
 
-      {/* Section 3: Full-width Canonical Real vs Simulated honesty table */}
-      <section
-        id="honesty"
-        aria-label="Real versus simulated boundaries"
-        className="px-5 lg:px-7 py-8 space-y-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-[28px] text-ink">Real vs. simulated</h2>
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
-            IDENTICAL TO PRD SECTION 13.1
-          </span>
-        </div>
-
-        <RegistrationFrame surface="vellum" padded={false} className="overflow-hidden">
-          <div className="overflow-x-auto oriel-scroll">
-            <table className="w-full min-w-[640px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-hairline bg-paper/80 font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted">
-                  <th className="px-5 py-3.5 font-medium">Component</th>
-                  <th className="px-5 py-3.5 font-medium">Status</th>
-                  <th className="px-5 py-3.5 font-medium">Explanation</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-[14px]">
-                {REAL_VS_SIMULATED.map((row) => (
-                  <tr key={row.item} className="hover:bg-paper/45">
-                    <td className="px-5 py-4 font-medium text-ink">{row.item}</td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <WaxSeal
-                        label={row.status}
-                        tone={row.real ? "ok" : "sim"}
-                        size="sm"
-                      />
-                    </td>
-                    <td className="px-5 py-4 text-ink-2">{row.note}</td>
+      {/* SECTION 3: CANONICAL REAL VS SIMULATED HONESTY MATRIX */}
+      {section === "honesty" && (
+        <section
+          id="honesty"
+          aria-label="Real versus simulated boundaries"
+          className="px-5 lg:px-7 py-6 space-y-4"
+        >
+          <RegistrationFrame surface="vellum" padded={false} className="overflow-hidden">
+            <div className="overflow-x-auto oriel-scroll">
+              <table className="w-full min-w-[640px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-hairline bg-paper/80 font-mono text-[10.5px] uppercase tracking-[0.09em] text-muted">
+                    <th className="px-5 py-3.5 font-medium">Component</th>
+                    <th className="px-5 py-3.5 font-medium">Status</th>
+                    <th className="px-5 py-3.5 font-medium">Explanation</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </RegistrationFrame>
-      </section>
+                </thead>
+                <tbody className="divide-y divide-hairline text-[14px]">
+                  {REAL_VS_SIMULATED.map((row) => (
+                    <tr key={row.item} className="hover:bg-paper/45">
+                      <td className="px-5 py-4 font-medium text-ink">{row.item}</td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <WaxSeal
+                          label={row.status}
+                          tone={row.real ? "ok" : "sim"}
+                          size="sm"
+                        />
+                      </td>
+                      <td className="px-5 py-4 text-ink-2">{row.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </RegistrationFrame>
+        </section>
+      )}
     </div>
   );
 }
