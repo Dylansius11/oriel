@@ -1,3 +1,8 @@
+/**
+ * Historical CAP-71 reference (D-15 in docs/OPEN-DECISIONS.md).
+ * Freighter/Varial refuses Oriel contract-bound auth entries. Product actions
+ * use owner_call with ordinary transaction signing via @oriel/sdk/owner-call.
+ */
 import {
   Account,
   Address,

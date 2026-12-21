@@ -7,7 +7,7 @@ import { createOrielClient } from "../src/index.js";
 import lien from "./fixtures/lien-active-2026-12-19.json" with { type: "json" };
 
 const session = { owner: deployment.roles.alice, walletId: "varial", networkPassphrase: Networks.TESTNET };
-const account = createOrielClient({ mode: "testnet" }).getOrielAddress(session.owner);
+const account = createOrielClient({ mode: "testnet", manifest: deployment }).getOrielAddress(session.owner);
 const address = new Address(account);
 const tag = nativeToScVal(42n, { type: "u64" });
 const nonce = 1_020_304_050_607n;
