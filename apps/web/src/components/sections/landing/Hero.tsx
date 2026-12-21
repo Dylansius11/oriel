@@ -19,8 +19,8 @@ export interface HeroProps {
 /**
  * S1 Hero (revamp-v2 section 6):
  * Pinned 220vh desktop stage with camera push-in, outward arm drift, headline line split,
- * perspective-clipped live Oriel screens on the painted phone glass, 6-coin metallic arc,
- * zero-canvas pointer-spotlight protocol text layer, and real Stellar testnet receipt ticker.
+ * 6-coin metallic arc, zero-canvas pointer-spotlight protocol text layer, and real Stellar
+ * testnet receipt ticker.
  */
 export function Hero({ manifest }: HeroProps) {
   const outerRef = useRef<HTMLElement | null>(null);
@@ -109,40 +109,6 @@ export function Hero({ manifest }: HeroProps) {
                 sizes="(min-width: 1440px) 380px, (min-width: 768px) 24vw, 175px"
                 className="w-full"
               />
-              {/* Perspective-clipped live Oriel position screen seated inside the left painted phone bezel */}
-              <div
-                aria-hidden="true"
-                className="hidden md:flex absolute flex-col justify-between overflow-hidden rounded-[4px] bg-basalt/84 px-1.5 py-1.5 text-bone border border-gilt-200/30"
-                style={{
-                  left: "68.2%",
-                  top: "8.8%",
-                  width: "22.2%",
-                  height: "27.5%",
-                  transform: "perspective(420px) rotateZ(17.5deg) rotateY(-11deg) skewY(-2deg)",
-                  transformOrigin: "center center",
-                }}
-              >
-                <span className="font-mono text-[5.5px] uppercase tracking-[0.12em] text-gilt-200">
-                  ORIEL . ORSH
-                </span>
-                <div>
-                  <div className="font-serif text-[10px] leading-none text-bone tabular-nums">
-                    1,200,000
-                  </div>
-                  <div className="mt-0.5 font-mono text-[5px] uppercase tracking-[0.08em] text-bone/65">
-                    PLEDGED
-                  </div>
-                </div>
-                <div className="space-y-0.5">
-                  <div className="h-[2px] w-full bg-bone/15">
-                    <div className="h-full w-[83.5%] bg-gilt-200" />
-                  </div>
-                  <div className="flex justify-between font-mono text-[5px] text-bone/80 tabular-nums">
-                    <span>LTV</span>
-                    <span className="text-gilt-200">83.54%</span>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
