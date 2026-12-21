@@ -29,7 +29,7 @@ const groups: readonly [ContractName, number, readonly RefusalText[]][] = [
   ["oriel-account", 100, [
     ["LienActive", "These shares are pledged", "Repay and close the loan before moving its collateral."],
     ["AccountLocked", "Account settings are locked", "Close the active loan before changing protected settings."],
-    ["ApprovalDisabled", "Token approvals are restricted", "This account only approves allowances for its configured stablecoin."],
+    ["ApprovalDisabled", "Token approvals are restricted", "Only the configured stablecoin is supported, and protected accounts can only revoke allowances."],
     ["NotMarket", "Only the bound market can do this", "Check that the action targets the market linked to this Oriel account."],
     ["LienExceedsBalance", "Not enough shares to pledge", "Check the share balance in the Oriel account or reduce the pledge."],
     ["UnknownDelegate", "Signer is not a delegate", "Use a wallet registered as a delegate on this account."],

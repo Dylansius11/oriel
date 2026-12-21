@@ -41,7 +41,7 @@ function AddressIdenticon({ address, size = 20 }: { address: string; size?: numb
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      className="shrink-0 rounded-full border border-hairline bg-paper-2"
+      className="shrink-0 rounded-[var(--r-xs)] border border-hairline bg-paper-2"
     >
       {cells.map((c) => (
         <rect
@@ -50,7 +50,6 @@ function AddressIdenticon({ address, size = 20 }: { address: string; size?: numb
           y={5 + c.y * 5}
           width="4"
           height="4"
-          rx="1"
           fill={c.gilt ? "var(--gilt-600)" : "var(--ink)"}
         />
       ))}
@@ -113,7 +112,7 @@ export function AccountCapsule({ compact = false }: AccountCapsuleProps) {
         variant="primary"
         size="sm"
         onClick={openModal}
-        className={cn(compact ? "min-h-9 px-3.5" : "min-h-9 px-4")}
+        className={cn(compact ? "min-h-8 px-3" : "min-h-8 px-3.5")}
       >
         Connect
       </Button>
@@ -131,10 +130,10 @@ export function AccountCapsule({ compact = false }: AccountCapsuleProps) {
         aria-haspopup="menu"
         onClick={() => setMenuOpen((o) => !o)}
         className={cn(
-          "inline-flex min-h-9 items-center gap-2 rounded-[var(--r-pill)] border px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.04em] text-ink transition-colors duration-150 cursor-pointer active:scale-[0.97]",
+          "inline-flex min-h-8 items-center gap-2 rounded-[var(--r-xs)] border px-2 py-1 font-mono text-[11px] font-medium tracking-[0.04em] text-ink transition-colors duration-[var(--d-press)] ease-[var(--ease-out)] cursor-pointer active:scale-[0.98]",
           wrongNet
             ? "border-oxblood/50 bg-danger-fill text-oxblood"
-            : "border-hairline bg-vellum hover:border-ink/45",
+            : "border-hairline bg-vellum hover:border-ink/50",
         )}
       >
         <AddressIdenticon address={session.owner} size={20} />

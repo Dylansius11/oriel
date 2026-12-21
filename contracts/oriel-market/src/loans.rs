@@ -1,5 +1,6 @@
 use crate::events::{
     CollateralAdded, CollateralReleased, LoanClosed, LoanDrawn, LoanOpened, LoanRepaid,
+    RescueRepaid,
 };
 use crate::math::{
     accrue_virtual, available_cash, burn_debt_units_partial, check_ltv_ge, check_ltv_le,
@@ -11,9 +12,10 @@ use crate::storage::{
     load_live_loan, load_open_count, load_params, load_pool, read_fresh_nav, save_pool,
 };
 use crate::types::{
-    AccountClient, AssetConfig, CloseReason, CollateralMode, FactoryClient, Health, Loan,
-    LoanQuote, LoanState, MarketError, MarketInit, MarketKey, MaybeNavReading, NavFeedClient,
-    NavReading, Params, Pool, RepayMode, Repayment, MAX_AMOUNT, MAX_DEBT_UNITS,
+    AccountClient, AccountRepayment, AssetConfig, CloseReason, CollateralMode, FactoryClient,
+    Health, Loan, LoanQuote, LoanState, MarketError, MarketInit, MarketKey, MaybeNavReading,
+    NavFeedClient, NavReading, Params, Pool, RepayMode, Repayment, RescuePolicy, DAY_SECS,
+    MAX_AMOUNT, MAX_DEBT_UNITS,
 };
 use soroban_sdk::{token, Address, Env};
 
@@ -41,7 +43,8 @@ fn execute_full_repay(
     ctx: &FullRepayCtx<'_>,
     pool: &mut Pool,
     loan: &mut Loan,
-) -> Result<Repayment, MarketError> {
+    skip_account_callback: bool,
+) -> Result<(Repayment, i128), MarketError> {
     let self_addr = env.current_contract_address();
     let u_sc = u_scale(env);
     let now = env.ledger().timestamp();
@@ -104,7 +107,7 @@ fn execute_full_repay(
     let open = load_open_count(env).saturating_sub(1);
     env.storage().instance().set(&MarketKey::OpenCount, &open);
 
-    if old_pledged > 0 {
+    if old_pledged > 0 && !skip_account_callback {
         AccountClient::new(env, &loan.account).release_lien(
             &self_addr,
             &loan.asset,
@@ -128,11 +131,14 @@ fn execute_full_repay(
     }
     .publish(env);
 
-    Ok(Repayment {
-        paid: ctx.debt,
-        debt_remaining: 0,
-        closed: true,
-    })
+    Ok((
+        Repayment {
+            paid: ctx.debt,
+            debt_remaining: 0,
+            closed: true,
+        },
+        old_pledged,
+    ))
 }
 
 pub fn open_loan(
@@ -141,6 +147,27 @@ pub fn open_loan(
     asset: Address,
     pledge: i128,
     draw: i128,
+) -> Result<u64, MarketError> {
+    open_loan_impl(env, account, asset, pledge, draw, false)
+}
+
+pub fn open_loan_by_account(
+    env: &Env,
+    account: Address,
+    asset: Address,
+    pledge: i128,
+    draw: i128,
+) -> Result<u64, MarketError> {
+    open_loan_impl(env, account, asset, pledge, draw, true)
+}
+
+fn open_loan_impl(
+    env: &Env,
+    account: Address,
+    asset: Address,
+    pledge: i128,
+    draw: i128,
+    skip_account_callback: bool,
 ) -> Result<u64, MarketError> {
     let init = load_init(env)?;
     if asset != init.collateral {
@@ -186,9 +213,14 @@ pub fn open_loan(
     env.storage().instance().set(&MarketKey::NextLoan, &next_id);
 
     let self_addr = env.current_contract_address();
-    AccountClient::new(env, &account).register_lien(&self_addr, &asset, &loan_id, &pledge);
+    if !skip_account_callback {
+        AccountClient::new(env, &account).register_lien(&self_addr, &asset, &loan_id, &pledge);
+    }
 
     let bal = token::TokenClient::new(env, &asset).balance(&account);
+    if bal < pledge {
+        return Err(MarketError::InvalidAmount);
+    }
     let effective = pledge.min(bal);
     let val = collateral_value(env, effective, nav.price)?;
 
@@ -371,10 +403,26 @@ pub fn add_collateral(
     amount: i128,
     mode: CollateralMode,
 ) -> Result<i128, MarketError> {
+    let (_, new_pledged) = add_collateral_impl(env, loan_id, amount, mode, false)?;
+    Ok(new_pledged)
+}
+
+pub fn add_collateral_by_account(
+    env: &Env,
+    loan_id: u64,
+    amount: i128,
+) -> Result<(Address, i128), MarketError> {
+    add_collateral_impl(env, loan_id, amount, CollateralMode::Owner, true)
+}
+
+fn add_collateral_impl(
+    env: &Env,
+    loan_id: u64,
+    amount: i128,
+    mode: CollateralMode,
+    skip_account_callback: bool,
+) -> Result<(Address, i128), MarketError> {
     let mut loan = load_live_loan(env, loan_id)?;
-    if mode == CollateralMode::Helper {
-        return Err(MarketError::RescueNotAllowed);
-    }
     loan.account.require_auth();
 
     if !(1..=MAX_AMOUNT).contains(&amount) {
@@ -382,6 +430,25 @@ pub fn add_collateral(
     }
     if !is_sac_authorized(env, &loan.asset, &loan.account) {
         return Err(MarketError::CollateralFrozen);
+    }
+
+    if mode == CollateralMode::Helper {
+        let cfg = load_asset_config(env, &loan.asset)?;
+        if !cfg.enabled {
+            return Err(MarketError::AssetDisabled);
+        }
+        let nav = read_fresh_nav(env, &cfg)?;
+        let policy = load_enabled_rescue(env, &loan.account, &cfg)?;
+        let params = load_params(env)?;
+        let pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+        let debt = debt_due(env, loan.debt_units, pool.index)?;
+        let bal = token::TokenClient::new(env, &loan.asset).balance(&loan.account);
+        let effective = loan.pledged.min(bal);
+        let val = collateral_value(env, effective, nav.price)?;
+        let threshold_bps = policy.warning_bps.max(cfg.warning_bps);
+        if !check_ltv_ge(env, debt, val, threshold_bps) {
+            return Err(MarketError::RescueNotAllowed);
+        }
     }
 
     let new_pledged = loan
@@ -393,13 +460,16 @@ pub fn add_collateral(
     }
 
     let self_addr = env.current_contract_address();
-    AccountClient::new(env, &loan.account).register_lien(
-        &self_addr,
-        &loan.asset,
-        &loan_id,
-        &amount,
-    );
+    if !skip_account_callback {
+        AccountClient::new(env, &loan.account).register_lien(
+            &self_addr,
+            &loan.asset,
+            &loan_id,
+            &amount,
+        );
+    }
 
+    let asset = loan.asset.clone();
     loan.pledged = new_pledged;
     let loan_key = MarketKey::Loan(loan_id);
     env.storage().persistent().set(&loan_key, &loan);
@@ -414,10 +484,28 @@ pub fn add_collateral(
     }
     .publish(env);
 
-    Ok(new_pledged)
+    Ok((asset, new_pledged))
 }
 
 pub fn release_collateral(env: &Env, loan_id: u64, amount: i128) -> Result<i128, MarketError> {
+    let (_, pledge_after) = release_collateral_impl(env, loan_id, amount, false)?;
+    Ok(pledge_after)
+}
+
+pub fn release_collateral_by_account(
+    env: &Env,
+    loan_id: u64,
+    amount: i128,
+) -> Result<(Address, i128), MarketError> {
+    release_collateral_impl(env, loan_id, amount, true)
+}
+
+fn release_collateral_impl(
+    env: &Env,
+    loan_id: u64,
+    amount: i128,
+    skip_account_callback: bool,
+) -> Result<(Address, i128), MarketError> {
     let mut loan = load_live_loan(env, loan_id)?;
     let cfg = load_asset_config(env, &loan.asset)?;
     if !cfg.enabled {
@@ -449,8 +537,16 @@ pub fn release_collateral(env: &Env, loan_id: u64, amount: i128) -> Result<i128,
     }
 
     let self_addr = env.current_contract_address();
-    AccountClient::new(env, &loan.account).release_lien(&self_addr, &loan.asset, &loan_id, &amount);
+    if !skip_account_callback {
+        AccountClient::new(env, &loan.account).release_lien(
+            &self_addr,
+            &loan.asset,
+            &loan_id,
+            &amount,
+        );
+    }
 
+    let asset = loan.asset.clone();
     save_pool(env, &pool);
     loan.pledged = pledge_after;
     let loan_key = MarketKey::Loan(loan_id);
@@ -465,60 +561,62 @@ pub fn release_collateral(env: &Env, loan_id: u64, amount: i128) -> Result<i128,
     }
     .publish(env);
 
-    Ok(pledge_after)
+    Ok((asset, pledge_after))
 }
 
-pub fn repay(
+fn load_enabled_rescue(
     env: &Env,
-    loan_id: u64,
-    payer: Address,
-    amount: i128,
-    mode: RepayMode,
-) -> Result<Repayment, MarketError> {
-    let init = load_init(env)?;
-    let mut loan = load_live_loan(env, loan_id)?;
-    if mode == RepayMode::Rescue {
+    account: &Address,
+    cfg: &AssetConfig,
+) -> Result<RescuePolicy, MarketError> {
+    let Some(policy) = AccountClient::new(env, account).autopilot_status() else {
+        return Err(MarketError::RescueNotAllowed);
+    };
+    if !policy.enabled
+        || policy.warning_bps < cfg.max_ltv_bps
+        || policy.warning_bps >= cfg.liquidation_bps
+    {
         return Err(MarketError::RescueNotAllowed);
     }
-    payer.require_auth();
+    Ok(policy)
+}
 
-    if !(1..=MAX_AMOUNT).contains(&amount) {
-        return Err(MarketError::InvalidAmount);
-    }
+struct PartialRepayCtx<'a> {
+    init: &'a MarketInit,
+    params: &'a Params,
+    loan_id: u64,
+    payer: &'a Address,
+    paid: i128,
+}
 
-    let params = load_params(env)?;
-    let mut pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
-    let debt = debt_due(env, loan.debt_units, pool.index)?;
-    let paid = amount.min(debt);
-
-    if paid == debt {
-        let ctx = FullRepayCtx {
-            init: &init,
-            params: &params,
-            loan_id,
-            payer: &payer,
-            debt,
-        };
-        return execute_full_repay(env, &ctx, &mut pool, &mut loan);
-    }
-
+fn settle_partial_repay(
+    env: &Env,
+    ctx: &PartialRepayCtx<'_>,
+    pool: &mut Pool,
+    loan: &mut Loan,
+) -> Result<Repayment, MarketError> {
     let new_cash = pool
         .cash
-        .checked_add(paid)
+        .checked_add(ctx.paid)
         .ok_or(MarketError::ArithmeticLimit)?;
     if new_cash > MAX_AMOUNT {
         return Err(MarketError::ArithmeticLimit);
     }
 
     let self_addr = env.current_contract_address();
-    token::TokenClient::new(env, &init.stablecoin).transfer(&payer, &self_addr, &paid);
+    let stable = token::TokenClient::new(env, &ctx.init.stablecoin);
+    if stable.allowance(ctx.payer, &self_addr) >= ctx.paid {
+        stable.transfer_from(&self_addr, ctx.payer, &self_addr, &ctx.paid);
+    } else {
+        stable.transfer(ctx.payer, &self_addr, &ctx.paid);
+    }
 
-    let burned_units = burn_debt_units_partial(env, paid, pool.index)?;
+    let burned_units = burn_debt_units_partial(env, ctx.paid, pool.index)?;
     let u_sc = u_scale(env);
     let erased_debt_num = i256(env, burned_units)
         .checked_mul(&i256(env, pool.index))
         .ok_or(MarketError::ArithmeticLimit)?;
-    let cash_in_num = i256(env, paid)
+    let cash_in_num = i256(env, ctx.paid)
         .checked_mul(&u_sc)
         .ok_or(MarketError::ArithmeticLimit)?;
     if cash_in_num > erased_debt_num {
@@ -540,29 +638,235 @@ pub fn repay(
         .debt_units
         .checked_sub(burned_units)
         .ok_or(MarketError::ArithmeticLimit)?;
-    let (_, new_rate) = compute_rate_bps(env, pool.cash, pool.debt_units, pool.index, &params)?;
+    let (_, new_rate) = compute_rate_bps(env, pool.cash, pool.debt_units, pool.index, ctx.params)?;
     pool.rate_bps = new_rate;
-    save_pool(env, &pool);
+    save_pool(env, pool);
 
-    let loan_key = MarketKey::Loan(loan_id);
-    env.storage().persistent().set(&loan_key, &loan);
+    let loan_key = MarketKey::Loan(ctx.loan_id);
+    env.storage().persistent().set(&loan_key, loan);
     bump_persistent(env, &loan_key);
 
     let debt_remaining = debt_due(env, loan.debt_units, pool.index)?;
 
     LoanRepaid {
-        loan_id,
-        payer,
-        paid,
+        loan_id: ctx.loan_id,
+        payer: ctx.payer.clone(),
+        paid: ctx.paid,
         debt_remaining,
     }
     .publish(env);
 
     Ok(Repayment {
-        paid,
+        paid: ctx.paid,
         debt_remaining,
         closed: false,
     })
+}
+
+pub fn repay(
+    env: &Env,
+    loan_id: u64,
+    payer: Address,
+    amount: i128,
+    mode: RepayMode,
+) -> Result<Repayment, MarketError> {
+    let init = load_init(env)?;
+    let mut loan = load_live_loan(env, loan_id)?;
+    payer.require_auth();
+
+    if !(1..=MAX_AMOUNT).contains(&amount) {
+        return Err(MarketError::InvalidAmount);
+    }
+
+    let params = load_params(env)?;
+    let mut pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+    let debt = debt_due(env, loan.debt_units, pool.index)?;
+    let paid = amount.min(debt);
+
+    let rescue_remaining = if mode == RepayMode::Rescue {
+        if payer != loan.account {
+            return Err(MarketError::RescueNotAllowed);
+        }
+        let cfg = load_asset_config(env, &loan.asset)?;
+        let nav = read_fresh_nav(env, &cfg)?;
+        let policy = load_enabled_rescue(env, &loan.account, &cfg)?;
+        let bal = token::TokenClient::new(env, &loan.asset).balance(&loan.account);
+        let effective = loan.pledged.min(bal);
+        let val = collateral_value(env, effective, nav.price)?;
+        let threshold_bps = policy.warning_bps.max(cfg.warning_bps);
+        if !check_ltv_ge(env, debt, val, threshold_bps) {
+            return Err(MarketError::RescueNotAllowed);
+        }
+        let self_addr = env.current_contract_address();
+        let rem = AccountClient::new(env, &loan.account).consume_rescue(&self_addr, &paid);
+        Some(rem)
+    } else {
+        None
+    };
+
+    let (rep, _) = if paid == debt {
+        let ctx = FullRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            debt,
+        };
+        execute_full_repay(env, &ctx, &mut pool, &mut loan, false)?
+    } else {
+        let ctx = PartialRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            paid,
+        };
+        (settle_partial_repay(env, &ctx, &mut pool, &mut loan)?, 0)
+    };
+
+    if let Some(buffer_remaining) = rescue_remaining {
+        RescueRepaid {
+            loan_id,
+            account: loan.account,
+            paid: rep.paid,
+            buffer_remaining,
+        }
+        .publish(env);
+    }
+
+    Ok(rep)
+}
+
+pub fn repay_by_account(
+    env: &Env,
+    loan_id: u64,
+    payer: Address,
+    amount: i128,
+) -> Result<AccountRepayment, MarketError> {
+    let init = load_init(env)?;
+    if !FactoryClient::new(env, &init.factory).is_oriel_account(&payer) {
+        return Err(MarketError::NotOrielAccount);
+    }
+    let mut loan = load_live_loan(env, loan_id)?;
+    payer.require_auth();
+
+    if !(1..=MAX_AMOUNT).contains(&amount) {
+        return Err(MarketError::InvalidAmount);
+    }
+
+    let params = load_params(env)?;
+    let mut pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+    let debt = debt_due(env, loan.debt_units, pool.index)?;
+    let paid = amount.min(debt);
+
+    let loan_account = loan.account.clone();
+    let asset = loan.asset.clone();
+    let skip_cb = payer == loan_account;
+
+    let (rep, released) = if paid == debt {
+        let ctx = FullRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            debt,
+        };
+        execute_full_repay(env, &ctx, &mut pool, &mut loan, skip_cb)?
+    } else {
+        let ctx = PartialRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            paid,
+        };
+        (settle_partial_repay(env, &ctx, &mut pool, &mut loan)?, 0)
+    };
+
+    Ok(AccountRepayment {
+        paid: rep.paid,
+        debt_remaining: rep.debt_remaining,
+        closed: rep.closed,
+        loan_account,
+        asset,
+        released_pledge: if skip_cb { released } else { 0 },
+    })
+}
+
+pub fn rescue_repay(env: &Env, loan_id: u64, max_amount: i128) -> Result<Repayment, MarketError> {
+    let init = load_init(env)?;
+    let mut loan = load_live_loan(env, loan_id)?;
+    loan.account.require_auth();
+
+    if !(1..=MAX_AMOUNT).contains(&max_amount) {
+        return Err(MarketError::InvalidAmount);
+    }
+
+    let cfg = load_asset_config(env, &loan.asset)?;
+    let nav = read_fresh_nav(env, &cfg)?;
+    let policy = load_enabled_rescue(env, &loan.account, &cfg)?;
+
+    let params = load_params(env)?;
+    let mut pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+    let debt = debt_due(env, loan.debt_units, pool.index)?;
+    let bal = token::TokenClient::new(env, &loan.asset).balance(&loan.account);
+    let effective = loan.pledged.min(bal);
+    let val = collateral_value(env, effective, nav.price)?;
+    let threshold_bps = policy.warning_bps.max(cfg.warning_bps);
+    if !check_ltv_ge(env, debt, val, threshold_bps) {
+        return Err(MarketError::RescueNotAllowed);
+    }
+
+    let today = env.ledger().timestamp() / DAY_SECS;
+    let spent_today = if today > policy.day_index {
+        0
+    } else {
+        policy.day_spent
+    };
+    let remaining_daily = policy.daily_cap.saturating_sub(spent_today);
+    let bounded = max_amount
+        .min(policy.buffer)
+        .min(policy.per_call)
+        .min(remaining_daily)
+        .min(debt);
+    if bounded <= 0 {
+        return Err(MarketError::RescueNotAllowed);
+    }
+
+    let self_addr = env.current_contract_address();
+    let buffer_remaining =
+        AccountClient::new(env, &loan.account).consume_rescue(&self_addr, &bounded);
+
+    let payer = loan.account.clone();
+    let (rep, _) = if bounded == debt {
+        let ctx = FullRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            debt,
+        };
+        execute_full_repay(env, &ctx, &mut pool, &mut loan, false)?
+    } else {
+        let ctx = PartialRepayCtx {
+            init: &init,
+            params: &params,
+            loan_id,
+            payer: &payer,
+            paid: bounded,
+        };
+        (settle_partial_repay(env, &ctx, &mut pool, &mut loan)?, 0)
+    };
+
+    RescueRepaid {
+        loan_id,
+        account: payer,
+        paid: rep.paid,
+        buffer_remaining,
+    }
+    .publish(env);
+
+    Ok(rep)
 }
 
 pub fn repay_and_close(
@@ -593,7 +897,54 @@ pub fn repay_and_close(
         payer: &payer,
         debt,
     };
-    execute_full_repay(env, &ctx, &mut pool, &mut loan)
+    let (rep, _) = execute_full_repay(env, &ctx, &mut pool, &mut loan, false)?;
+    Ok(rep)
+}
+
+pub fn repay_and_close_by_account(
+    env: &Env,
+    loan_id: u64,
+    payer: Address,
+    max_amount: i128,
+) -> Result<AccountRepayment, MarketError> {
+    let init = load_init(env)?;
+    if !FactoryClient::new(env, &init.factory).is_oriel_account(&payer) {
+        return Err(MarketError::NotOrielAccount);
+    }
+    let mut loan = load_live_loan(env, loan_id)?;
+    payer.require_auth();
+
+    if !(1..=MAX_AMOUNT).contains(&max_amount) {
+        return Err(MarketError::InvalidAmount);
+    }
+
+    let params = load_params(env)?;
+    let mut pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+    let debt = debt_due(env, loan.debt_units, pool.index)?;
+    if debt > max_amount {
+        return Err(MarketError::PayoffChanged);
+    }
+
+    let loan_account = loan.account.clone();
+    let asset = loan.asset.clone();
+    let skip_cb = payer == loan_account;
+
+    let ctx = FullRepayCtx {
+        init: &init,
+        params: &params,
+        loan_id,
+        payer: &payer,
+        debt,
+    };
+    let (rep, released) = execute_full_repay(env, &ctx, &mut pool, &mut loan, skip_cb)?;
+    Ok(AccountRepayment {
+        paid: rep.paid,
+        debt_remaining: rep.debt_remaining,
+        closed: rep.closed,
+        loan_account,
+        asset,
+        released_pledge: if skip_cb { released } else { 0 },
+    })
 }
 
 pub fn quote_loan(env: &Env, asset: Address, shares: i128, draw: i128) -> LoanQuote {
@@ -700,6 +1051,20 @@ pub fn quote_loan(env: &Env, asset: Address, shares: i128, draw: i128) -> LoanQu
         max_draw,
         refusal,
     }
+}
+
+pub fn loan_debt(env: &Env, loan_id: u64) -> Result<i128, MarketError> {
+    let loan: Loan = env
+        .storage()
+        .persistent()
+        .get(&MarketKey::Loan(loan_id))
+        .ok_or(MarketError::LoanNotFound)?;
+    if loan.closed_at.is_some() {
+        return Ok(0);
+    }
+    let params = load_params(env)?;
+    let pool = accrue_virtual(env, &load_pool(env)?, &params, env.ledger().timestamp())?;
+    debt_due(env, loan.debt_units, pool.index)
 }
 
 pub fn health(env: &Env, loan_id: u64) -> Result<Health, MarketError> {

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "1.0.0",
+  "capturedAt": "2026-12-20T12:56:51.513Z",
+  "network": "testnet",
+  "protocol": 30,
+  "deploymentManifest": "deployments/testnet-owner-call.json",
+  "contracts": {
+    "factory": "CBYJTMF4UEM7UQVMYAOHAD6KPHW77TWJXKRPDEIQBXQOGI7KFKAZATIE",
+    "market": "CBM7KFA44IUA7MW7IFTAQZAH5LT5UMKZYLZRCO2GKMP2P5MCWXD3WK4H",
+    "safeStrategy": "CC5L7G3TVG6YATNHPEKDFHH4KD2HW3WEKA3BFEHUJZRFLTGJ5R5576T3",
+    "accountWasmHash": "254d7a7290a0a038ddff7e35cc5d00548fc0f226c65babb3eb1bc3a8b8a699f7"
+  },
+  "actors": {
+    "carolOwner": "GC2R43SIR5JQPYGXR2MAIXRBY775KSMBFZFXV6RUGCPNYWI2FGYL675M",
+    "sponsor": "GDY66MLGUNONTQ5R4A536MBA6TIFUN7UPRFB5E3MBM2HVUM52DMSKVKU",
+    "helper": "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ",
+    "carolOrielAccount": "CAHITEEFZRHGJ23DY5T2LZPIITCZWXMHMBADHX7VYNPEQMQGRWKP3EQN"
+  },
+  "proofs": {
+    "f12SafeStrategy": {
+      "setCapTx": "468c188bdf65df4f45cfda1ca50be5642e1b65d86e656315d2b8bb09207ca5e1",
+      "setCapLedger": 6349555,
+      "depositTx": "92b02c9bcb8f683b54f5c96de973280ba6cf851108d018e6129156c801b76827",
+      "depositLedger": 6349556,
+      "valueAfterDeposit": "100000000000",
+      "partialWithdrawTx": "ab79f38cf70ce69cd5dc0f4aa445f79eab6f89c59e0c2cef1a725a7ed9b82834",
+      "partialWithdrawLedger": 6349557,
+      "fullExitTx": "ace25467941e62ebc55a4a6273777aac2997bee18cc286270b30fa709d922aaa",
+      "fullExitLedger": 6349558
+    },
+    "f13PasskeyAndS7Relayer": {
+      "setPasskeyTx": "eabb8626a5057fab5c81a8a847444514a34d0c49f137afb14e4ecb9027e00367",
+      "setPasskeyLedger": 6349559,
+      "passkeyPubKeyHexPrefix": "0493ae819843940c",
+      "rpIdHashHex": "09be777ba7bbfe6950f9c35c616a7c89e58304a9b4d038be0b1805d6ca455908",
+      "sponsoredOuterTxHash": "2d0df6e7a6d6f0b650d29796a19f4c1837668dd16ccf1201a4308aaa5056838a",
+      "sponsoredInnerTxHash": "b3a017e80e69df6e8c030e1f1bfc8553b7987f00b8e0c0cc41acb0ab51df859f",
+      "sponsorPublicKey": "GDY66MLGUNONTQ5R4A536MBA6TIFUN7UPRFB5E3MBM2HVUM52DMSKVKU",
+      "ledger": 6349560,
+      "amountSentUsdc": "100000000000",
+      "status": "SUCCESS"
+    },
+    "f16MlDsa44Guardian": {
+      "setGuardianTx": "5a2696df5297c474176dbfe01df10c9fc83b486cb7423e54e6463007866cb048",
+      "setGuardianLedger": 6349561,
+      "queuePaymentTx": "3dfc10c46dea1c32aa90f1bf4ac18a90c121524dd8e87e677e54359e10a7cb47",
+      "queuePaymentLedger": 6349562,
+      "queueId": "1",
+      "executeAfter": "1797772066",
+      "earlyExecuteRefusal": "HostError: Error(Contract, #114)",
+      "mlDsa44PublicKeyBytes": 1312,
+      "mlDsa44SignatureBytes": 2420,
+      "cancelPaymentTx": "b89cf3bc2c7027f919d13436fe1b9e64f69ec647e54cb9cd89c7fac54659d67a",
+      "cancelPaymentLedger": 6349563,
+      "finalStatus": "[\"Cancelled\"]",
+      "clearGuardianTx": "2a6e8d81028f5e5e459798a63ce60789fd869609a6fe7df5800557ed4832041c"
+    },
+    "f11AutopilotAndF14WithdrawFree": {
+      "armAutopilotTx": "bdc9ec09f5a2ff4d3697e0affcdf8d5dc6b0c357248c5348099c8989bd04e5ff",
+      "armAutopilotLedger": 6349565,
+      "loan4Id": "4",
+      "openLoan4Tx": "985cae7d3dd01f248820ea6dd39708b99c6931b9b387865b5b94a4853e66200b",
+      "openLoan4Ledger": 6349566,
+      "protectedBalanceRefusal": "HostError: Error(Contract, #115)",
+      "withdrawFreeTx": "77ec2e9ed76796591a58b559f4017aab0a5179bd1e3b61923f69d370b339d093",
+      "withdrawFreeLedger": 6349567,
+      "carolOrshReceived": "3000000000000",
+      "repayAndCloseTx": "f3a0a0907bda9aebcaacb59b9e3b272e7c64a5907de0da8fb792354b32cfd1cb",
+      "repayAndCloseLedger": 6349568,
+      "repayPaid": "5012500093619",
+      "repayClosed": true
+    }
+  }
+}

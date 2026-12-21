@@ -49,13 +49,18 @@
 
   :focus-visible {
     outline: 2px solid var(--gilt-600);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   [data-surface="basalt"] :focus-visible,
   .surface-basalt :focus-visible,
   [data-surface="oxblood"] :focus-visible {
     outline-color: var(--gilt-200);
+  }
+
+  /* Engraved instrument radius discipline inside /app */
+  [data-app-shell] {
+    --btn-radius: var(--r-xs);
   }
 
   /* Custom scrollbar (revamp-v2 section 5.2) */
@@ -324,6 +329,148 @@
 
 .animate-receipt-print {
   animation: oriel-receipt-print 280ms var(--ease-out) forwards;
+}
+
+/* Bespoke Oriel Workstation Instrument Animations (compositor-only) */
+@keyframes oriel-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-oriel-orbit {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: oriel-orbit-slow 42s linear infinite;
+}
+
+@keyframes oriel-conduit-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-conduit-flow {
+  animation: oriel-conduit-flow 1.8s linear infinite;
+}
+
+@keyframes oriel-lock-recoil {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  22% {
+    transform: translate3d(14px, 0, 0) scale(1.03);
+  }
+  44% {
+    transform: translate3d(-8px, 0, 0) scale(0.98);
+  }
+  68% {
+    transform: translate3d(4px, 0, 0) scale(1.01);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-lock-recoil {
+  animation: oriel-lock-recoil 480ms var(--ease-out) both;
+}
+
+@keyframes oriel-ring-flash {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.animate-ring-flash {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: oriel-ring-flash 650ms var(--ease-out) forwards;
+}
+
+/* Engraved mechanical Vernier slider (replaces raw browser range chrome) */
+.oriel-vernier-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.oriel-vernier-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.oriel-vernier-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: var(--vellum);
+  border: 1.5px solid var(--ink);
+  background-image: linear-gradient(
+    90deg,
+    transparent 45%,
+    var(--gilt-600) 45%,
+    var(--gilt-600) 55%,
+    transparent 55%
+  );
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.oriel-vernier-range:hover::-webkit-slider-thumb {
+  border-color: var(--gilt-600);
+  background-color: var(--paper);
+}
+
+.oriel-vernier-range:active::-webkit-slider-thumb {
+  background-color: var(--paper-2);
+}
+
+.oriel-vernier-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+  border: none;
+}
+
+.oriel-vernier-range::-moz-range-thumb {
+  width: 16px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: var(--vellum);
+  border: 1.5px solid var(--ink);
+}
+
+.oriel-hatch-oxblood {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(90, 31, 34, 0.14),
+    rgba(90, 31, 34, 0.14) 4px,
+    transparent 4px,
+    transparent 9px
+  );
+}
+
+.oriel-hatch-ink {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(21, 20, 18, 0.08),
+    rgba(21, 20, 18, 0.08) 4px,
+    transparent 4px,
+    transparent 9px
+  );
 }
 
 @media (prefers-reduced-transparency: reduce) {

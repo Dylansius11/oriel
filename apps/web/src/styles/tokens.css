@@ -1,21 +1,22 @@
 @theme {
-  /* Palette: Renaissance Ledger, engraved */
+  /* Neutral ramp: warm archival paper to basalt ink (zero pure gray) */
   --color-paper: #f2f0eb;
-  --color-paper-2: #e9e5dc;
+  --color-paper-2: #e8e4db;
   --color-vellum: #fbfaf7;
   --color-ink: #151412;
   --color-ink-2: #4a4740;
-  --color-muted: #6b665c;
-  --color-hairline: #d9d3c7;
+  --color-muted: #5c574e;
+  --color-hairline: #d6d0c4;
   --color-basalt: #12100e;
   --color-basalt-2: #1c1915;
   --color-bone: #f3eee3;
+  --color-bone-muted: #b5afa3;
 
-  /* Gilt accent (max one gilt moment per viewport) */
+  /* Signal accent: burnished gilt (primary action, live state, key figure only) */
   --color-gilt-50: #f6ebc8;
   --color-gilt-200: #e3c77e;
   --color-gilt-400: #c09a45;
-  --color-gilt-600: #84621f;
+  --color-gilt-600: #765517;
   --color-gilt-800: #4a3512;
 
   /* Risk ramp: paper -> ochre (87% warning) -> oxblood (90% liquidation) */
@@ -27,59 +28,64 @@
   --color-oxblood-soft: #eed8d2;
   --color-cobalt: #123c7a;
 
-  /* Status tokens (never colour alone: always paired with glyph + word) */
-  --color-ok: #2e6a57;
+  /* Health & provenance tokens (AA measured on light and basalt surfaces) */
+  --color-ok: #255948;
   --color-ok-fill: #e3eee8;
+  --color-ok-dark: #8ab89f;
   --color-warn: #7a4f0e;
   --color-warn-fill: #f2e4c9;
   --color-danger: #9b3426;
   --color-danger-fill: #f4e0da;
-  --color-sim: #4c4c7a;
-  --color-sim-fill: #e8e8f2;
-  --color-live: #2e6a57;
+  --color-danger-dark: #e59387;
+  --color-sim: #444752;
+  --color-sim-fill: #ecebe8;
+  --color-live: #255948;
 
   /* Typography: Gambetta + Geist + Geist Mono */
   --font-serif: var(--font-gambetta), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-geist), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
-  /* Radii (restrained architectural frames; pills for capsules & controls) */
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+  /* Radii: engraved instrument scale (0 / 2 / 4px in app; capsules on landing) */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
   --radius-pill: 999px;
 
-  /* Depth: paper layering, soft 2-layer shadows (upper-left light -> lower-right shadow) */
-  --shadow-layer: 0 1px 2px rgba(21, 20, 18, 0.05), 0 12px 32px -18px rgba(40, 28, 10, 0.22);
-  --shadow-capsule: 0 2px 6px rgba(21, 20, 18, 0.06), 0 18px 42px -18px rgba(40, 28, 10, 0.26);
-  --shadow-overlay: 0 4px 12px rgba(21, 20, 18, 0.08), 0 36px 80px -28px rgba(21, 20, 18, 0.42);
-  --shadow-basalt: 0 1px 0 rgba(243, 238, 227, 0.06) inset, 0 28px 64px -24px rgba(0, 0, 0, 0.65);
+  /* Depth: hairlines and paper layering; restrained shadow for overlays only */
+  --shadow-layer: 0 1px 2px rgba(21, 20, 18, 0.04);
+  --shadow-capsule: 0 2px 6px rgba(21, 20, 18, 0.06), 0 14px 32px -18px rgba(40, 28, 10, 0.22);
+  --shadow-overlay: 0 4px 14px rgba(21, 20, 18, 0.08), 0 28px 64px -24px rgba(21, 20, 18, 0.36);
+  --shadow-basalt: 0 1px 0 rgba(243, 238, 227, 0.06) inset;
 
-  /* Motion curves */
+  /* Motion: single UI curve, fast and crisp, no bounce */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-stamp: cubic-bezier(0.2, 0.9, 0.3, 1.05);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-stamp: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
-  /* Canonical surfaces and ink */
+  /* Canonical neutral ramp */
   --paper: #f2f0eb;
-  --paper-2: #e9e5dc;
+  --paper-2: #e8e4db;
   --vellum: #fbfaf7;
   --ink: #151412;
   --ink-2: #4a4740;
-  --muted: #6b665c;
-  --hairline: #d9d3c7;
+  --muted: #5c574e;
+  --hairline: #d6d0c4;
   --basalt: #12100e;
   --basalt-2: #1c1915;
   --bone: #f3eee3;
+  --bone-muted: #b5afa3;
 
+  /* Signal accent */
   --gilt-50: #f6ebc8;
   --gilt-200: #e3c77e;
   --gilt-400: #c09a45;
-  --gilt-600: #84621f;
+  --gilt-600: #765517;
   --gilt-800: #4a3512;
 
   /* Risk ramp */
@@ -91,32 +97,34 @@
   --oxblood-soft: #eed8d2;
   --cobalt: #123c7a;
 
-  /* Status */
-  --ok: #2e6a57;
+  /* Health & provenance */
+  --ok: #255948;
   --ok-fill: #e3eee8;
+  --ok-dark: #8ab89f;
   --warn: #7a4f0e;
   --warn-fill: #f2e4c9;
   --danger: #9b3426;
   --danger-fill: #f4e0da;
-  --sim: #4c4c7a;
-  --sim-fill: #e8e8f2;
-  --live: #2e6a57;
+  --danger-dark: #e59387;
+  --sim: #444752;
+  --sim-fill: #ecebe8;
+  --live: #255948;
 
   /* Engraving strokes */
   --engraving-ink: rgba(21, 20, 18, 0.08);
   --engraving-ink-strong: rgba(21, 20, 18, 0.16);
   --engraving-bone: rgba(243, 238, 227, 0.09);
-  --engraving-gilt: rgba(132, 98, 31, 0.24);
+  --engraving-gilt: rgba(118, 85, 23, 0.24);
 
   --gilt-gradient: linear-gradient(
     135deg,
     #f6ebc8 0%,
     #c09a45 38%,
-    #84621f 62%,
+    #765517 62%,
     #e3c77e 100%
   );
 
-  /* Fluid display scale (revamp-v2 section 2) */
+  /* Type scale */
   --t-hero: clamp(56px, 8.6vw, 176px);
   --t-section: clamp(40px, 5.2vw, 104px);
   --t-big: clamp(64px, 14vw, 260px);
@@ -124,34 +132,36 @@
   --t-body-l: 18px;
   --t-body: 16px;
   --t-small: 14px;
-  --t-mono: 11.5px;
+  --t-mono: 11px;
   --t-micro: 7px;
 
-  /* Layout rhythm (edge to edge, fluid side padding) */
+  /* Spacing rhythm */
   --pad-x: clamp(20px, 4.2vw, 72px);
   --section-y: clamp(88px, 12vw, 196px);
   --capsule-h: 56px;
 
   /* Radii */
-  --r-xs: 4px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 20px;
+  --r-none: 0px;
+  --r-xs: 2px;
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 16px;
   --r-pill: 999px;
 
   /* Shadows */
-  --shadow-layer: 0 1px 2px rgba(21, 20, 18, 0.05), 0 12px 32px -18px rgba(40, 28, 10, 0.22);
-  --shadow-capsule: 0 2px 6px rgba(21, 20, 18, 0.06), 0 18px 42px -18px rgba(40, 28, 10, 0.26);
-  --shadow-overlay: 0 4px 12px rgba(21, 20, 18, 0.08), 0 36px 80px -28px rgba(21, 20, 18, 0.42);
-  --shadow-basalt: 0 1px 0 rgba(243, 238, 227, 0.06) inset, 0 28px 64px -24px rgba(0, 0, 0, 0.65);
+  --shadow-layer: 0 1px 2px rgba(21, 20, 18, 0.04);
+  --shadow-capsule: 0 2px 6px rgba(21, 20, 18, 0.06), 0 14px 32px -18px rgba(40, 28, 10, 0.22);
+  --shadow-overlay: 0 4px 14px rgba(21, 20, 18, 0.08), 0 28px 64px -24px rgba(21, 20, 18, 0.36);
+  --shadow-basalt: 0 1px 0 rgba(243, 238, 227, 0.06) inset;
 
-  /* Motion */
+  /* Motion: one easing curve, 120 to 240 ms */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-stamp: cubic-bezier(0.2, 0.9, 0.3, 1.05);
-  --d-press: 100ms;
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-stamp: cubic-bezier(0.22, 1, 0.36, 1);
+  --d-press: 120ms;
   --d-fast: 160ms;
-  --d-base: 320ms;
-  --d-slow: 780ms;
+  --d-rail: 220ms;
+  --d-base: 240ms;
+  --d-slow: 640ms;
 }

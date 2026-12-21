@@ -1,14 +1,19 @@
 import { cn } from "../../lib/cn";
-import { WaxSeal, type WaxSealTone } from "../engraving";
+import { WaxSeal } from "../engraving";
 
 export interface AstrolabeDialProps {
-  /** LTV percentage in 0..100 */
+  /** Current LTV percentage in 0..100 */
   ltvPercent: number;
+  /** Optional simulated target LTV percentage (e.g. after planned repayment) */
+  projectedLtvPercent?: number | null;
   statusLabel: string;
   statusCode?: string;
-  statusTone: WaxSealTone;
+  statusTone: "ok" | "ochre" | "oxblood" | "ink" | "sim" | "bone";
   navText: string;
   liquidationNavText?: string;
+  previewBadge?: string | null;
+  /** Render light vellum instrument or dark basalt instrument */
+  surface?: "light" | "dark";
   className?: string;
 }
 
@@ -23,204 +28,294 @@ function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
 function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
   const start = polarToCartesian(cx, cy, r, startDeg);
   const end = polarToCartesian(cx, cy, r, endDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  const largeArc = Math.abs(endDeg - startDeg) > 180 ? 1 : 0;
+  const sweep = endDeg >= startDeg ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} ${sweep} ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 }
 
+const THRESHOLD_TICKS = [85, 87, 90] as const;
+
 /**
- * Astrolabe Health Instrument (revamp-v2 section 7.3):
- * Engraved semicircular scale (0% to 100%) with hairline degree ticks, emphasized
- * 85/87/90 threshold markers, single gilt/risk-ramp arc to current LTV, orbital
- * engraved pointer riding along the ring (never obscuring the center numeral),
- * accessible numeric text, and pressed wax status seal.
+ * Engraved Astrolabe LTV Instrument:
+ * Hairline concentric calibration arcs, explicit 85/87/90% threshold ticks,
+ * single signal-accent active arc (gilt in healthy range, ochre at 87%, oxblood at 90%),
+ * and WaxSeal status stamp instead of rounded pill bubbles.
  */
 export function AstrolabeDial({
   ltvPercent,
+  projectedLtvPercent,
   statusLabel,
   statusCode,
   statusTone,
   navText,
   liquidationNavText,
+  previewBadge,
+  surface = "light",
   className,
 }: AstrolabeDialProps) {
+  const isDark = surface === "dark";
   const clamped = Math.min(100, Math.max(0, ltvPercent));
   const angle = (clamped / 100) * 180;
 
+  const hasProjection =
+    typeof projectedLtvPercent === "number" &&
+    Math.abs(projectedLtvPercent - clamped) >= 0.25;
+  const projClamped = hasProjection
+    ? Math.min(100, Math.max(0, projectedLtvPercent))
+    : clamped;
+  const projAngle = (projClamped / 100) * 180;
+
   const cx = 150;
-  const cy = 150;
+  const cy = 148;
   const radius = 108;
 
   const arcStroke =
     clamped >= 90
-      ? "var(--oxblood)"
+      ? isDark
+        ? "var(--danger-dark)"
+        : "var(--oxblood)"
       : clamped >= 87
-        ? "var(--ochre-text)"
-        : "var(--gilt-600)";
+        ? isDark
+          ? "var(--gilt-200)"
+          : "var(--ochre-text)"
+        : isDark
+          ? "var(--gilt-400)"
+          : "var(--gilt-600)";
 
-  const ticks = Array.from({ length: 21 }, (_, idx) => idx * 5);
-  const thresholds = [
-    { pct: 85, tone: "var(--ink)" },
-    { pct: 87, tone: "var(--ochre-text)" },
-    { pct: 90, tone: "var(--oxblood)" },
-  ];
+  const trackColor = isDark ? "rgba(243, 238, 227, 0.14)" : "var(--hairline)";
+  const hairlineColor = isDark ? "rgba(243, 238, 227, 0.22)" : "rgba(21, 20, 18, 0.22)";
+  const projColor = isDark ? "var(--ok-dark)" : "var(--ok)";
 
-  // Precision orbital pointer on the astrolabe ring (outer tip + inner caret + center jewel)
-  const ptrOuter = polarToCartesian(cx, cy, radius + 11, angle);
-  const ptrInner = polarToCartesian(cx, cy, radius - 13, angle);
   const ptrDot = polarToCartesian(cx, cy, radius, angle);
+  const projDot = polarToCartesian(cx, cy, radius - 14, projAngle);
+
+  const sealTone =
+    isDark && statusTone === "ink"
+      ? "bone"
+      : isDark && statusTone === "ok"
+        ? "bone"
+        : statusTone;
 
   return (
     <div className={cn("flex flex-col items-center text-center", className)}>
-      <div className="relative w-full max-w-[290px]">
+      <div className="relative w-full max-w-[272px]">
         <svg
-          viewBox="0 0 300 178"
+          viewBox="0 0 300 172"
           className="w-full h-auto overflow-visible"
           aria-hidden="true"
         >
-          {/* Astrolabe inner & outer engraved guide rings */}
+          {/* Inner engraved reference ring */}
           <path
-            d={describeArc(cx, cy, radius - 18, 0, 180)}
+            d={describeArc(cx, cy, radius - 14, 0, 180)}
             fill="none"
-            stroke="var(--hairline)"
-            strokeWidth="0.7"
+            stroke={hairlineColor}
+            strokeWidth="0.75"
             strokeDasharray="2 3"
           />
-          <path
-            d={describeArc(cx, cy, radius + 13, 0, 180)}
-            fill="none"
-            stroke="var(--hairline)"
-            strokeWidth="0.6"
-          />
 
-          {/* Base semicircular track */}
+          {/* Base track */}
           <path
             d={describeArc(cx, cy, radius, 0, 180)}
             fill="none"
-            stroke="var(--hairline)"
-            strokeWidth="5"
+            stroke={trackColor}
+            strokeWidth="6"
           />
 
-          {/* Active gilt / risk-ramp LTV arc */}
+          {/* Calibrated 85..90% warning zone & 90..100% liquidation zone */}
+          <path
+            d={describeArc(cx, cy, radius, (85 / 100) * 180, (90 / 100) * 180)}
+            fill="none"
+            stroke="var(--ochre)"
+            strokeWidth="6"
+            strokeOpacity={isDark ? "0.55" : "0.95"}
+          />
+          <path
+            d={describeArc(cx, cy, radius, (90 / 100) * 180, 180)}
+            fill="none"
+            stroke={isDark ? "var(--danger-dark)" : "var(--oxblood)"}
+            strokeWidth="6"
+            strokeOpacity={isDark ? "0.45" : "0.45"}
+          />
+
+          {/* Active fill arc */}
           {clamped > 0.5 && (
             <path
               d={describeArc(cx, cy, radius, 0, angle)}
               fill="none"
               stroke={arcStroke}
-              strokeWidth="5.5"
-              className="transition-all duration-500 ease-[var(--ease-out)]"
+              strokeWidth="6"
+              className="transition-all duration-[var(--d-base)] ease-[var(--ease-out)]"
             />
           )}
 
-          {/* Engraved fine degree ticks every 5% */}
-          {ticks.map((pct) => {
-            const deg = (pct / 100) * 180;
-            const isMajor = pct % 25 === 0;
-            const p1 = polarToCartesian(cx, cy, radius + 5, deg);
-            const p2 = polarToCartesian(cx, cy, radius + (isMajor ? 14 : 9), deg);
-            return (
-              <line
-                key={pct}
-                x1={p1.x.toFixed(1)}
-                y1={p1.y.toFixed(1)}
-                x2={p2.x.toFixed(1)}
-                y2={p2.y.toFixed(1)}
-                stroke="var(--ink)"
-                strokeOpacity={isMajor ? 0.45 : 0.2}
-                strokeWidth={isMajor ? 1 : 0.7}
-              />
-            );
-          })}
-
-          {/* Threshold ticks at 85, 87, 90 */}
-          {thresholds.map((th) => {
-            const deg = (th.pct / 100) * 180;
+          {/* Engraved 85 / 87 / 90 threshold registration ticks */}
+          {THRESHOLD_TICKS.map((tick) => {
+            const deg = (tick / 100) * 180;
             const inner = polarToCartesian(cx, cy, radius - 8, deg);
-            const outer = polarToCartesian(cx, cy, radius + 18, deg);
+            const outer = polarToCartesian(cx, cy, radius + 7, deg);
             return (
               <line
-                key={th.pct}
+                key={tick}
                 x1={inner.x.toFixed(1)}
                 y1={inner.y.toFixed(1)}
                 x2={outer.x.toFixed(1)}
                 y2={outer.y.toFixed(1)}
-                stroke={th.tone}
-                strokeWidth="1.5"
+                stroke={isDark ? "var(--bone)" : "var(--ink)"}
+                strokeOpacity={tick === 90 ? "0.85" : "0.45"}
+                strokeWidth={tick === 90 ? "1.4" : "1"}
               />
             );
           })}
 
-          {/* Orbital astrolabe index pointer (cleanly frames the ring without crossing center type) */}
-          <line
-            x1={ptrInner.x.toFixed(1)}
-            y1={ptrInner.y.toFixed(1)}
-            x2={ptrOuter.x.toFixed(1)}
-            y2={ptrOuter.y.toFixed(1)}
-            stroke="var(--ink)"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
+          {/* Optional projected target inner arc */}
+          {hasProjection && (
+            <>
+              <path
+                d={describeArc(
+                  cx,
+                  cy,
+                  radius - 14,
+                  Math.min(angle, projAngle),
+                  Math.max(angle, projAngle),
+                )}
+                fill="none"
+                stroke={projColor}
+                strokeWidth="2"
+                strokeDasharray="3 3"
+              />
+              <circle
+                cx={projDot.x.toFixed(1)}
+                cy={projDot.y.toFixed(1)}
+                r="4"
+                fill={isDark ? "var(--basalt)" : "var(--vellum)"}
+                stroke={projColor}
+                strokeWidth="2"
+              />
+            </>
+          )}
+
+          {/* Crisp calibrated needle reticle */}
           <circle
             cx={ptrDot.x.toFixed(1)}
             cy={ptrDot.y.toFixed(1)}
-            r="5"
-            fill="var(--vellum)"
-            stroke="var(--ink)"
-            strokeWidth="1.8"
-          />
-          <circle
-            cx={ptrDot.x.toFixed(1)}
-            cy={ptrDot.y.toFixed(1)}
-            r="2"
-            fill={arcStroke}
+            r="6.5"
+            fill={isDark ? "var(--basalt)" : "var(--vellum)"}
+            stroke={arcStroke}
+            strokeWidth="2.5"
           />
 
-          {/* Clean 0% and 100% floor labels */}
-          <text x={cx - radius} y={cy + 20} textAnchor="middle" className="fill-muted font-mono text-[9.5px]">
+          <text
+            x={cx - radius}
+            y={cy + 18}
+            textAnchor="middle"
+            className={cn(
+              "font-mono text-[10px]",
+              isDark ? "fill-bone-muted" : "fill-muted",
+            )}
+          >
             0%
           </text>
-          <text x={cx + radius} y={cy + 20} textAnchor="middle" className="fill-muted font-mono text-[9.5px]">
+          <text
+            x={cx + radius}
+            y={cy + 18}
+            textAnchor="middle"
+            className={cn(
+              "font-mono text-[10px]",
+              isDark ? "fill-bone-muted" : "fill-muted",
+            )}
+          >
             100%
           </text>
         </svg>
 
-        {/* Accessible text readout seated cleanly inside the open ring */}
-        <div className="absolute inset-x-0 bottom-[32px] flex flex-col items-center">
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-            CURRENT LTV
+        {/* Center Readout */}
+        <div className="absolute inset-x-0 bottom-[6px] flex flex-col items-center">
+          <span
+            className={cn(
+              "font-mono text-[10.5px] uppercase tracking-[0.08em]",
+              isDark ? "text-bone-muted" : "text-muted",
+            )}
+          >
+            {previewBadge ?? "LTV"}
           </span>
-          <span className="font-display-num text-[44px] leading-none text-ink mt-1">
-            {clamped.toFixed(2)}%
+          <span
+            className={cn(
+              "font-display-num text-[40px] leading-none mt-1",
+              isDark ? "text-bone" : "text-ink",
+            )}
+          >
+            {clamped.toFixed(1)}%
           </span>
+          {hasProjection && (
+            <span
+              className={cn(
+                "mt-1 font-mono text-[10.5px] font-medium tabular-nums",
+                isDark ? "text-ok-dark" : "text-ok",
+              )}
+            >
+              After repay {projClamped.toFixed(1)}%
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Engraved threshold legend */}
-      <div className="mt-1 flex items-center justify-center gap-4 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted tabular-nums">
-        <span>MAX 85%</span>
-        <span className="text-ochre-text">WARN 87%</span>
-        <span className="text-oxblood">LIQ 90%</span>
+      {/* Engraved seal status (no rounded pill) */}
+      <div className="mt-2.5 flex items-center justify-center">
+        <WaxSeal
+          label={statusLabel}
+          code={statusCode}
+          tone={sealTone}
+          size="sm"
+          className={cn(
+            isDark && statusTone === "oxblood" && "text-danger-dark [&>svg_*]:stroke-danger-dark",
+            isDark && statusTone === "ochre" && "text-gilt-200 [&>svg_*]:stroke-gilt-200",
+            isDark && statusTone === "ok" && "text-ok-dark [&>svg_*]:stroke-ok-dark",
+          )}
+        />
       </div>
 
-      {/* Status wax seal */}
-      <div className="mt-5">
-        <WaxSeal label={statusLabel} code={statusCode} tone={statusTone} size="md" />
-      </div>
-
-      {/* NAV & Liquidation threshold metadata */}
-      <div className="mt-5 grid w-full grid-cols-2 gap-3 border-t border-hairline pt-4 text-left">
-        <div>
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
-            Issuer NAV
+      {/* Hairline-ruled 2-column NAV reference */}
+      <div
+        className={cn(
+          "mt-4 grid w-full grid-cols-2 divide-x border-y text-left",
+          isDark
+            ? "divide-bone/12 border-bone/12"
+            : "divide-hairline border-hairline",
+        )}
+      >
+        <div className="py-2.5 pr-3">
+          <span
+            className={cn(
+              "block font-mono text-[10px] uppercase tracking-[0.08em]",
+              isDark ? "text-bone-muted" : "text-muted",
+            )}
+          >
+            NAV
           </span>
-          <span className="mt-1 block font-mono text-[15px] font-medium text-ink tabular-nums">
+          <span
+            className={cn(
+              "mt-0.5 block font-mono text-[14px] font-medium tabular-nums",
+              isDark ? "text-bone" : "text-ink",
+            )}
+          >
             {navText}
           </span>
         </div>
-        <div>
-          <span className="block font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+        <div className="py-2.5 pl-3">
+          <span
+            className={cn(
+              "block font-mono text-[10px] uppercase tracking-[0.08em]",
+              isDark ? "text-bone-muted" : "text-muted",
+            )}
+          >
             Liquidation NAV
           </span>
-          <span className="mt-1 block font-mono text-[15px] font-medium text-ink tabular-nums">
+          <span
+            className={cn(
+              "mt-0.5 block font-mono text-[14px] font-medium tabular-nums",
+              isDark ? "text-gilt-200" : "text-ink",
+            )}
+          >
             {liquidationNavText ?? "$0.9282"}
           </span>
         </div>

@@ -178,7 +178,6 @@ impl OrielFactory {
 
     pub fn get_or_deploy(env: Env, owner: Address) -> Result<Address, FactoryError> {
         let salt = owner_salt(&env, &owner)?;
-        owner.require_auth();
 
         let init: FactoryInit = env
             .storage()

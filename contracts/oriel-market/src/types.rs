@@ -157,6 +157,17 @@ pub struct Repayment {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AccountRepayment {
+    pub paid: i128,
+    pub debt_remaining: i128,
+    pub closed: bool,
+    pub loan_account: Address,
+    pub asset: Address,
+    pub released_pledge: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ForeclosureReceipt {
     pub debt: i128,
     pub fee_due: i128,
@@ -218,6 +229,21 @@ pub struct Lien {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RescuePolicy {
+    pub helper: Address,
+    pub enabled: bool,
+    pub warning_bps: u32,
+    pub buffer: i128,
+    pub per_call: i128,
+    pub daily_cap: i128,
+    pub day_spent: i128,
+    pub day_index: u64,
+}
+
+pub const DAY_SECS: u64 = 86_400;
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MarketKey {
     Init,
     Params,
@@ -251,6 +277,8 @@ pub trait AccountInterface {
         liquidator: Address,
     ) -> i128;
     fn liens(env: Env, asset: Address) -> Option<Lien>;
+    fn autopilot_status(env: Env) -> Option<RescuePolicy>;
+    fn consume_rescue(env: Env, market: Address, amount: i128) -> i128;
 }
 
 #[contractclient(name = "NavFeedClient")]

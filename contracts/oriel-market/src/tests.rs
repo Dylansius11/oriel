@@ -1,6 +1,7 @@
 use super::*;
 use crate::types::{
-    AssetConfig, CloseReason, Lien, LoanState, MarketError, MarketInit, NavReading, Params, T_SCALE,
+    AssetConfig, CloseReason, Lien, LoanState, MarketError, MarketInit, NavReading, Params,
+    RescuePolicy, T_SCALE,
 };
 use soroban_sdk::{
     contract, contractimpl,
@@ -124,6 +125,23 @@ impl TestAccount {
 
     pub fn liens(env: Env, asset: Address) -> Option<Lien> {
         env.storage().persistent().get(&asset)
+    }
+
+    pub fn set_autopilot(env: Env, policy: RescuePolicy) {
+        env.storage().instance().set(&99u32, &policy);
+    }
+
+    pub fn autopilot_status(env: Env) -> Option<RescuePolicy> {
+        env.storage().instance().get(&99u32)
+    }
+
+    pub fn consume_rescue(env: Env, _market: Address, amount: i128) -> i128 {
+        let mut p: RescuePolicy = env.storage().instance().get(&99u32).unwrap();
+        assert!(p.enabled && amount > 0 && amount <= p.buffer && amount <= p.per_call);
+        p.buffer -= amount;
+        p.day_spent += amount;
+        env.storage().instance().set(&99u32, &p);
+        p.buffer
     }
 }
 
@@ -644,4 +662,107 @@ fn bad_debt_waterfall_and_zero_collateral_foreclosure() {
     assert_eq!(pv.lp_assets, 500_000_0000000);
     assert_eq!(pv.cash, 500_000_0000000);
     assert_eq!(pv.borrows, 0);
+}
+
+#[test]
+fn tier1_autopilot_rescue_and_helper_collateral() {
+    let f = setup_full();
+    let market = OrielMarketClient::new(&f.env, &f.market_id);
+    let feed = TestNavFeedClient::new(&f.env, &f.feed_id);
+    let acct = TestAccountClient::new(&f.env, &f.account);
+    let fund_sac = StellarAssetClient::new(&f.env, &f.fund);
+
+    // Arm Autopilot Protect before opening loan (20,000 USDC buffer, warning 8700 bps)
+    acct.set_autopilot(&RescuePolicy {
+        helper: Address::from_str(&f.env, OTHER_G),
+        enabled: true,
+        warning_bps: 8700,
+        buffer: 20_000_0000000,
+        per_call: 20_000_0000000,
+        daily_cap: 40_000_0000000,
+        day_spent: 0,
+        day_index: 0,
+    });
+
+    // Open worked-example loan: 1,200,000 ORSH -> 1,000,000 USDC (debt 1,002,500, LTV 8354 bps)
+    let loan_id = market.open_loan(&f.account, &f.fund, &1_200_000_0000000, &1_000_000_0000000);
+
+    // Below warning (83.54% < 87%): rescue_repay and helper repay/add_collateral refused (#317)
+    assert_eq!(
+        market
+            .try_repay(&loan_id, &f.account, &20_000_0000000, &RepayMode::Rescue)
+            .unwrap_err()
+            .unwrap(),
+        MarketError::RescueNotAllowed
+    );
+    assert_eq!(
+        market
+            .try_rescue_repay(&loan_id, &20_000_0000000)
+            .unwrap_err()
+            .unwrap(),
+        MarketError::RescueNotAllowed
+    );
+    assert_eq!(
+        market
+            .try_add_collateral(&loan_id, &10_000_0000000, &CollateralMode::Helper)
+            .unwrap_err()
+            .unwrap(),
+        MarketError::RescueNotAllowed
+    );
+
+    // Advance 60s and mark NAV down to 0.9550 -> debt = 1,002,500.1146314, LTV = 8747 bps (AtRisk!)
+    f.env.ledger().set_timestamp(1_000_060);
+    feed.set(&f.fund, &9_550_000);
+    let h_warn = market.health(&loan_id);
+    assert_eq!(h_warn.state, LoanState::AtRisk);
+    assert_eq!(h_warn.ltv_bps, 8747);
+
+    // Helper rescue_repay (or repay(..., Rescue)) spends 15,000 first, then owner rescue_repay spends remaining 5,000
+    let rep1 = market.repay(&loan_id, &f.account, &15_000_0000000, &RepayMode::Rescue);
+    assert_eq!(rep1.paid, 15_000_0000000);
+    assert!(!rep1.closed);
+
+    // Still above 87%? Let's check: 987,500 / (1,200,000 * 0.955) = 86.17% -> Open!
+    let h_after1 = market.health(&loan_id);
+    assert_eq!(h_after1.state, LoanState::Open);
+    assert_eq!(acct.autopilot_status().unwrap().buffer, 5_000_0000000);
+
+    // Mark slightly lower (0.9400) so LTV >= 87% again -> test owner rescue_repay bounded to remaining 5,000 buffer
+    feed.set(&f.fund, &9_400_000);
+    let h_warn2 = market.health(&loan_id);
+    assert_eq!(h_warn2.state, LoanState::AtRisk);
+    let rep2 = market.rescue_repay(&loan_id, &100_000_0000000);
+    assert_eq!(rep2.paid, 5_000_0000000);
+    assert_eq!(acct.autopilot_status().unwrap().buffer, 0);
+
+    // Helper add_collateral from free shares also works when AtRisk!
+    fund_sac.mint(&f.account, &50_000_0000000);
+    let new_pledge = market.add_collateral(&loan_id, &50_000_0000000, &CollateralMode::Helper);
+    assert_eq!(new_pledge, 1_250_000_0000000);
+}
+
+#[test]
+fn loan_debt_view_matches_accrued_payoff_and_stale_nav() {
+    let f = setup_full();
+    let market = OrielMarketClient::new(&f.env, &f.market_id);
+    let stable_sac = StellarAssetClient::new(&f.env, &f.stable);
+
+    assert_eq!(
+        market.try_loan_debt(&99).unwrap_err().unwrap(),
+        MarketError::LoanNotFound
+    );
+
+    let loan_id = market.open_loan(&f.account, &f.fund, &1_200_000_0000000, &1_000_000_0000000);
+    assert_eq!(market.loan_debt(&loan_id), 1_002_500_0000000);
+
+    // Advance past NAV max_age (stale NAV) -> loan_debt still returns exact accrued payoff!
+    f.env.ledger().set_timestamp(1_000_000 + 80 * 3_600);
+    let d_stale = market.loan_debt(&loan_id);
+    assert_eq!(d_stale, market.health(&loan_id).debt);
+    assert!(d_stale > 1_002_500_0000000);
+
+    stable_sac.mint(&f.account, &20_000_0000000);
+    let rep = market.repay_and_close(&loan_id, &f.account, &d_stale);
+    assert!(rep.closed);
+    assert_eq!(market.loan_debt(&loan_id), 0);
 }

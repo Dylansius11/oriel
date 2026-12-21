@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./delegated": {
+      "types": "./dist/delegated.d.ts",
+      "import": "./dist/delegated.js"
+    },
     "./demo": {
       "types": "./dist/demo.d.ts",
       "import": "./dist/demo.js"
@@ -15,6 +19,10 @@
     "./fixtures": {
       "types": "./dist/fixtures.d.ts",
       "import": "./dist/fixtures.js"
+    },
+    "./owner-call": {
+      "types": "./dist/owner-call.d.ts",
+      "import": "./dist/owner-call.js"
     },
     "./wallet": {
       "types": "./dist/wallet.d.ts",
@@ -31,6 +39,7 @@
     "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@stellar/freighter-api": "6.0.0",
     "@stellar/stellar-sdk": "17.5.0",
+    "oriel-account": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {

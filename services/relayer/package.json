@@ -1,0 +1,21 @@
+{
+  "name": "@oriel/relayer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/relayer.js",
+  "exports": {
+    ".": "./dist/relayer.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/relayer.test.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3"
+  }
+}

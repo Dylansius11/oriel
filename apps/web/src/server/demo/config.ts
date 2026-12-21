@@ -5,9 +5,8 @@ import { timingSafeEqual } from "node:crypto";
 import type { DemoDisabled, DemoFailed } from "@oriel/sdk/demo";
 import { loadManifest } from "@oriel/sdk";
 import { Keypair, rpc } from "@stellar/stellar-sdk";
-import deployment from "../../../../../deployments/testnet.json";
 
-const manifest = loadManifest(deployment);
+const manifest = loadManifest();
 
 export interface DemoConfig {
   manifest: typeof manifest;

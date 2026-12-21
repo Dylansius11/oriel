@@ -109,8 +109,8 @@ export function CommandPalette() {
         id: "act-wallet",
         group: "Actions",
         label: session ? "Disconnect wallet" : "Connect Stellar wallet",
-        hint: session ? shortenAddress(session.owner, 5, 4) : "Freighter",
-        keywords: "connect disconnect wallet freighter keys",
+        hint: session ? shortenAddress(session.owner, 5, 4) : "Stellar wallet",
+        keywords: "connect disconnect wallet varial freighter xbull albedo lobstr keys",
         run: () => {
           if (session) void disconnectWallet();
           else openModal();
@@ -218,13 +218,13 @@ export function CommandPalette() {
       {
         id: "rcpt-b09",
         group: "Receipts",
-        label: "Receipt B09: Foreclosure settlement on Stellar Expert",
-        hint: "Ledger 6316900",
-        keywords: "receipt b09 foreclosure explorer 6316900",
+        label: "Receipt B09: v0.3 Foreclosure settlement on Stellar Expert",
+        hint: "Ledger 6349333",
+        keywords: "receipt b09 foreclosure explorer 6349333 v0.3",
         external: true,
         run: () =>
           window.open(
-            txExplorerUrl("62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d"),
+            txExplorerUrl("3508016194ec37b24138d544f24975d918ae1e86d9f5a1382b2bd3f17813f736"),
             "_blank",
             "noopener,noreferrer",
           ),

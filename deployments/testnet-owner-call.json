@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "1.0.0",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "protocol": 30,
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
+  "gitCommit": "28e86fa401f09fc6169208500980bc5ab90f418c",
+  "bindingRevision": "v0.3-owner-call-28e86fa",
+  "deployedAt": "2026-12-20T12:40:24Z",
+  "deploymentLedger": 6349309,
+  "contracts": {
+    "nav-feed": {
+      "contractId": "CBKK3EJOCU4URNG7XVEZWAOX7YFW6OUPA6MAZFQJNJPH4LQZ2TY42EMC",
+      "wasmHash": "c43e4de320fb337099ec9fde1fa3c0870b700db846d3ece6061671299d9dc950",
+      "deployedLedger": 6349294,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "e7e5826b7fe1a724237f8b179441c1d26109c4570d9efab6a3d285220ce38012"
+    },
+    "oriel-factory": {
+      "contractId": "CBYJTMF4UEM7UQVMYAOHAD6KPHW77TWJXKRPDEIQBXQOGI7KFKAZATIE",
+      "wasmHash": "c01dc30855ea86e4313e82a803799e25321bc37c22ed80f596e4b8b1395e8431",
+      "deployedLedger": 6349296,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "fea47c58c0996e51b52c397c4ca095558291655ad7abcb3e2ff52e89fbaf33b5"
+    },
+    "oriel-market": {
+      "contractId": "CBM7KFA44IUA7MW7IFTAQZAH5LT5UMKZYLZRCO2GKMP2P5MCWXD3WK4H",
+      "wasmHash": "8e553eb270bec1fe01d04d15060f37ca9eb0397719e71d776b7faae46bec8727",
+      "deployedLedger": 6349298,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "abf9c629464795aabdf804b2ced4583fe4686d558c1ce6cec57e343a38a3f4d8"
+    },
+    "safe-strategy": {
+      "contractId": "CC5L7G3TVG6YATNHPEKDFHH4KD2HW3WEKA3BFEHUJZRFLTGJ5R5576T3",
+      "wasmHash": "beb3e984a394f0e39816d3b4d66ef6084e6cc2aacdc48ed992e0ca79795efc30",
+      "deployedLedger": 6349300,
+      "deployerPublicKey": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "deployTxHash": "37dd2c6fd0dd6eb4bec5dd17d4b8262ba0d57046d91b5761bac6d2ea88805d22"
+    }
+  },
+  "accountTemplate": {
+    "wasmHash": "254d7a7290a0a038ddff7e35cc5d00548fc0f226c65babb3eb1bc3a8b8a699f7",
+    "localWasmSha256": "254d7a7290a0a038ddff7e35cc5d00548fc0f226c65babb3eb1bc3a8b8a699f7",
+    "factoryContractId": "CBYJTMF4UEM7UQVMYAOHAD6KPHW77TWJXKRPDEIQBXQOGI7KFKAZATIE",
+    "uploadLedger": null,
+    "uploadTxHash": null
+  },
+  "assets": {
+    "fundShare": {
+      "contractId": "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+      "code": "ORSH",
+      "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac",
+      "flags": {
+        "auth_required": true,
+        "auth_revocable": true,
+        "auth_clawback_enabled": true
+      }
+    },
+    "usdc": {
+      "contractId": "CCZYXQNIQTZURMTRLPOFVJFL77QBICCDAKPOAODRSFWQ5KQTGODU6FEL",
+      "code": "USDC",
+      "issuer": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac",
+      "s6Decision": "Simulated testnet USDC SAC per INTEGRATIONS.md 3.7 fallback."
+    },
+    "lookalike": {
+      "contractId": "CDGD5H246NMEIH7KDTPTFPBTN7XJANDDSALX56K7PUKJKJFXQS4Z2GVQ",
+      "code": "ORSH",
+      "issuer": "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3",
+      "decimals": 7,
+      "simulated": true,
+      "kind": "sac"
+    }
+  },
+  "roles": {
+    "deployer": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+    "admin": "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+    "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "navPublisher": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "lp": "GBTRW6COQNWOFSUXGFOGOP6IVBIX4HMNAQU6JVNJFG3ITNLENDISHMQP",
+    "liquidator": "GCUTWVWX4QOHXKMVA36CQLEZOOW55YECGT32TF5B5JWCMQG6PYMFZVI5",
+    "keeper": "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ",
+    "alice": "GBUI2ZYTIKYFFGA4QAJ7VHLAK2AZIA6FUVB3YXKGHCKOPJEQOLBKUWBI",
+    "lookalikeIssuer": "GB6HRELI5XPDI2H5YBXFRS2DV422YKK6S3753DHE6EBJBEFRQELZ4EL3"
+  },
+  "setupTransactions": {
+    "bindMarket": {
+      "hash": "ce6d59bb07eada35475e7594cefe087c73c7647723c96f0ba4412aab97015499",
+      "ledger": 6349301
+    },
+    "setPublisher": {
+      "hash": "172a0f7014786119efb3bf339305297169115ea5aa9b15ef3b0fde28e0d643c5",
+      "ledger": 6349302
+    },
+    "initialNav": {
+      "hash": "d0ae31a541e1807f90d19ce2730613c51a8e2d573d62f81013d13e9a1e5d766f",
+      "ledger": 6349303,
+      "price": "10000000"
+    },
+    "setAsset": {
+      "hash": "6ce14988ff8b430137f67301b99618e85ea6cf70e1f68e85c4b5904c4b0fcfe2",
+      "ledger": 6349305
+    },
+    "setLiquidator": {
+      "hash": "493bdc3c4241ae6ae8d538c98f4a305a6da1c6ace2f78f43fbc6c08f9c7e01b1",
+      "ledger": 6349307
+    }
+  },
+  "params": {
+    "origination_bps": 25,
+    "reserve_bps": 1000,
+    "base_bps": 200,
+    "slope1_bps": 600,
+    "kink_bps": 8000,
+    "slope2_bps": 6000
+  },
+  "assetConfig": {
+    "token": "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+    "issuer": "GAE6ARJYOGCRI3W4I6T6I6ZKXEP5NDBOFFLRDDMTHD4VAB4BEFJJIVFO",
+    "nav_feed": "CBKK3EJOCU4URNG7XVEZWAOX7YFW6OUPA6MAZFQJNJPH4LQZ2TY42EMC",
+    "code": "ORSH",
+    "decimals": 7,
+    "max_ltv_bps": 8500,
+    "warning_bps": 8700,
+    "liquidation_bps": 9000,
+    "discount_bps": 300,
+    "foreclosure_fee_bps": 100,
+    "max_age_secs": 259200,
+    "enabled": true
+  }
+}

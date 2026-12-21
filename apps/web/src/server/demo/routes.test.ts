@@ -1,6 +1,6 @@
-import { Account, Keypair, nativeToScVal, rpc as stellarRpc, scValToNative, SorobanDataBuilder, type Transaction } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, nativeToScVal, rpc as stellarRpc, scValToNative, SorobanDataBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import deployment from "../../../../../deployments/testnet.json";
+import deployment from "../../../../../deployments/testnet-owner-call.json";
 import { POST as foreclose } from "../../../app/api/demo/foreclose/route";
 import { POST as fund } from "../../../app/api/demo/fund/route";
 import { POST as nav } from "../../../app/api/demo/nav/route";
@@ -39,7 +39,10 @@ function simulated(retval = nativeToScVal(null)): stellarRpc.Api.SimulateTransac
 function invocation(transaction: Transaction) {
   const op = transaction.operations[0];
   if (op.type !== "invokeHostFunction" || op.func.type !== "hostFunctionTypeInvokeContract") throw new Error("Expected contract invocation");
-  return { name: op.func.value.functionName.toString(), args: op.func.value.args.map((arg) => scValToNative(arg)) };
+  return {
+    contractId: Address.fromScAddress(op.func.value.contractAddress).toString(),
+    name: op.func.value.functionName.toString(), args: op.func.value.args.map((arg) => scValToNative(arg)),
+  };
 }
 
 beforeEach(() => {
@@ -127,7 +130,10 @@ describe("demo HTTP routes", () => {
     expect(succeeded.status).toBe(200);
     await expect(succeeded.json()).resolves.toEqual({ kind: "success", hash: "confirmed-hash", ledger, nav: "0.9000" });
     const [[first], [second]] = vi.mocked(stellarRpc.Server.prototype.simulateTransaction).mock.calls;
-    expect(invocation(first as Transaction)).toEqual({ name: "set_nav", args: [roles.issuer, deployment.assets.fundShare.contractId, 9_000_000n, false] });
+    expect(invocation(first as Transaction)).toEqual({
+      contractId: deployment.contracts["nav-feed"].contractId, name: "set_nav",
+      args: [roles.issuer, deployment.assets.fundShare.contractId, 9_000_000n, false],
+    });
     expect(invocation(second as Transaction).args[3]).toBe(true);
     expect(submit.mock.calls[0][2].publicKey()).toBe(roles.issuer);
   });
@@ -144,7 +150,9 @@ describe("demo HTTP routes", () => {
       repaid: "1002500.0875948", fee: "10025.000876", badDebt: "0", sharesReturned: "40177.4473415",
     });
     const [, prepared, source, signer] = submit.mock.calls[0];
-    expect(invocation(prepared.raw)).toEqual({ name: "foreclose", args: [1n, roles.liquidator] });
+    expect(invocation(prepared.raw)).toEqual({
+      contractId: deployment.contracts["oriel-market"].contractId, name: "foreclose", args: [1n, roles.liquidator],
+    });
     expect(source.publicKey()).toBe(roles.keeper);
     expect(signer?.publicKey()).toBe(roles.liquidator);
   });
@@ -160,6 +168,7 @@ describe("demo HTTP routes", () => {
     await expect((await foreclose(post({ loanId: "1" }))).json()).resolves.toMatchObject({ kind: "success", hash: "foreclosed-hash" });
     const [[, approval, payer], [, foreclosure]] = submit.mock.calls;
     expect(invocation(approval.raw)).toEqual({
+      contractId: deployment.assets.usdc.contractId,
       name: "approve", args: [roles.liquidator, deployment.contracts["oriel-market"].contractId, 10_126_263_409_797n, ledger + 99],
     });
     expect(payer.publicKey()).toBe(roles.liquidator);
@@ -171,8 +180,8 @@ describe("demo HTTP routes", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ kind: "success", hash: "confirmed-hash", ledger, shares: "1200000", usdc: "0" });
     expect(submit.mock.calls.map(([, { raw }, signer]) => [invocation(raw), signer.publicKey()])).toEqual([
-      [{ name: "set_authorized", args: [roles.alice, true] }, roles.issuer],
-      [{ name: "mint", args: [roles.alice, 12_000_000_000_000n] }, roles.issuer],
+      [{ contractId: deployment.assets.fundShare.contractId, name: "set_authorized", args: [roles.alice, true] }, roles.issuer],
+      [{ contractId: deployment.assets.fundShare.contractId, name: "mint", args: [roles.alice, 12_000_000_000_000n] }, roles.issuer],
     ]);
   });
 

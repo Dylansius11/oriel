@@ -1,5 +1,6 @@
 import type { Refusal } from "./refusals.js";
 
+/** Fixture mode replays the historical G2 deployment; testnet reads the live deployment. */
 export type Mode = "fixture" | "testnet";
 export type Amount7 = bigint;
 export type Nav7 = bigint;
@@ -100,6 +101,7 @@ export type Result<T, M extends Mode = Mode> = { mode: M; source: M } & (
 );
 export interface WalletSession {
   owner: OwnerAddress;
+  /** Null means the wallet cannot report its network; it does not mean mainnet. */
   networkPassphrase: string | null;
   walletId: string;
 }

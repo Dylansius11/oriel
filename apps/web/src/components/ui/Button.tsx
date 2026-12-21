@@ -73,12 +73,12 @@ export function Button({
   const resolvedTitle = isDisabled && disabledReason ? disabledReason : title;
 
   const classes = cn(
-    "group relative inline-flex items-center justify-center rounded-[var(--r-pill)] font-mono font-medium uppercase tracking-[0.08em] leading-none select-none cursor-pointer",
-    "transition-[transform,background-color,border-color,color,box-shadow] duration-[var(--d-press)] ease-[var(--ease-out)]",
-    "active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
+    "group relative inline-flex items-center justify-center rounded-[var(--btn-radius,var(--r-pill))] font-mono font-medium uppercase tracking-[0.08em] leading-none select-none cursor-pointer",
+    "transition-[transform,background-color,border-color,color] duration-[var(--d-press)] ease-[var(--ease-out)]",
+    "active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
     VARIANT_CLASSES[variant],
     variant !== "tertiary" && SIZE_CLASSES[size],
-    variant === "tertiary" && "min-h-11 py-2 text-[11.5px] rounded-[var(--r-xs)]",
+    variant === "tertiary" && "min-h-10 py-2 text-[11px] rounded-[var(--r-xs)]",
     loading && "pointer-events-none",
     className,
   );

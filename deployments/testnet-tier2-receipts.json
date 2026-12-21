@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1.0.0",
+  "capturedAt": "2026-12-20T13:31:13.049Z",
+  "network": "testnet",
+  "protocol": 30,
+  "baseManifest": "deployments/testnet-owner-call.json",
+  "contracts": {
+    "touchstone-guard": "CB7KYQB3P5WCMVGXMWNOUERKKHVRRUDZPV554AA3C6GDG65AGNIXDG5J",
+    "zenex-strategy": "CCESJWHI5UVQVMHMIEPUVMH3UFMXNYYP6X6Q3ID2KWAMNSQY6LODWU4O",
+    "issuer-gate": "CCBTE4N5V2P7VCBJT7RFXYGY2CXJPNYZ75MVX4OH7FYWOE6UKL7WW5HB",
+    "oriel-route": "CAVHCFFN2GVUNPXH26UCFGGZLPULR6NOD6WRGXLZYRMS3PRWTO6K3YAG",
+    "oriel-auction": "CCE3YRZITTA4AZATTUESMSO6K3V4MTIM3FRB2YVBJOLJ3FIN34PQG6Q3"
+  },
+  "wasmHashes": {
+    "touchstone-guard": "a9f1cf99b7585ea1c0cc1abf3fbe867cfaad6aa17053eb8a7a215ecaaecbe8b0",
+    "zenex-strategy": "907f6a20afe11960f2e8e291e6c35523aa2d20df4f9803cb5b40cf4af2ae370f",
+    "issuer-gate": "1531fc750db1377b9201ff09b29d4a060de462fb54cb6050aab51f5092538ef0",
+    "oriel-route": "902ac584e02aad6a2984ab1d7d15a97491ee2072b6b9375fb7b68b4692dcff55",
+    "oriel-auction": "450ec2f4f08c31919154dc9191c6d50483ca6da4ea673726e5e837262efcf048"
+  },
+  "proofs": {
+    "lb40TouchstoneGuard": {
+      "contractId": "CB7KYQB3P5WCMVGXMWNOUERKKHVRRUDZPV554AA3C6GDG65AGNIXDG5J",
+      "deployTx": "4477a7f3b15b628c6673d6f2daf41cff532719147cfb59f0254aac46c4d5a6a9",
+      "thinPoolRefusal": "HostError: Error(Contract, #600)",
+      "outsideNavBandRefusal": "HostError: Error(Contract, #601)",
+      "ed25519SignedQuoteTx": "9b0429d699d038e3207d88a9ad81ddc8c78ba05cdcb66dfc34f07877797dfbf6",
+      "ed25519SignedQuoteLedger": 6349902,
+      "guardedPrice": {
+        "nav_price": "10000000",
+        "spot_price": "10050000",
+        "deviation_bps": 50,
+        "pool_depth_usdc": "50000000000000"
+      }
+    },
+    "lb41ZenexStrategy": {
+      "contractId": "CCESJWHI5UVQVMHMIEPUVMH3UFMXNYYP6X6Q3ID2KWAMNSQY6LODWU4O",
+      "deployTx": "cc5dece39b98528f3b4db1fba48abaadbedadf3fdb13f5ebacf2fd7147281b2c",
+      "bestEarnRanking": [
+        {
+          "strategy": "CCESJWHI5UVQVMHMIEPUVMH3UFMXNYYP6X6Q3ID2KWAMNSQY6LODWU4O",
+          "risk_label": "Hedge",
+          "annual_bps": 850,
+          "simulated": true
+        },
+        {
+          "strategy": "CC5L7G3TVG6YATNHPEKDFHH4KD2HW3WEKA3BFEHUJZRFLTGJ5R5576T3",
+          "risk_label": "Safe",
+          "annual_bps": 500,
+          "simulated": true
+        }
+      ],
+      "depositTx": "8ea9ef26a27194a31e17d24344f94d241c651a1a7f1e6846453a5e2f8aeb9702",
+      "withdrawTx": "f45385aebf362ec5a560bc0e906a58abb1908cf0b171bc0023dc6358e7d7835c"
+    },
+    "lb42IssuerGate": {
+      "contractId": "CCBTE4N5V2P7VCBJT7RFXYGY2CXJPNYZ75MVX4OH7FYWOE6UKL7WW5HB",
+      "deployTx": "3e761e1b1ab202b114ce182fa01af8d938368a914ab1a480cb0994d1708a343a",
+      "demoTokenSac": "CDNQY6YOYVAKMIC4QHDL4NXE7HZAW5CBUCDTPMJ6LOO7PS7ZLWCIW3EP",
+      "delaySecs": 86400,
+      "earlyExecuteRefusal": "HostError: Error(Contract, #701)",
+      "mlDsa44PublicKeyBytes": 1312,
+      "mlDsa44SignatureBytes": 2420,
+      "committeeSignersUsed": [
+        "GBYLPYBNWUZAGVX5BJUI6M3SKNJSBWPP7MMJXPTKCWVKLA77WO2WGH6W",
+        "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ"
+      ],
+      "emergencyExecuteTx": "06d0a8e088e3f951b338ffc91becf4292eb7f7982f91dc4257137ba9593ac514",
+      "carolAuthorizedAfterEmergencyFreeze": false
+    },
+    "lb43OrielRoute": {
+      "contractId": "CAVHCFFN2GVUNPXH26UCFGGZLPULR6NOD6WRGXLZYRMS3PRWTO6K3YAG",
+      "deployTx": "1ea74524cb50d2aec1cb84f3c46da1eaa8d3e649b9547f930aee4af12e785c58",
+      "payAllowedTx": "5dd0ad371102538b479b629c5628e6d24edfbcd3931070d5f432e10af27da70c",
+      "payAllowedLedger": 6349939,
+      "overCapRefusal": "HostError: Error(Contract, #803)",
+      "tempLoanId": "5",
+      "openTempLoanTx": "1a39e9b92588846045d6efc0ce09cc5b9e3d46cf8b0689ca207f3e105c5f6b5a",
+      "setAutoRepayTx": "3aa948c63ff24235297d88914e3c8d173b2a7589f1c4cd287f253f2822bea62b",
+      "permissionlessSweepCaller": "GDY66MLGUNONTQ5R4A536MBA6TIFUN7UPRFB5E3MBM2HVUM52DMSKVKU",
+      "sweepRepayTx": "8292bc8b6576fdc56daaeda3d0ec543f5f44e972851c5cbc4ae2bd82b5948917",
+      "sweepRepayLedger": 6349943,
+      "sweptUsdc": "7500000000",
+      "closeTempLoanTx": "a5c0c34bb1d2191e25f4226395247c2afcac8d4c79adf340ef955f5c6710438e"
+    },
+    "lb44OrielAuction": {
+      "contractId": "CCE3YRZITTA4AZATTUESMSO6K3V4MTIM3FRB2YVBJOLJ3FIN34PQG6Q3",
+      "startAuctionTx": "56cf94cfb9634355eb2cf8749eef3dbc043e4998ffd2c353b7149cc6a30bc6ed",
+      "commit1Tx": "23aa1d1885dfba96aeae428ddaddc91947036c8ec2f862ee5d634b020e9787fc",
+      "commit2Tx": "b63d1ae0fab8e9ed9c188cdc183a4093ea36e228a1322a32ce2a1e3c2fcbc5b0",
+      "reveal1Tx": "a0be0f0d6172c062d7e83b7f65a8513ba1a6b1dff90fa2c0fedeaa9780884680",
+      "reveal2Tx": "cc46c770ac18784215434234eead09b5f4ebfcca6864236c80152e68d4c2989a",
+      "settleCaller": "GDY66MLGUNONTQ5R4A536MBA6TIFUN7UPRFB5E3MBM2HVUM52DMSKVKU",
+      "settleTx": "5c443680809695a72d1eb0841cf599a7caf3120597bba22b6e5952d1607e6122",
+      "settleLedger": 6349963,
+      "receipt": {
+        "winner": "GDCTCC7QFYFCWKPCVCLFNXB5DMJFP6GHLW3ZUFI2BDQM2TL2HHEXTGEZ",
+        "winning_bid": "1200000000",
+        "debt_paid": "1000000000",
+        "owner_surplus": "200000000",
+        "shares_delivered": "1000000000"
+      }
+    }
+  }
+}
