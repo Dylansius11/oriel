@@ -120,10 +120,12 @@ export function createWalletAdapter(options: { storage?: WalletStorage | null } 
     if (method === "auth-entry" && active.walletId !== freighterId) throw new UnsupportedByWallet(active.walletId);
     const kit = await loadKit();
     const guard = await networkGuard();
-    if (guard.kind !== "ok") throw new WalletNetworkError(guard);
+    // Some transaction-signing wallets do not implement getNetwork. Pass Testnet
+    // explicitly; signOwnerCall verifies the returned signature against Testnet.
+    if (guard.kind !== "ok" && (method === "auth-entry" || guard.kind !== "unavailable")) throw new WalletNetworkError(guard);
     if (active !== session) throw new Error("Wallet session changed before signing");
     kit.setWallet(active.walletId);
-    const opts = { address: active.owner, networkPassphrase: guard.networkPassphrase };
+    const opts = { address: active.owner, networkPassphrase: Networks.TESTNET };
     // Delegate while this wallet is still selected. Return CAP-71 auth output as-is.
     const result = method === "auth-entry" ? await kit.signAuthEntry(payload, opts) : await kit.signTransaction(payload, opts);
     if (result.signerAddress && result.signerAddress !== active.owner) throw new Error("Wallet signed with a different account");

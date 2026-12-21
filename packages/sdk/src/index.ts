@@ -24,6 +24,7 @@ export type {
   WalletSession,
 } from "./domain.js";
 export { loadManifest, type DeploymentManifest } from "./manifest.js";
+export * from "./owner-call.js";
 export {
   type ContractName,
   decodeRefusal,

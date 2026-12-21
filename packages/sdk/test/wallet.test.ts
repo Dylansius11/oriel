@@ -103,4 +103,7 @@ it("reports unavailable network metadata and rejects auth entry signing for xBul
   await expect(adapter.networkGuard()).resolves.toEqual({ kind: "unavailable", walletId: "xbull" });
   await expect(adapter.signAuthEntry("unsigned auth entry")).rejects.toBeInstanceOf(UnsupportedByWallet);
   expect(kit.signAuthEntry).not.toHaveBeenCalled();
+  kit.signTransaction.mockResolvedValue({ signedTxXdr: "signed Testnet transaction" });
+  await expect(adapter.signTransaction("unsigned transaction")).resolves.toBe("signed Testnet transaction");
+  expect(kit.signTransaction).toHaveBeenCalledExactlyOnceWith("unsigned transaction", { address: manifest.roles.alice, networkPassphrase: Networks.TESTNET });
 });
