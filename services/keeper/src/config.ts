@@ -54,7 +54,7 @@ export interface RuntimeConfig {
 
 const DEFAULT_MANIFEST_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../deployments/testnet.json"
+  "../../../deployments/testnet-owner-call.json"
 );
 
 export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH): DeploymentManifest {
@@ -152,6 +152,21 @@ export const ERROR_CATALOG: Record<number, string> = {
   403: "InvalidNav",
   404: "NotAdmin",
   405: "InvalidConfig",
+  500: "StrategyNotAllowed",
+  501: "CapExceeded",
+  502: "InvalidAmount",
+  503: "StrategyLiquidityLow",
+  504: "InvalidConfig",
+  600: "DepthTooThin",
+  601: "OutsideNavBand",
+  602: "NavStale",
+  603: "SignatureInvalid",
+  701: "DelayNotElapsed",
+  801: "PayeeNotAllowed",
+  802: "PayeeExpired",
+  803: "CapExceeded",
+  900: "LiquidatorNotAllowed",
+  905: "CommitmentMismatch",
 };
 
 export function decodeContractError(message: string): { code?: number; name?: string } {

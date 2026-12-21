@@ -8,7 +8,7 @@ import {
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { RuntimeConfig, decodeContractError } from "./config.js";
+import { type RuntimeConfig, decodeContractError } from "./config.js";
 
 export interface ActorWriteResult {
   action: "authorize-holder" | "mark-nav" | "foreclose";
