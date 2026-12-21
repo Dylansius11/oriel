@@ -1,5 +1,6 @@
 import { Networks, StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import ownerCallDeployment from "../../../deployments/testnet-owner-call.json" with { type: "json" };
 
 const ownerAddress = z.string().refine(StrKey.isValidEd25519PublicKey, "Expected a Stellar G-address");
 const contractAddress = z.string().refine(StrKey.isValidContract, "Expected a Stellar C-address");
@@ -100,6 +101,7 @@ const manifestSchema = z.object({
 
 export type DeploymentManifest = z.infer<typeof manifestSchema>;
 
-export function loadManifest(input: unknown): DeploymentManifest {
+/** With no override, select the live v0.3 owner_call deployment, not the G2 replay. */
+export function loadManifest(input: unknown = ownerCallDeployment): DeploymentManifest {
   return manifestSchema.parse(input);
 }

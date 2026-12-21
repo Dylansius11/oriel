@@ -1,8 +1,10 @@
-import { nativeToScVal, rpc, scValToNative, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, nativeToScVal, rpc, scValToNative, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { expect, it, vi } from "vitest";
-import manifest from "../../../deployments/testnet.json" with { type: "json" };
-import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
-import { createOrielClient } from "../src/index.js";
+import lienCapture from "../../../deployments/owner-call-lien-active-simulation.json" with { type: "json" };
+import receipts from "../../../deployments/testnet-owner-call-receipts.json" with { type: "json" };
+import manifest from "../../../deployments/testnet-owner-call.json" with { type: "json" };
+import { buildTransferAsset, createOrielClient, decodeSimulationRefusal } from "../src/index.js";
+import type { WalletSession } from "../src/wallet.js";
 
 declare const process: { env: { ORIEL_LIVE_TEST?: string } };
 
@@ -77,66 +79,60 @@ it("uses the checked-in deployment by default and reports account and NAV read l
   await expect(client.getNav()).resolves.toMatchObject({
     kind: "success", value: { price: sampleNav.price, stale: false, asOfLedger: manifest.deploymentLedger },
   });
+  const targets = simulateTransaction.mock.calls.map(([tx]) => {
+    const op = tx.operations[0];
+    if (op.type !== "invokeHostFunction" || op.func.type !== "hostFunctionTypeInvokeContract") throw new Error("Expected a contract view");
+    return Address.fromScAddress(op.func.value.contractAddress).toString();
+  });
+  expect(targets).toEqual([receipts.factoryContractId, receipts.navFeedContractId]);
 });
 
-it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("reads Alice's active and settled loans on testnet without signing", async () => {
-  const client = createOrielClient({ mode: "testnet" });
+it.skipIf(process.env.ORIEL_LIVE_TEST !== "1")("proves v0.3 account, loans, pool and owner_call with read-only Testnet RPC", async () => {
   const server = new rpc.Server(manifest.rpcUrl, { timeout: 15_000 });
-  const closedBeat = receipts.beats.find(({ beatId }) => beatId === "B09");
-  const moveOutBeat = receipts.beats.find(({ beatId }) => beatId === "B10");
-  if (!closedBeat?.txHash || !moveOutBeat?.txHash) throw new Error("Missing the receipt transaction hashes");
-  const [account, loan, health, openLoan, openHealth, nav, pool, foreclosure, moveOut] = await Promise.all([
-    client.getAccount(manifest.roles.alice),
-    client.getLoan("1"),
-    client.getHealth("1"),
-    client.getLoan("2"),
-    client.getHealth("2"),
-    client.getNav(),
+  const client = createOrielClient({ mode: "testnet", server });
+  const { founderSetup, openLoans: { loan2Alice, loan3Bob } } = receipts;
+  const shares = manifest.assets.fundShare;
+  const session = (owner: string): WalletSession => ({ owner, walletId: "live-read-only", networkPassphrase: manifest.networkPassphrase });
+  const read = async (contract: string, method: string, ...args: xdr.ScVal[]) => {
+    const tx = new TransactionBuilder(new Account(founderSetup.owner, "0"), { fee: "100", networkPassphrase: manifest.networkPassphrase })
+      .addOperation(new Contract(contract).call(method, ...args)).setTimeout(30).build();
+    const simulation = await server.simulateTransaction(tx, undefined, "record");
+    if (rpc.Api.isSimulationError(simulation)) throw new Error(`${method}: ${simulation.error}`);
+    if (!simulation.result || rpc.Api.isSimulationRestore(simulation)) throw new Error(`${method}: unavailable result`);
+    return { value: scValToNative(simulation.result.retval) as unknown, ledger: simulation.latestLedger };
+  };
+  const [account, owner, balance, alice, bob, pool, allowed, refused] = await Promise.all([
+    client.getAccount(founderSetup.owner),
+    read(founderSetup.account, "owner"),
+    read(shares.contractId, "balance", new Address(founderSetup.account).toScVal()),
+    client.getLoan(String(loan2Alice.loanId)),
+    client.getLoan(String(loan3Bob.loanId)),
     client.poolState(),
-    server.getTransaction(closedBeat.txHash),
-    server.getTransaction(moveOutBeat.txHash),
+    buildTransferAsset(session(founderSetup.owner), { asset: shares.contractId, to: shares.issuer, amount: "0.0000001" }, { server }),
+    buildTransferAsset(session(loan2Alice.owner), { asset: shares.contractId, to: shares.issuer, amount: "0.0000001" }, { server }),
   ]);
-  expect(account).toMatchObject({ kind: "success", value: { address: receipts.aliceOrielAccount, deployed: true } });
-  expect(loan).toMatchObject({ kind: "success", value: { account: receipts.aliceOrielAccount, closeReason: "Foreclosed", pledgedShares: 0n } });
-  expect(health).toMatchObject({ kind: "success", value: { status: "Closed", pledgedShares: 0n, debt: 0n } });
-  expect(openLoan).toMatchObject({
-    kind: "success",
-    value: { id: "2", account: receipts.aliceOrielAccount, asset: manifest.assets.fundShare.contractId, closeReason: null },
-  });
-  expect(openHealth).toMatchObject({
-    kind: "success",
-    value: { status: "Active", pauseReason: null, nav: { price: expect.any(BigInt), stale: false } },
-  });
-  expect(nav).toMatchObject({ kind: "success", value: { price: expect.any(BigInt), age: expect.any(BigInt), stale: false } });
-  if (openLoan.kind !== "success" || openHealth.kind !== "success" || pool.kind !== "success") {
-    throw new Error("Missing live loan #2 or pool state");
+  expect(account).toMatchObject({ kind: "success", value: { address: founderSetup.account, deployed: true } });
+  expect(owner.value).toBe(founderSetup.owner);
+  expect(balance.value).toBe(BigInt(founderSetup.orshBalance));
+  for (const [result, receipt] of [[alice, loan2Alice], [bob, loan3Bob]] as const) {
+    expect(result).toMatchObject({ kind: "success", value: {
+      id: String(receipt.loanId), account: receipt.account, pledgedShares: BigInt(receipt.pledged), asset: shares.contractId, closeReason: null,
+    } });
+    if (result.kind === "success") expect(result.value.asOfLedger).toBeGreaterThanOrEqual(receipt.ledger);
   }
-  expect(openLoan.value.pledgedShares).toBeGreaterThan(0n);
-  expect(openHealth.value.pledgedShares).toBe(openLoan.value.pledgedShares);
-  expect(openHealth.value.effectiveShares).toBeGreaterThan(0n);
-  expect(openHealth.value.debt).toBeGreaterThan(0n);
-  expect(openHealth.value.ltvBps).toBeGreaterThan(0);
-  expect(openHealth.value.liquidationNav).toBeGreaterThan(0n);
+  if (pool.kind !== "success") throw new Error(`Pool read failed: ${JSON.stringify(pool)}`);
   expect(pool.value.borrows).toBeGreaterThan(0n);
   expect(pool.value.utilizationBps).toBeGreaterThan(0);
-  expect(foreclosure.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
-  expect(moveOut.status).toBe(rpc.Api.GetTransactionStatus.SUCCESS);
-  if (foreclosure.status !== rpc.Api.GetTransactionStatus.SUCCESS || !foreclosure.returnValue
-    || moveOut.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error("Missing successful foreclosure or move-out data");
-  expect(foreclosure.ledger).toBe(closedBeat.ledger);
-  expect(moveOut.ledger).toBe(moveOutBeat.ledger);
-  const shares = 401_774_473_415n;
-  expect(scValToNative(foreclosure.returnValue)).toMatchObject({ shares_unsold: shares, bad_debt: 0n });
-  const transfer = TransactionBuilder.fromXDR(moveOut.envelopeXdr, manifest.networkPassphrase).operations[0];
-  if (transfer.type !== "invokeHostFunction" || transfer.func.type !== "hostFunctionTypeInvokeContract") {
-    throw new Error("Missing the residual share transfer");
-  }
-  expect(transfer.func.value.args.map((arg) => scValToNative(arg))).toEqual([receipts.aliceOrielAccount, manifest.roles.alice, shares]);
-  for (const view of [account, loan, health, nav, pool]) {
-    if (view.kind !== "success") throw new Error("Missing live view");
-    expect(view.value.asOfLedger).toBeGreaterThanOrEqual(moveOut.ledger);
-  }
-  for (const view of [openLoan, openHealth, pool]) {
-    expect(view.value.asOfLedger).toBeGreaterThanOrEqual(6330791);
-  }
-}, 20_000);
+  expect(pool.value.utilizationBps).toBeLessThanOrEqual(10_000);
+  expect(allowed).toMatchObject({ kind: "ready", account: founderSetup.account, result: null });
+  if (allowed.kind !== "ready") throw new Error(`Founder simulation was not ready: ${JSON.stringify(allowed)}`);
+  expect(TransactionBuilder.fromXDR(allowed.unsignedXdr, manifest.networkPassphrase).signatures).toHaveLength(0);
+  expect(refused).toMatchObject({ kind: "refused", stage: "simulate", refusal: { code: 100, name: "LienActive" } });
+  expect(refused).toMatchObject({ refusal: decodeSimulationRefusal({ events: lienCapture.events }) });
+  console.info("v0.3 read-only proof", {
+    ownerLedger: owner.ledger, balanceLedger: balance.ledger, poolLedger: pool.value.asOfLedger,
+    utilizationBps: pool.value.utilizationBps, founderSimulationLedger: allowed.simulatedLedger,
+    loan2Ledger: alice.kind === "success" ? alice.value.asOfLedger : null,
+    loan3Ledger: bob.kind === "success" ? bob.value.asOfLedger : null,
+  });
+}, 35_000);

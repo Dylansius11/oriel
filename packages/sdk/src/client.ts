@@ -1,5 +1,4 @@
 import { StrKey } from "@stellar/stellar-sdk";
-import testnetDeployment from "../../../deployments/testnet.json" with { type: "json" };
 import { deriveOrielAddress } from "./address.js";
 import type { Health, Loan, OrielSdk, Result } from "./domain.js";
 import { type FixtureBeatId, fixtureManifest, fixtureScenario } from "./fixtures.js";
@@ -32,7 +31,7 @@ export function createOrielClient(options: TestnetClientOptions): OrielSdk<"test
 export function createOrielClient(options: FixtureClientOptions | TestnetClientOptions): FixtureClient | OrielSdk<"testnet">;
 export function createOrielClient(options: FixtureClientOptions | TestnetClientOptions): FixtureClient | OrielSdk<"testnet"> {
   if (options.mode === "testnet") {
-    const { manifest = testnetDeployment, server } = options;
+    const { manifest, server } = options;
     return createTestnetClient(loadManifest(manifest), server);
   }
 

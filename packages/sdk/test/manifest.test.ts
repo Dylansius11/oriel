@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
-import manifest from "../../../deployments/testnet.json" with { type: "json" };
+import historical from "../../../deployments/testnet.json" with { type: "json" };
+import manifest from "../../../deployments/testnet-owner-call.json" with { type: "json" };
 import { loadManifest } from "../src/index.js";
 
 it("parses the complete live protocol 30 testnet deployment manifest", () => {
-  expect(loadManifest(manifest)).toEqual(manifest);
+  expect(loadManifest()).toEqual(manifest);
+  expect(loadManifest(historical)).toEqual(historical);
 });
 
 it.each([

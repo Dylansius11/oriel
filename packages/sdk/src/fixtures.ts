@@ -1,4 +1,4 @@
-import manifestJson from "../../../deployments/testnet.json" with { type: "json" };
+import historicalDeployment from "../../../deployments/testnet.json" with { type: "json" };
 import receipts from "../../../deployments/testnet-demo-receipts.json" with { type: "json" };
 import recordedLienSimulation from "../test/fixtures/lien-active-2026-12-19.json" with { type: "json" };
 import type { LoanId, NavReading, Pool, Position } from "./domain.js";
@@ -6,7 +6,8 @@ import { loadManifest } from "./manifest.js";
 import { decodeRefusal, decodeSimulationRefusal, type Refusal } from "./refusals.js";
 
 const source = "fixture" as const;
-export const fixtureManifest = { ...loadManifest(manifestJson), source };
+/** Historical G2 replay only. Never use these addresses for live transactions. */
+export const fixtureManifest = { ...loadManifest(historicalDeployment), source, historical: true } as const;
 
 export type FixtureBeatId = "B01" | "B02a" | "B02b" | "B02c" | "B03" | "B04" | "B05" | "B06" | "B07" | "B08" | "B09" | "B10";
 
@@ -218,6 +219,7 @@ const defaultStep = steps.find(({ id }) => id === "B04");
 if (!defaultStep) throw new Error("Missing default fixture beat");
 export const fixtureScenario = {
   source,
+  historical: true,
   runId: receipts.runId,
   owner: fixtureManifest.roles.alice,
   account: receipts.aliceOrielAccount,

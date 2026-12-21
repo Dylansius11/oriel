@@ -8,6 +8,7 @@ import lienSimulation from "./fixtures/lien-active-2026-12-19.json" with { type:
 it("replays all recorded demo beats in order without live transaction evidence", () => {
   expect(fixtureScenario.steps).toHaveLength(12);
   expect(fixtureScenario.source).toBe("fixture");
+  expect(fixtureScenario.historical).toBe(true);
   for (const [index, step] of fixtureScenario.steps.entries()) {
     const beat = receipts.beats[index];
     expect(step).toMatchObject({ source: "fixture", id: beat.beatId, action: beat.action, stage: beat.stage });
