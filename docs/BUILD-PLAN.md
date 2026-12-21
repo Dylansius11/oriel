@@ -198,7 +198,7 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 | --- | --- | --- | --- | --- | --- |
 | [ ] | SH-01 | Interface handshake review (G0) | Bagas leads, Dylan reviews | 2026-12-19 | SDK compiles against the confirmed interface |
 | [ ] | SH-02 | Daily 15-minute sync: gates, blockers, interface changes | Both | Daily | Notes in OPEN-DECISIONS if anything changed |
-| [ ] | SH-03 | Security self-review against ARCHITECTURE security model and SMART-CONTRACT bypass analysis | Bagas leads | Before G5 | Findings fixed or logged |
+| [x] | SH-03 | Security self-review against ARCHITECTURE security model and SMART-CONTRACT bypass analysis | Bagas leads | Before G5 | [V 2026-12-21] Author self-review completed across `v0.3` core + `owner_call` + Tier 1/2 contracts, D-09 demo routes, `services/keeper`, and `services/relayer`; documented in `docs/technical/SH-03-SECURITY-SELF-REVIEW.md` (reviewed by the contract author, not an independent audit) |
 | [ ] | SH-04 | Final deploy with frozen contract IDs | Bagas | 2026-12-28 | `deployments/testnet.json` final; proof page updated |
 | [ ] | SH-05 | Fresh clone on a clean machine, one-command run | Dylan | 2026-12-27 to 2026-12-28 | Log saved, fixes merged |
 | [ ] | SH-06 | Full README (what, who for, run, contract IDs, hashes, real vs simulated) and 2 to 3 minute video | Dylan | 2026-12-27 to 2026-12-28 | README matches the proof page |
