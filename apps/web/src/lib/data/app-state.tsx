@@ -9,6 +9,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { getConfiguredDataMode, type OrielDataMode } from "./client";
 import {
   type FixtureBeatId,
   type HydratedFixtureSnapshot,
@@ -19,9 +20,12 @@ import {
 export type DemoConsoleTab = "story" | "issuer" | "keeper";
 
 export interface AppSessionValue {
+  mode: OrielDataMode;
   snapshot: HydratedFixtureSnapshot;
   activeBeat: FixtureBeatId;
   setActiveBeat: (beat: FixtureBeatId) => void;
+  liveLoanId: string | null;
+  setLiveLoanId: (loanId: string | null) => void;
   paletteOpen: boolean;
   openPalette: () => void;
   closePalette: () => void;
@@ -44,8 +48,10 @@ export function AppSessionProvider({
   initialSnapshot: SerializedFixtureSnapshot;
   children: ReactNode;
 }) {
+  const mode = getConfiguredDataMode();
   const snapshot = useMemo(() => hydrateFixtureSnapshot(initialSnapshot), [initialSnapshot]);
   const [activeBeat, setActiveBeat] = useState<FixtureBeatId>("B04");
+  const [liveLoanId, setLiveLoanId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [consoleTab, setConsoleTab] = useState<DemoConsoleTab>("story");
@@ -65,8 +71,7 @@ export function AppSessionProvider({
     setRecentCommands((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 4));
   }, []);
 
-  // Honor ?console=story|issuer|keeper and ?state=at-risk|foreclosable|foreclosed|empty
-  // without blocking SSR static prerendering
+  // Honor ?console=story|issuer|keeper, ?state=..., and ?loan=<id> without blocking SSR
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const consoleParam = params.get("console") as DemoConsoleTab | null;
@@ -79,6 +84,11 @@ export function AppSessionProvider({
     else if (stateParam === "foreclosable") setActiveBeat("B08");
     else if (stateParam === "foreclosed") setActiveBeat("B09");
     else if (stateParam === "empty") setActiveBeat("B02b");
+
+    const loanParam = params.get("loan");
+    if (loanParam && /^[1-9]\d{0,19}$/.test(loanParam)) {
+      setLiveLoanId(loanParam);
+    }
   }, []);
 
   // Global Cmd+K / Ctrl+K shortcut for Command Palette
@@ -96,9 +106,12 @@ export function AppSessionProvider({
   return (
     <AppSessionContext.Provider
       value={{
+        mode,
         snapshot,
         activeBeat,
         setActiveBeat,
+        liveLoanId,
+        setLiveLoanId,
         paletteOpen,
         openPalette,
         closePalette,

@@ -4,7 +4,7 @@ import { type PointerEvent, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { formatBps, formatUnits } from "../../lib/format";
-import { Art } from "../ui/Art";
+import { RegistrationFrame } from "../engraving";
 
 export interface InteractiveKinkDeskProps {
   manifest: ArtManifest;
@@ -33,14 +33,10 @@ function computeSupplyAprPct(borrowAprPct: number, uPct: number, reserveFactorBp
 }
 
 /**
- * Friendly Interactive Liquidity Tank + Scrubbable Interest Rate Curve (/app/earn):
- * Replaces technical jargon with clear visual explanations:
- * 1. Pool Tank showing Lent Money vs Available Cash + live "+Your Deposit" / "-Withdrawal" slice.
- * 2. Interactive Curve you can hover/drag to see exact Borrower APR & Lender APR at any usage level.
- * 3. Clean 3-Layer Lender Safety Shield featuring Antique Balance Scales (A11).
+ * Engraved Liquidity Tank & Kink Rate Instrument (/app/earn):
+ * Hairline composition bar, interactive 80% kink rate curve, and 3-column protection strip.
  */
 export function InteractiveKinkDesk({
-  manifest,
   cash,
   borrows,
   reserves,
@@ -119,61 +115,53 @@ export function InteractiveKinkDesk({
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. POOL LIQUIDITY BAR */}
-      <div className="rounded-[18px] border border-hairline bg-vellum p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-5">
+      {/* 1. Pool Composition */}
+      <RegistrationFrame surface="vellum" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="font-display text-[24px] leading-tight text-ink">
-              Pool balance breakdown
+            <span className="font-mono-label text-muted">UTILIZATION</span>
+            <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
+              Pool liquidity
             </h2>
-            <p className="text-[13.5px] text-ink-2 mt-0.5">
-              See how much USDC is currently lent out vs ready for instant withdrawal.
-            </p>
           </div>
-          <span className="rounded-full bg-paper px-3 py-1 text-[13px] font-semibold text-ink tabular-nums">
-            {formatBps(utilizationBps)} lent
+          <span className="font-mono text-[12px] font-medium text-ink tabular-nums">
+            {formatBps(utilizationBps)}
             {hasProjDelta && (
               <span className={tradeMode === "deposit" ? "text-ok" : "text-ochre-text"}>
                 {" "}
-                -&gt; {projUtilPct.toFixed(1)}%
+                → {projUtilPct.toFixed(1)}%
               </span>
             )}
           </span>
         </div>
 
-        {/* Clean Rounded Composition Tank */}
-        <div className="relative h-10 w-full rounded-full border border-hairline bg-paper flex overflow-hidden">
+        {/* Hairline Tank */}
+        <div className="relative h-8 w-full border border-hairline bg-paper flex overflow-hidden">
           <div
-            className="h-full bg-ink text-bone flex items-center justify-center px-3 transition-[width] duration-300"
+            className="h-full bg-ink text-bone flex items-center justify-center px-2.5 transition-[width] duration-[var(--d-base)]"
             style={{ width: `${borrowsWidth}%` }}
           >
             {borrowsWidth >= 18 && (
-              <span className="text-[12px] font-semibold truncate tabular-nums">
-                <span className="sm:hidden">Lent</span>
-                <span className="hidden sm:inline">
-                  Lent out ${formatUnits(borrows, { maxFractionDigits: 0 })}
-                </span>
+              <span className="font-mono text-[11px] truncate tabular-nums">
+                Lent ${formatUnits(borrows, { maxFractionDigits: 0 })}
               </span>
             )}
           </div>
 
           <div
-            className="relative h-full bg-ok-fill flex items-center justify-start sm:justify-center px-3 transition-[width] duration-300"
+            className="relative h-full bg-ok-fill flex items-center justify-center px-2.5 transition-[width] duration-[var(--d-base)]"
             style={{ width: `${idleCashWidth}%` }}
           >
             {idleCashWidth >= 18 && (
-              <span className="text-[12px] font-semibold text-ok truncate tabular-nums">
-                <span className="sm:hidden">Cash</span>
-                <span className="hidden sm:inline">
-                  Ready cash ${formatUnits(cash, { maxFractionDigits: 0 })}
-                </span>
+              <span className="font-mono text-[11px] font-medium text-ok truncate tabular-nums">
+                Cash ${formatUnits(cash, { maxFractionDigits: 0 })}
               </span>
             )}
 
             {withdrawPreviewWidth > 0 && (
               <div
-                className="absolute inset-y-0 right-0 bg-ochre/75 border-l-2 border-ochre-text"
+                className="absolute inset-y-0 right-0 bg-ochre/75 border-l border-ochre-text"
                 style={{
                   width: `${Math.min(100, (withdrawPreviewWidth / Math.max(0.1, idleCashWidth)) * 100)}%`,
                 }}
@@ -183,55 +171,44 @@ export function InteractiveKinkDesk({
 
           {depositPreviewWidth > 0 && (
             <div
-              className="h-full bg-ok text-bone flex items-center justify-center px-1.5 transition-[width] duration-250"
+              className="h-full bg-ok text-bone flex items-center justify-center px-1.5 transition-[width] duration-[var(--d-fast)]"
               style={{ width: `${depositPreviewWidth}%` }}
             >
               {depositPreviewWidth >= 10 && (
-                <span className="hidden sm:inline text-[11.5px] font-semibold truncate">+You</span>
+                <span className="hidden sm:inline font-mono text-[10.5px] truncate">+Deposit</span>
               )}
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-2 tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-muted tabular-nums">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-full bg-ink" />
-              <span>Lent to borrowers</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-full bg-ok-fill border border-ok/50" />
-              <span>Available to withdraw</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-full bg-gilt-600" />
-              <span>Safety reserve (${formatUnits(reserves, { maxFractionDigits: 0 })})</span>
-            </span>
+            <span>Borrows ${formatUnits(borrows, { maxFractionDigits: 0 })}</span>
+            <span>Idle ${formatUnits(cash, { maxFractionDigits: 0 })}</span>
+            <span>Reserves ${formatUnits(reserves, { maxFractionDigits: 0 })}</span>
           </div>
-          <span className="font-semibold text-ink">80% target limit</span>
+          <span className="text-ink font-medium">80% kink</span>
         </div>
-      </div>
+      </RegistrationFrame>
 
-      {/* 2. INTERACTIVE RATE CURVE */}
-      <div className="rounded-[18px] border border-hairline bg-vellum p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* 2. Kink Interest Curve */}
+      <RegistrationFrame surface="vellum" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h2 className="font-display text-[24px] leading-tight text-ink">
-              How interest rates adjust
+            <span className="font-mono-label text-muted">RATE MODEL</span>
+            <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
+              80% kink curve
             </h2>
-            <p className="text-[13.5px] text-ink-2 mt-0.5">
-              Hover or drag across the curve to explore rates at any pool usage level.
-            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold tabular-nums">
-            <span className="rounded-full bg-paper px-3 py-1 text-ink">
-              {inspectedUtil.toFixed(0)}% lent
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums">
+            <span className="text-muted">
+              Util <strong className="text-ink">{inspectedUtil.toFixed(0)}%</strong>
             </span>
-            <span className="rounded-full bg-paper px-3 py-1 text-ink">
-              Borrow {inspectedBorrowApr.toFixed(2)}%
+            <span className="text-muted">
+              Borrow <strong className="text-ink">{inspectedBorrowApr.toFixed(2)}%</strong>
             </span>
-            <span className="rounded-full bg-gilt-50 px-3 py-1 text-gilt-800">
-              Earn {inspectedSupplyApr.toFixed(2)}%
+            <span className="text-muted">
+              Supply <strong className="text-gilt-600">{inspectedSupplyApr.toFixed(2)}%</strong>
             </span>
           </div>
         </div>
@@ -241,14 +218,14 @@ export function InteractiveKinkDesk({
           onPointerMove={handlePointer}
           onPointerDown={handlePointer}
           onPointerLeave={() => setHoverUtil(null)}
-          className="w-full h-auto max-h-[240px] cursor-crosshair touch-none select-none"
+          className="w-full h-auto max-h-[228px] cursor-crosshair touch-none select-none"
           role="img"
-          aria-label="Interactive interest rate curve from 2 percent base to 8 percent at 80 percent usage and 68 percent at 100 percent usage"
+          aria-label="Interest rate curve from 2 percent base to 8 percent at 80 percent utilization and 68 percent at 100 percent utilization"
         >
           <polygon
             points={`${curveX(0)},${yBottom} ${curveX(0)},${curveY(2)} ${curveX(80)},${curveY(8)} ${curveX(100)},${curveY(68)} ${curveX(100)},${yBottom}`}
             fill="var(--gilt-400)"
-            fillOpacity="0.12"
+            fillOpacity="0.1"
           />
 
           <rect
@@ -256,8 +233,8 @@ export function InteractiveKinkDesk({
             y={yTop}
             width={curveX(100) - curveX(80)}
             height={yBottom - yTop}
-            fill="var(--danger)"
-            fillOpacity="0.06"
+            fill="var(--oxblood)"
+            fillOpacity="0.05"
           />
 
           {[0, 20, 40, 60].map((apr) => {
@@ -276,7 +253,7 @@ export function InteractiveKinkDesk({
                   x={xMin - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-muted font-sans text-[11px]"
+                  className="fill-muted font-mono text-[10.5px]"
                 >
                   {apr}%
                 </text>
@@ -291,16 +268,16 @@ export function InteractiveKinkDesk({
             y2={yBottom}
             stroke="var(--ink)"
             strokeOpacity="0.35"
-            strokeWidth="1.2"
-            strokeDasharray="4 4"
+            strokeWidth="1"
+            strokeDasharray="3 3"
           />
 
           <polyline
             points={`${curveX(0)},${curveY(2)} ${curveX(80)},${curveY(8)} ${curveX(100)},${curveY(68)}`}
             fill="none"
             stroke="var(--ink)"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
+            strokeWidth="2"
+            strokeLinejoin="miter"
           />
 
           {hoverUtil !== null && (
@@ -311,16 +288,16 @@ export function InteractiveKinkDesk({
                 x2={hoverX}
                 y2={yBottom}
                 stroke="var(--ink)"
-                strokeOpacity="0.3"
-                strokeWidth="1.2"
+                strokeOpacity="0.28"
+                strokeWidth="1"
               />
               <circle
                 cx={hoverX}
                 cy={hoverY}
-                r="5.5"
+                r="4.5"
                 fill="var(--ink)"
                 stroke="var(--vellum)"
-                strokeWidth="2"
+                strokeWidth="1.8"
               />
             </g>
           )}
@@ -329,10 +306,10 @@ export function InteractiveKinkDesk({
           <circle
             cx={curX}
             cy={curY}
-            r="7"
+            r="6"
             fill="var(--vellum)"
             stroke="var(--gilt-600)"
-            strokeWidth="3"
+            strokeWidth="2.5"
           />
 
           {/* Projected post-trade point */}
@@ -344,92 +321,74 @@ export function InteractiveKinkDesk({
                 x2={projX}
                 y2={projY}
                 stroke={tradeMode === "deposit" ? "var(--ok)" : "var(--ochre-text)"}
-                strokeWidth="2.4"
-                strokeDasharray="4 3"
+                strokeWidth="2"
+                strokeDasharray="3 3"
               />
               <circle
                 cx={projX}
                 cy={projY}
-                r="6"
+                r="5"
                 fill="var(--vellum)"
                 stroke={tradeMode === "deposit" ? "var(--ok)" : "var(--ochre-text)"}
-                strokeWidth="2.8"
+                strokeWidth="2.4"
               />
               <text
                 x={projX}
-                y={Math.max(yTop + 14, projY - 13)}
+                y={Math.max(yTop + 14, projY - 12)}
                 textAnchor="middle"
                 className={cn(
-                  "font-sans text-[11px] font-semibold",
+                  "font-mono text-[10.5px] font-medium",
                   tradeMode === "deposit" ? "fill-ok" : "fill-ochre-text",
                 )}
               >
-                After: {projUtilPct.toFixed(0)}%
+                {projUtilPct.toFixed(0)}%
               </text>
             </g>
           )}
 
-          <text x={curveX(0)} y="186" className="fill-muted font-sans text-[11px]">
-            0% (2% min)
+          <text x={curveX(0)} y="186" className="fill-muted font-mono text-[10.5px]">
+            0% (2%)
           </text>
-          <text x={curveX(50)} y="186" textAnchor="middle" className="fill-muted font-sans text-[11px]">
+          <text x={curveX(50)} y="186" textAnchor="middle" className="fill-muted font-mono text-[10.5px]">
             50%
           </text>
-          <text x={curveX(80)} y="186" textAnchor="middle" className="fill-ink font-sans text-[11px] font-semibold">
-            80% jump
+          <text x={curveX(80)} y="186" textAnchor="middle" className="fill-ink font-mono text-[10.5px] font-medium">
+            80% kink
           </text>
-          <text x={curveX(100)} y="186" textAnchor="end" className="fill-danger font-sans text-[11px] font-semibold">
+          <text x={curveX(100)} y="186" textAnchor="end" className="fill-oxblood font-mono text-[10.5px] font-medium">
             100% (68%)
           </text>
         </svg>
-      </div>
+      </RegistrationFrame>
 
-      {/* 3. HOW LENDERS STAY PROTECTED */}
-      <div className="rounded-[18px] border border-hairline bg-vellum p-6 space-y-4">
-        <div className="flex items-center gap-3.5">
-          <div className="relative size-12 shrink-0 rounded-full border border-hairline bg-paper p-1.5 flex items-center justify-center">
-            <div className="relative size-9">
-              <Art id="A11" manifest={manifest} fill priority sizes="40px" />
-            </div>
+      {/* 3. Hairline 3-Column Protection Parameters (no circular art badges, no Layer pills) */}
+      <RegistrationFrame surface="vellum" padded={false} className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+        {[
+          {
+            code: "01",
+            title: "111% min backing",
+            detail: "90% foreclosure threshold, 0 bad debt in test run.",
+          },
+          {
+            code: "02",
+            title: "10% reserve factor",
+            detail: "Interest share plus 1% liquidation fee.",
+          },
+          {
+            code: "03",
+            title: "80% kink slope",
+            detail: "Rates rise to 68% to preserve withdrawal liquidity.",
+          },
+        ].map((item) => (
+          <div key={item.code} className="p-4 sm:p-5 space-y-1">
+            <span className="font-mono text-[10px] uppercase tracking-[0.09em] text-muted">
+              {item.code}
+            </span>
+            <p className="text-[14px] font-medium text-ink">{item.title}</p>
+            <p className="text-[12.5px] leading-snug text-ink-2">{item.detail}</p>
           </div>
-          <div>
-            <h2 className="font-display text-[22px] leading-tight text-ink">
-              Three layers protecting lenders
-            </h2>
-            <p className="text-[13.5px] text-ink-2">
-              Verified $0.00 bad debt during automatic stress payoff.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              badge: "Layer 1",
-              title: "Over-collateralized shares",
-              detail: "Every loan is backed by at least 111% in verified fund shares.",
-            },
-            {
-              badge: "Layer 2",
-              title: "Built-in safety reserve",
-              detail: "10% of interest plus 1% payoff fees build a reserve cushion first.",
-            },
-            {
-              badge: "Layer 3",
-              title: "Cash protection curve",
-              detail: "Rates jump steeply above 80% so borrowers repay and cash stays liquid.",
-            },
-          ].map((item) => (
-            <div key={item.badge} className="rounded-[12px] bg-paper p-4 space-y-1.5">
-              <span className="inline-flex rounded-full bg-vellum border border-hairline px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-2">
-                {item.badge}
-              </span>
-              <p className="text-[15px] font-semibold text-ink">{item.title}</p>
-              <p className="text-[13px] leading-relaxed text-ink-2">{item.detail}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+        ))}
+      </RegistrationFrame>
     </div>
   );
 }

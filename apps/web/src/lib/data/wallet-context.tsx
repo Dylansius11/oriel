@@ -1,6 +1,7 @@
 "use client";
 
 import type { WalletSession } from "@oriel/sdk";
+import type { OwnerCallSignResult, PreparedOwnerCall } from "@oriel/sdk/owner-call";
 import type { NetworkGuardResult, WalletAdapter, WalletInfo } from "@oriel/sdk/wallet";
 import {
   createContext,
@@ -12,6 +13,7 @@ import {
   useState,
 } from "react";
 import { useAppSession } from "./app-state";
+import { getTestnetClientAsync } from "./client";
 
 export type ConnectModalState =
   | "idle"
@@ -28,6 +30,7 @@ export interface WalletContextValue {
   wallets: ReadonlyArray<WalletInfo>;
   loadingWallets: boolean;
   session: WalletSession | null;
+  isFixtureSession: boolean;
   derivedOrielAddress: string | null;
   networkGuard: NetworkGuardResult;
   modalOpen: boolean;
@@ -40,13 +43,14 @@ export interface WalletContextValue {
   connectFixtureDemo: () => void;
   disconnectWallet: () => Promise<void>;
   recheckNetwork: () => Promise<void>;
+  signOwnerAction: (prepared: PreparedOwnerCall) => Promise<OwnerCallSignResult>;
   simulateModalState: (state: ConnectModalState) => void;
 }
 
 const FALLBACK_WALLETS: ReadonlyArray<WalletInfo> = [
   {
     id: "varial",
-    name: "Freighter",
+    name: "Varial (Freighter)",
     icon: "",
     installed: false,
     canSignAuthEntry: true,
@@ -84,6 +88,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [wallets, setWallets] = useState<ReadonlyArray<WalletInfo>>(FALLBACK_WALLETS);
   const [loadingWallets, setLoadingWallets] = useState(false);
   const [session, setSession] = useState<WalletSession | null>(null);
+  const [isFixtureSession, setIsFixtureSession] = useState(false);
   const [derivedOrielAddress, setDerivedOrielAddress] = useState<string | null>(null);
   const [networkGuard, setNetworkGuard] = useState<NetworkGuardResult>({ kind: "disconnected" });
   const [modalOpen, setModalOpen] = useState(false);
@@ -99,17 +104,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return adapter;
   }, []);
 
-  const deriveAddress = useCallback(
-    async (owner: string) => {
-      try {
-        const mod = await import("@oriel/sdk/wallet");
-        return mod.deriveOrielAddress(owner, fixtureManifest);
-      } catch {
-        return fixtureScenario.account;
-      }
-    },
-    [fixtureManifest, fixtureScenario.account],
-  );
+  /**
+   * Real wallet derivation uses the SDK v0.3 testnet client; never falls back to Alice's
+   * historical fixture account.
+   */
+  const deriveLiveAddress = useCallback(async (owner: string): Promise<string | null> => {
+    try {
+      const client = await getTestnetClientAsync();
+      return client.getOrielAddress(owner);
+    } catch {
+      return null;
+    }
+  }, []);
 
   const refreshWallets = useCallback(async () => {
     setLoadingWallets(true);
@@ -117,10 +123,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const adapter = await ensureAdapter();
       const found = await adapter.listWallets();
       if (found.length > 0) {
-        const sorted = [...found].sort((a, b) =>
-          a.canSignAuthEntry === b.canSignAuthEntry ? 0 : a.canSignAuthEntry ? -1 : 1,
-        );
-        setWallets(sorted);
+        // All wallets sign ordinary owner_call transactions equally; do not sort by canSignAuthEntry.
+        setWallets(found);
       }
     } catch {
       setWallets(FALLBACK_WALLETS);
@@ -129,8 +133,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, [ensureAdapter]);
 
-  // Silent reconnect ONLY when the user previously connected a wallet.
-  // Keeps initial /app bundle free of heavy wallet-kit JS until first interaction.
+  // Silent reconnect ONLY when the user previously connected a real wallet.
   useEffect(() => {
     let active = true;
     let savedWallet: string | null = null;
@@ -146,8 +149,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const adapter = await ensureAdapter();
         const existing = await adapter.reconnect();
         if (!active || !existing) return;
+        setIsFixtureSession(false);
         setSession(existing);
-        const derived = await deriveAddress(existing.owner);
+        const derived = await deriveLiveAddress(existing.owner);
         if (active) setDerivedOrielAddress(derived);
         const guard = await adapter.networkGuard();
         if (active) {
@@ -162,7 +166,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ensureAdapter, deriveAddress]);
+  }, [ensureAdapter, deriveLiveAddress]);
 
   const openModal = useCallback(() => {
     setErrorMessage(null);
@@ -189,8 +193,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         } catch {
           // Ignore storage restrictions
         }
+        setIsFixtureSession(false);
         setSession(nextSession);
-        const derived = await deriveAddress(nextSession.owner);
+        const derived = await deriveLiveAddress(nextSession.owner);
         setDerivedOrielAddress(derived);
         const guard = await adapter.networkGuard();
         setNetworkGuard(guard);
@@ -200,7 +205,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           setModalState("connected");
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Connection request rejected.";
+        const message = err instanceof Error ? err.message : "Connection request was declined.";
         setErrorMessage(message);
         if (/lock/i.test(message)) {
           setModalState("locked");
@@ -213,15 +218,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         setConnectingId(null);
       }
     },
-    [ensureAdapter, deriveAddress],
+    [ensureAdapter, deriveLiveAddress],
   );
 
   const connectFixtureDemo = useCallback(() => {
     const demoSession: WalletSession = {
       owner: fixtureScenario.owner,
-      walletId: "varial",
+      walletId: "demo-fixture",
       networkPassphrase: fixtureManifest.networkPassphrase,
     };
+    setIsFixtureSession(true);
     setSession(demoSession);
     setDerivedOrielAddress(fixtureScenario.account);
     setNetworkGuard({
@@ -241,22 +247,23 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.removeItem(LAST_WALLET_KEY);
       const adapter = adapterRef.current;
-      if (adapter) await adapter.disconnect();
+      if (adapter && !isFixtureSession) await adapter.disconnect();
     } catch {
       // Ignore disconnect errors in fixture session
     }
+    setIsFixtureSession(false);
     setSession(null);
     setDerivedOrielAddress(null);
     setNetworkGuard({ kind: "disconnected" });
     setModalState("idle");
-  }, []);
+  }, [isFixtureSession]);
 
   const recheckNetwork = useCallback(async () => {
     try {
       const adapter = await ensureAdapter();
       const guard = await adapter.networkGuard();
       setNetworkGuard(guard);
-      if (guard.kind === "ok") {
+      if (guard.kind === "ok" || guard.kind === "unavailable") {
         setModalState("connected");
       } else if (guard.kind === "mismatch") {
         setModalState("wrong-network");
@@ -266,6 +273,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, [ensureAdapter]);
 
+  /**
+   * Signs a prepared owner_call transaction via the singleton wallet adapter for the active
+   * real wallet session only. Refuses signing in fixture mode or when disconnected.
+   */
+  const signOwnerAction = useCallback(
+    async (prepared: PreparedOwnerCall): Promise<OwnerCallSignResult> => {
+      if (!session || isFixtureSession) {
+        return {
+          kind: "failed",
+          stage: "sign",
+          reason: "wallet-rejected",
+          message: "Connect a live Stellar wallet before signing.",
+        };
+      }
+      const [adapter, { signOwnerCall }] = await Promise.all([
+        ensureAdapter(),
+        import("@oriel/sdk/owner-call"),
+      ]);
+      return signOwnerCall(adapter, session, prepared);
+    },
+    [ensureAdapter, isFixtureSession, session],
+  );
+
   const simulateModalState = useCallback(
     (state: ConnectModalState) => {
       setModalState(state);
@@ -274,13 +304,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         setErrorMessage(null);
       } else if (state === "rejected") {
         setConnectingId(null);
-        setErrorMessage("Connection request was cancelled inside Freighter.");
+        setErrorMessage("Connection request was cancelled in your wallet.");
       } else if (state === "locked") {
         setConnectingId(null);
-        setErrorMessage("Unlock your Freighter browser extension, then retry.");
+        setErrorMessage("Unlock your Stellar wallet extension, then retry.");
       } else if (state === "not-installed") {
         setConnectingId(null);
-        setErrorMessage("Freighter was not detected in this browser.");
+        setErrorMessage("No Stellar wallet extension was detected in this browser.");
       } else if (state === "wrong-network") {
         setConnectingId(null);
         setNetworkGuard({
@@ -295,9 +325,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         });
       } else if (state === "connected") {
         setConnectingId(null);
+        setIsFixtureSession(true);
         setSession({
           owner: fixtureScenario.owner,
-          walletId: "varial",
+          walletId: "demo-fixture",
           networkPassphrase: fixtureManifest.networkPassphrase,
         });
         setDerivedOrielAddress(fixtureScenario.account);
@@ -310,8 +341,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [fixtureManifest.networkPassphrase, fixtureScenario.account, fixtureScenario.owner],
   );
 
-  // Honor ?connect=idle|connecting|rejected|locked|not-installed|wrong-network|connected
-  // cleanly on client mount so ConnectModal only loads dynamically when actually needed.
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get(
       "connect",
@@ -338,6 +367,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         wallets,
         loadingWallets,
         session,
+        isFixtureSession,
         derivedOrielAddress,
         networkGuard,
         modalOpen,
@@ -350,6 +380,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         connectFixtureDemo,
         disconnectWallet,
         recheckNetwork,
+        signOwnerAction,
         simulateModalState,
       }}
     >

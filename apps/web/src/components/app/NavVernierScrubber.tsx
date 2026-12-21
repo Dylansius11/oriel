@@ -2,11 +2,12 @@
 
 import { cn } from "../../lib/cn";
 import type { FixtureBeatId } from "../../lib/data/client";
+import { RegistrationFrame } from "../engraving";
 
 const MIN_NAV = 0.85;
 const MAX_NAV = 1.1;
 
-const FRIENDLY_SCENARIOS: ReadonlyArray<{
+const SCENARIOS: ReadonlyArray<{
   beat: FixtureBeatId;
   label: string;
   price: string;
@@ -14,8 +15,8 @@ const FRIENDLY_SCENARIOS: ReadonlyArray<{
 }> = [
   { beat: "B04", label: "Healthy", price: "$1.00", tone: "ok" },
   { beat: "B06", label: "Warning", price: "$0.955", tone: "ochre" },
-  { beat: "B08", label: "Crash", price: "$0.90", tone: "oxblood" },
-  { beat: "B09", label: "Paid off", price: "Settled", tone: "ink" },
+  { beat: "B08", label: "Stress", price: "$0.90", tone: "oxblood" },
+  { beat: "B09", label: "Settled", price: "Closed", tone: "ink" },
 ];
 
 export interface NavVernierScrubberProps {
@@ -37,9 +38,8 @@ function toPct(val: number) {
 }
 
 /**
- * Plain-English Interactive Price Simulator ("What if the share price drops?"):
- * Dragging the slider smoothly previews how share price moves affect your loan safety
- * in real time, updating the Basalt Hero Balance and Loan Safety Meter simultaneously.
+ * Engraved NAV Stress Vernier:
+ * Scrub share price live to preview LTV and threshold crossings.
  */
 export function NavVernierScrubber({
   anchoredNav,
@@ -62,10 +62,10 @@ export function NavVernierScrubber({
   const statusWord = !hasOpenLoan
     ? "No open loan"
     : ltvPercent >= 90
-      ? "Auto-payoff triggered"
+      ? "Foreclosable"
       : ltvPercent >= 87
-        ? "Warning zone"
-        : "Safe & healthy";
+        ? "Warning"
+        : "Healthy";
 
   const statusToneClass = !hasOpenLoan
     ? "text-ok"
@@ -76,53 +76,53 @@ export function NavVernierScrubber({
         : "text-ok";
 
   return (
-    <section
-      aria-label="Share price simulator"
-      className="flex flex-col justify-between rounded-[18px] border border-hairline bg-vellum p-6 space-y-5"
+    <RegistrationFrame
+      surface="vellum"
+      className="flex flex-col justify-between gap-5"
+      aria-label="NAV stress test"
     >
-      {/* Friendly Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="font-display text-[26px] leading-tight text-ink">
-            What if the share price drops?
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <span className="font-mono-label text-muted">NAV STRESS</span>
+          <h2 className="mt-1 font-display text-[24px] leading-tight text-ink">
+            Price sensitivity
           </h2>
-          <p className="text-[14px] text-ink-2 leading-relaxed">
-            Drag the slider to test how a price drop affects your loan safety right now.
-          </p>
         </div>
 
         {isScrubbing && (
           <button
             type="button"
             onClick={onResetScrub}
-            className="rounded-full bg-gilt-50 border border-gilt-400/50 px-3 py-1 text-[12px] font-semibold text-gilt-800 hover:bg-gilt-200/60 transition-colors cursor-pointer"
+            className="rounded-[var(--r-xs)] border border-hairline bg-paper px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink transition-colors hover:border-ink cursor-pointer"
           >
-            Reset to ${anchoredNav.toFixed(2)}
+            Reset ${anchoredNav.toFixed(2)}
           </button>
         )}
       </div>
 
-      {/* Big Live Plain-English Outcome Banner */}
-      <div className="rounded-[14px] bg-paper p-4 space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="text-[15px] text-ink">
-            If share price is{" "}
-            <strong className="font-display-num text-[24px] text-ink ml-1">
+      {/* Calibrated Vernier Well */}
+      <div className="border border-hairline bg-paper p-4 space-y-3.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+              NAV
+            </span>
+            <span className="font-display-num text-[28px] leading-none text-ink">
               ${activeNav.toFixed(4)}
-            </strong>
+            </span>
           </div>
-          <span className={cn("text-[14px] font-semibold tabular-nums", statusToneClass)}>
-            {hasOpenLoan ? `${ltvPercent.toFixed(1)}% . ${statusWord}` : statusWord}
+          <span className={cn("font-mono text-[12px] font-medium tabular-nums", statusToneClass)}>
+            {hasOpenLoan ? `${ltvPercent.toFixed(1)}% · ${statusWord}` : statusWord}
           </span>
         </div>
 
-        {/* Clean Vivid 3-Zone Slider */}
-        <div className="space-y-2 pt-1">
-          <div className="relative h-8 flex items-center">
-            <div className="pointer-events-none absolute inset-x-0 h-3 rounded-full overflow-hidden bg-hairline/70">
+        {/* Hairline 3-Zone Calibration Track */}
+        <div className="space-y-1.5">
+          <div className="relative h-7 flex items-center">
+            <div className="pointer-events-none absolute inset-x-0 h-[5px] bg-hairline overflow-hidden">
               {hasOpenLoan && (
                 <div
-                  className="absolute inset-y-0 left-0 bg-danger/70"
+                  className="absolute inset-y-0 left-0 bg-oxblood/70"
                   style={{ width: `${liqPct}%` }}
                 />
               )}
@@ -136,10 +136,18 @@ export function NavVernierScrubber({
                 />
               )}
               <div
-                className="absolute inset-y-0 right-0 bg-ok/35"
+                className="absolute inset-y-0 right-0 bg-ok/30"
                 style={{ left: `${hasOpenLoan ? warnPct : 0}%` }}
               />
             </div>
+
+            {hasOpenLoan && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 w-px bg-oxblood"
+                style={{ left: `${liqPct}%` }}
+              />
+            )}
 
             <input
               type="range"
@@ -153,60 +161,56 @@ export function NavVernierScrubber({
             />
           </div>
 
-          <div className="flex items-center justify-between text-[12px] font-medium text-muted tabular-nums">
-            <span className="text-danger">$0.85 Crash</span>
+          <div className="flex items-center justify-between font-mono text-[10.5px] text-muted tabular-nums">
+            <span className="text-danger">$0.85</span>
             <span>$0.95</span>
-            <span className="text-ink font-semibold">$1.00 Normal</span>
-            <span className="text-ok">$1.10 Gain</span>
+            <span className="text-ink font-medium">$1.00</span>
+            <span className="text-ok">$1.10</span>
           </div>
         </div>
 
         {overStepLimit && (
-          <p className="text-[12.5px] font-medium text-ochre-text">
-            A jump bigger than 5% ({deltaPct.toFixed(1)}%) is automatically blocked by the price
-            guard unless the issuer explicitly approves it.
+          <p className="font-mono text-[11px] text-ochre-text tabular-nums">
+            Step {deltaPct.toFixed(1)}% exceeds 5.0% guard (#401). Override required.
           </p>
         )}
       </div>
 
-      {/* 4 Friendly One-Click Presets */}
-      <div className="space-y-2">
-        <span className="block text-[12.5px] font-medium text-muted">
-          Or jump to a real recorded scenario:
-        </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {FRIENDLY_SCENARIOS.map((item) => {
-            const active = !isScrubbing && activeBeat === item.beat;
-            return (
-              <button
-                key={item.beat}
-                type="button"
-                onClick={() => onSelectBeat(item.beat)}
+      {/* 4 Recorded Scenario Presets */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+        {SCENARIOS.map((item) => {
+          const active = !isScrubbing && activeBeat === item.beat;
+          return (
+            <button
+              key={item.beat}
+              type="button"
+              onClick={() => onSelectBeat(item.beat)}
+              className={cn(
+                "px-3 py-2 text-left transition-colors duration-[var(--d-press)] cursor-pointer",
+                active
+                  ? item.tone === "oxblood"
+                    ? "bg-oxblood text-bone"
+                    : item.tone === "ochre"
+                      ? "bg-ochre text-ochre-ink"
+                      : "bg-ink text-bone"
+                  : "bg-vellum text-ink hover:bg-paper",
+              )}
+            >
+              <span className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.06em]">
+                {item.label}
+              </span>
+              <span
                 className={cn(
-                  "rounded-[10px] border px-3 py-2 text-left transition-all cursor-pointer",
-                  active
-                    ? item.tone === "oxblood"
-                      ? "border-danger bg-danger text-bone"
-                      : item.tone === "ochre"
-                        ? "border-ochre-text bg-ochre text-ochre-ink"
-                        : "border-ink bg-ink text-bone"
-                    : "border-hairline bg-paper text-ink hover:border-ink/45",
+                  "mt-0.5 block font-mono text-[11.5px] tabular-nums",
+                  active ? "opacity-85" : "text-muted",
                 )}
               >
-                <span className="block text-[13px] font-semibold leading-tight">{item.label}</span>
-                <span
-                  className={cn(
-                    "mt-0.5 block text-[12px] tabular-nums",
-                    active ? "opacity-85" : "text-muted",
-                  )}
-                >
-                  {item.price}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                {item.price}
+              </span>
+            </button>
+          );
+        })}
       </div>
-    </section>
+    </RegistrationFrame>
   );
 }

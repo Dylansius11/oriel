@@ -49,13 +49,18 @@
 
   :focus-visible {
     outline: 2px solid var(--gilt-600);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
   [data-surface="basalt"] :focus-visible,
   .surface-basalt :focus-visible,
   [data-surface="oxblood"] :focus-visible {
     outline-color: var(--gilt-200);
+  }
+
+  /* Engraved instrument radius discipline inside /app */
+  [data-app-shell] {
+    --btn-radius: var(--r-xs);
   }
 
   /* Custom scrollbar (revamp-v2 section 5.2) */
@@ -410,25 +415,28 @@
 .oriel-vernier-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 28px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #fbfaf7 0%, #e9e5dc 100%);
+  width: 16px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: var(--vellum);
   border: 1.5px solid var(--ink);
-  box-shadow: 0 2px 6px rgba(21, 20, 18, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  background-image:
-    linear-gradient(90deg, transparent 44%, var(--gilt-600) 44%, var(--gilt-600) 56%, transparent 56%),
-    linear-gradient(180deg, #fbfaf7 0%, #e9e5dc 100%);
-  transition: transform 140ms var(--ease-out), border-color 140ms ease;
+  background-image: linear-gradient(
+    90deg,
+    transparent 45%,
+    var(--gilt-600) 45%,
+    var(--gilt-600) 55%,
+    transparent 55%
+  );
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 .oriel-vernier-range:hover::-webkit-slider-thumb {
-  transform: scale(1.06);
   border-color: var(--gilt-600);
+  background-color: var(--paper);
 }
 
 .oriel-vernier-range:active::-webkit-slider-thumb {
-  transform: scale(0.98);
+  background-color: var(--paper-2);
 }
 
 .oriel-vernier-range::-moz-range-track {
@@ -438,12 +446,11 @@
 }
 
 .oriel-vernier-range::-moz-range-thumb {
-  width: 22px;
-  height: 28px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #fbfaf7 0%, #e9e5dc 100%);
+  width: 16px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: var(--vellum);
   border: 1.5px solid var(--ink);
-  box-shadow: 0 2px 6px rgba(21, 20, 18, 0.22);
 }
 
 .oriel-hatch-oxblood {

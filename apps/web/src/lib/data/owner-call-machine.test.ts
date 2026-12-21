@@ -1,0 +1,244 @@
+import type { WalletSession } from "@oriel/sdk";
+import type {
+  OwnerCallBuildResult,
+  OwnerCallSignResult,
+  OwnerCallSubmitResult,
+  PreparedOwnerCall,
+} from "@oriel/sdk/owner-call";
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import {
+  formatStroopsXlm,
+  normalizeDecimalInput,
+  OwnerCallController,
+  type OwnerCallState,
+} from "./owner-call-machine";
+import { resolveKnownV03LoanId, V03_FOUNDER, V03_OPEN_LOANS } from "./v03-proofs";
+
+const MOCK_SESSION: WalletSession = {
+  owner: V03_FOUNDER.owner,
+  walletId: "varial",
+  networkPassphrase: "Test SDF Network ; September 2015",
+};
+
+const MOCK_PREPARED: PreparedOwnerCall = {
+  kind: "ready",
+  unsignedXdr: "AAAA_MOCK_UNSIGNED_XDR",
+  account: V03_FOUNDER.account,
+  result: 4n,
+  simulatedLedger: 6359909,
+  estimate: {
+    totalFee: 42_180n,
+    minResourceFee: 42_080n,
+    instructions: 2_845_120,
+    diskReadBytes: 4_620,
+    writeBytes: 1_240,
+  },
+};
+
+describe("OwnerCallController (LD-15 state machine)", () => {
+  it("transitions idle -> building -> review(ready) -> signing -> submitting -> landed and invalidates queries", async () => {
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const phases: string[] = [];
+
+    const controller = new OwnerCallController({
+      build: vi.fn(async (): Promise<OwnerCallBuildResult> => MOCK_PREPARED),
+      sign: vi.fn(async (): Promise<OwnerCallSignResult> => ({
+        kind: "signed",
+        signedXdr: "AAAA_MOCK_SIGNED_XDR",
+      })),
+      submit: vi.fn(async (): Promise<OwnerCallSubmitResult> => ({
+        kind: "landed",
+        hash: "f9b013643cf4be3b8f5e1791967981430ff33d4d7faad7dd96b1d24753be26f0",
+        ledger: 6359915,
+        events: [
+          {
+            contractId: V03_FOUNDER.account,
+            topics: ["OwnerCallExecuted", "open_loan"],
+            data: null,
+            ownerAction: "open_loan",
+          },
+        ],
+      })),
+      onLanded: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "account"] }),
+          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "position"] }),
+          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "nav"] }),
+          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "pool"] }),
+        ]);
+      },
+    });
+
+    controller.subscribe((next: OwnerCallState) => {
+      phases.push(next.phase === "review" ? `review:${next.outcome}` : next.phase);
+    });
+
+    const built = await controller.simulate(MOCK_SESSION, {
+      kind: "open_loan",
+      asset: "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+      pledge: "1200000",
+      draw: "1000000",
+    });
+    expect(built.phase).toBe("review");
+
+    const finalState = await controller.approveAndSubmit();
+    expect(finalState.phase).toBe("landed");
+    if (finalState.phase === "landed") {
+      expect(finalState.ledger).toBe(6359915);
+      expect(finalState.ownerAction).toBe("open_loan");
+    }
+
+    expect(phases).toEqual(["building", "review:ready", "signing", "submitting", "landed"]);
+    expect(invalidateSpy).toHaveBeenCalledTimes(4);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["oriel", "testnet", "account"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["oriel", "testnet", "position"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["oriel", "testnet", "nav"] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["oriel", "testnet", "pool"] });
+  });
+
+  it("stops at review(refused) on LienActive #100 and never calls sign or submit", async () => {
+    const signMock = vi.fn();
+    const submitMock = vi.fn();
+
+    const controller = new OwnerCallController({
+      build: vi.fn(async (): Promise<OwnerCallBuildResult> => ({
+        kind: "refused",
+        stage: "simulate",
+        refusal: {
+          kind: "known",
+          code: 100,
+          name: "LienActive",
+          contract: "oriel-account",
+          humanTitle: "These shares are pledged",
+          humanHint: "Repay and close the loan before moving its collateral.",
+        },
+      })),
+      sign: signMock,
+      submit: submitMock,
+    });
+
+    const state = await controller.simulate(MOCK_SESSION, {
+      kind: "transfer_asset",
+      asset: "CAN35HV6O3K7BRXEGCI3UFQYOZK5OCADSJ7EA6ZZZZ6M7OYK2GWFDXWR",
+      to: MOCK_SESSION.owner,
+      amount: "100000",
+    });
+
+    expect(state.phase).toBe("review");
+    if (state.phase === "review" && state.outcome === "refused") {
+      expect(state.refusal.code).toBe(100);
+      expect(state.refusal.humanTitle).toBe("These shares are pledged");
+      expect(state.refusal.humanHint).toContain("Repay and close");
+    }
+    expect(signMock).not.toHaveBeenCalled();
+    expect(submitMock).not.toHaveBeenCalled();
+  });
+
+  it("handles wallet-rejected cleanly during signing without calling submit", async () => {
+    const submitMock = vi.fn();
+
+    const controller = new OwnerCallController({
+      build: vi.fn(async () => MOCK_PREPARED),
+      sign: vi.fn(async (): Promise<OwnerCallSignResult> => ({
+        kind: "failed",
+        stage: "sign",
+        reason: "wallet-rejected",
+        message: "The wallet did not approve signing this transaction.",
+      })),
+      submit: submitMock,
+    });
+
+    await controller.simulate(MOCK_SESSION, {
+      kind: "repay",
+      loanId: "2",
+      amount: "250000",
+    });
+    const res = await controller.approveAndSubmit();
+
+    expect(res.phase).toBe("failed");
+    if (res.phase === "failed") {
+      expect(res.stage).toBe("sign");
+      expect(res.reason).toBe("wallet-rejected");
+      expect(res.uncertain).toBe(false);
+    }
+    expect(submitMock).not.toHaveBeenCalled();
+  });
+
+  it("marks timeout and submission-unknown as uncertain while preserving the tx hash", async () => {
+    const txHash = "c3e932dec764397929282ec2026453bcb8667456f8c5e09117803967e0ec17f1";
+    const onLandedMock = vi.fn();
+
+    for (const reason of ["timeout", "submission-unknown"] as const) {
+      const controller = new OwnerCallController({
+        build: vi.fn(async () => MOCK_PREPARED),
+        sign: vi.fn(async () => ({ kind: "signed" as const, signedXdr: "SIGNED" })),
+        submit: vi.fn(async (): Promise<OwnerCallSubmitResult> => ({
+          kind: "failed",
+          stage: "submit",
+          reason,
+          hash: txHash,
+          message: "Confirmation timed out. Check this hash before retrying.",
+        })),
+        onLanded: onLandedMock,
+      });
+
+      await controller.simulate(MOCK_SESSION, {
+        kind: "repay_and_close",
+        loanId: "2",
+        maxAmount: "1002500",
+      });
+      const res = await controller.approveAndSubmit();
+
+      expect(res.phase).toBe("failed");
+      if (res.phase === "failed") {
+        expect(res.uncertain).toBe(true);
+        expect(res.hash).toBe(txHash);
+        expect(res.reason).toBe(reason);
+      }
+    }
+
+    expect(onLandedMock).not.toHaveBeenCalled();
+  });
+
+  it("supports cancel before submit and discards late simulation results", async () => {
+    const deferred: { resolve?: (res: OwnerCallBuildResult) => void } = {};
+
+    const controller = new OwnerCallController({
+      build: () =>
+        new Promise<OwnerCallBuildResult>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+      sign: vi.fn(),
+      submit: vi.fn(),
+    });
+
+    const pending = controller.simulate(MOCK_SESSION, {
+      kind: "add_collateral",
+      loanId: "2",
+      amount: "50000",
+    });
+
+    expect(controller.getState().phase).toBe("building");
+    expect(controller.cancel()).toBe(true);
+    expect(controller.getState().phase).toBe("idle");
+
+    deferred.resolve?.(MOCK_PREPARED);
+    await pending;
+    expect(controller.getState().phase).toBe("idle");
+  });
+
+  it("resolves live v0.3 loan IDs without falling back to fixture loan 1", () => {
+    expect(resolveKnownV03LoanId(V03_OPEN_LOANS.alice.owner)).toBe("2");
+    expect(resolveKnownV03LoanId(V03_OPEN_LOANS.bob.owner)).toBe("3");
+    expect(resolveKnownV03LoanId(V03_FOUNDER.owner)).toBeNull();
+    expect(resolveKnownV03LoanId(null)).toBeNull();
+  });
+
+  it("formats XLM stroop estimates and normalizes decimal display amounts", () => {
+    expect(formatStroopsXlm(42_180n)).toBe("0.004218 XLM");
+    expect(formatStroopsXlm(10_000_000n)).toBe("1 XLM");
+    expect(normalizeDecimalInput("$1,000,000.50")).toBe("1000000.50");
+  });
+});

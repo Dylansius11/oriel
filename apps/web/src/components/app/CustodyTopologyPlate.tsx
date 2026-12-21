@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { shortenAddress } from "../../lib/format";
-import { Art } from "../ui/Art";
+import { RegistrationFrame, WaxSeal } from "../engraving";
+import { Button } from "../ui/Button";
 
 export interface CustodyTopologyPlateProps {
   manifest: ArtManifest;
@@ -19,15 +20,11 @@ export interface CustodyTopologyPlateProps {
 }
 
 /**
- * Simple, Unmistakable Visual Custody Card ("Where Your Shares Live"):
- * Shows in two seconds why Oriel is different:
- * - Your Own Vault holds 100% of your fund shares (highlighted in gold/ink, locked in place).
- * - The Lending Pool holds 0 ORSH (only sent you USDC cash).
- * Includes an interactive "Try Moving Locked Shares Out" test that bounces back visually
- * and proves on-chain protection (#100) right in front of the user.
+ * Engraved Custody Ledger ("Account vs Pool"):
+ * Shows self-custody directly by numbers and hairlines (zero icon-in-circle badges,
+ * zero pill clutter). Clicking Move out while a lien is open triggers LienActive #100.
  */
 export function CustodyTopologyPlate({
-  manifest,
   orielAddress,
   pledgedDisplay,
   principalDisplay,
@@ -51,127 +48,103 @@ export function CustodyTopologyPlate({
   };
 
   return (
-    <section
-      aria-label="Where your shares live"
-      className="flex flex-col justify-between rounded-[18px] border border-hairline bg-vellum p-6 space-y-5"
+    <RegistrationFrame
+      surface="vellum"
+      className="flex flex-col justify-between gap-5"
+      aria-label="Collateral custody"
     >
-      {/* Clear Human Header with Antique Key vignette */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="font-display text-[26px] leading-tight text-ink">
-            Where your shares live
+      <div className="flex items-baseline justify-between gap-3">
+        <div>
+          <span className="font-mono-label text-muted">CUSTODY</span>
+          <h2 className="mt-1 font-display text-[24px] leading-tight text-ink">
+            Shares stay in your account
           </h2>
-          <p className="text-[14px] text-ink-2 leading-relaxed">
-            Your shares stay inside your own smart vault. They are never pooled with anyone else.
-          </p>
         </div>
-
-        <div className="relative size-14 shrink-0 rounded-full border border-hairline bg-paper p-2 flex items-center justify-center">
-          <div className="relative size-10">
-            <Art id="A10" manifest={manifest} fill priority sizes="44px" />
-          </div>
-        </div>
+        <span className="font-mono text-[11px] text-muted tabular-nums">
+          {shortenAddress(orielAddress, 6, 4)}
+        </span>
       </div>
 
-      {/* Crystal-clear 2-Chamber Comparison */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {/* Chamber A: YOUR VAULT (Highlighted!) */}
+      {/* Hairline-divided 2-column comparison (no nested rounded bubbles) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
         <div
           key={recoilKey}
           className={cn(
-            "relative rounded-[14px] border-2 p-4 space-y-3 transition-colors",
+            "p-4 space-y-2.5 transition-colors duration-[var(--d-fast)]",
             hasOpenLoan && ltvPercent >= 90
-              ? "border-danger bg-danger-fill/30"
+              ? "bg-danger-fill/35"
               : hasOpenLoan
-                ? "border-gilt-400 bg-gilt-50/35"
-                : "border-ok/50 bg-ok-fill/35",
+                ? "bg-paper"
+                : "bg-ok-fill/25",
             recoilKey > 0 && "animate-lock-recoil",
           )}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-ink">Your Own Vault</span>
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink">
+              Your Oriel account
+            </span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold",
+                "font-mono text-[10.5px] font-medium uppercase tracking-[0.06em]",
                 hasOpenLoan
                   ? ltvPercent >= 90
-                    ? "bg-danger text-bone"
-                    : "bg-ink text-bone"
-                  : "bg-ok text-bone",
+                    ? "text-danger"
+                    : "text-gilt-600"
+                  : "text-ok",
               )}
             >
-              {hasOpenLoan ? "Locked" : "Unlocked"}
+              {hasOpenLoan ? "Lien active" : "Unlocked"}
             </span>
           </div>
 
-          <div>
-            <div className="font-display-num text-[32px] leading-none text-ink">
-              {pledgedDisplay}
-            </div>
-            <span className="mt-1 block text-[13px] font-medium text-ink-2">
-              {isForeclosed ? "ORSH leftover & free" : "ORSH fund shares"}
-            </span>
+          <div className="font-display-num text-[32px] leading-none text-ink">
+            {pledgedDisplay}
           </div>
-
-          <p className="text-[12.5px] text-muted font-mono truncate">
-            {shortenAddress(orielAddress, 6, 5)}
-          </p>
+          <span className="block font-mono text-[11px] text-muted">
+            {isForeclosed ? "ORSH residual" : "ORSH pledged"}
+          </span>
         </div>
 
-        {/* Chamber B: LENDING POOL (Quiet contrast showing 0 ORSH!) */}
-        <div className="rounded-[14px] border border-hairline bg-paper p-4 space-y-3 flex flex-col justify-between">
+        <div className="p-4 space-y-2.5 bg-vellum">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-ink-2">Lending Pool</span>
-            <span className="inline-flex items-center rounded-full bg-ok-fill px-2.5 py-0.5 text-[11.5px] font-semibold text-ok">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted">
+              Lending pool
+            </span>
+            <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-ok">
               0 shares held
             </span>
           </div>
 
-          <div>
-            <div className="font-display-num text-[32px] leading-none text-muted">
-              0
-            </div>
-            <span className="mt-1 block text-[13px] text-ink-2">
-              ORSH inside the pool
-            </span>
+          <div className="font-display-num text-[32px] leading-none text-muted">
+            0
           </div>
-
-          <p className="text-[12.5px] text-ink-2">
-            Pool lent you <strong className="text-ink">{principalDisplay} USDC</strong> using a
-            safety lock only.
-          </p>
+          <span className="block font-mono text-[11px] text-muted tabular-nums">
+            Lent {principalDisplay} USDC
+          </span>
         </div>
       </div>
 
-      {/* Live Feedback Banner after clicking Test Move Out */}
       {blockedVisible && hasOpenLoan && (
-        <div className="rounded-[12px] border border-danger/30 bg-danger-fill/75 px-4 py-3 text-[13.5px] text-ink animate-receipt-print">
-          <strong className="text-danger">Transfer blocked!</strong> Smart rule{" "}
-          <code className="font-mono text-[12px]">#100</code> stopped moving shares while your loan
-          is open. All 1,200,000 ORSH stayed safe in your vault.
+        <div className="border border-oxblood/40 bg-danger-fill/55 px-3.5 py-2.5 flex items-center justify-between gap-3 animate-receipt-print">
+          <WaxSeal label="Refused" code="LienActive #100" tone="oxblood" size="sm" />
+          <span className="font-mono text-[11px] text-ink tabular-nums">
+            {pledgedDisplay} ORSH intact
+          </span>
         </div>
       )}
 
-      {/* One Clear Interactive Button */}
-      <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-[13px] text-muted">
-          {hasOpenLoan
-            ? "Want to see the safety lock work?"
-            : "Your loan is settled. Shares are free to withdraw."}
+      <div className="flex items-center justify-between gap-3 pt-1 border-t border-hairline">
+        <span className="font-mono text-[11px] text-muted">
+          {hasOpenLoan ? "Transfers blocked while lien is active" : "Lien cleared"}
         </span>
-        <button
-          type="button"
+        <Button
+          variant={hasOpenLoan ? "secondary" : "primary"}
+          size="sm"
           onClick={handleAction}
-          className={cn(
-            "inline-flex h-10 items-center justify-center rounded-full px-4 text-[13.5px] font-semibold transition-all cursor-pointer active:scale-[0.98]",
-            hasOpenLoan
-              ? "border border-danger/40 bg-danger-fill/60 text-danger hover:bg-danger hover:text-bone"
-              : "bg-ok text-bone hover:opacity-90",
-          )}
         >
-          {hasOpenLoan ? "Try moving locked shares out" : "Withdraw leftover shares"}
-        </button>
+          {hasOpenLoan ? "Try move out" : "Withdraw shares"}
+        </Button>
       </div>
-    </section>
+    </RegistrationFrame>
   );
 }

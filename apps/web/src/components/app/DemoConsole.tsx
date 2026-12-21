@@ -12,6 +12,7 @@ import {
   useOrielPosition,
   useOrielScenario,
 } from "../../lib/data/hooks";
+import { V03_OPEN_LOANS, V03_RECEIPTS } from "../../lib/data/v03-proofs";
 import { txExplorerUrl } from "../../lib/explorer";
 import { formatBps, formatNav, formatUsdc, shortenAddress } from "../../lib/format";
 import { RegistrationFrame, SerialStamp, WaxSeal } from "../engraving";
@@ -185,11 +186,11 @@ export function DemoConsole() {
     try {
       if (isLive) {
         const client = createDemoClient({ operatorToken: operatorToken || undefined });
-        const res = await client.foreclose({ loanId: "1" });
+        const res = await client.foreclose({ loanId: V03_OPEN_LOANS.bob.loanId });
         if (res.kind === "success") {
           setForecloseOutcome(res);
           push({
-            title: "Live atomic foreclosure settled",
+            title: `Live foreclosure settled (Loan #${V03_OPEN_LOANS.bob.loanId})`,
             description: `Bad debt ${res.badDebt}; ${res.sharesReturned} ORSH returned.`,
             serial: `LEDGER ${res.ledger}`,
             href: txExplorerUrl(res.hash),
@@ -208,22 +209,25 @@ export function DemoConsole() {
           });
         }
       } else {
+        const b09 = V03_RECEIPTS.beats.find((b) => b.beatId === "B09");
         setActiveBeat("B09");
         setForecloseOutcome({
           kind: "success",
-          hash: "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
-          ledger: 6316900,
-          sharesSold: "1,159,822.55",
-          repaid: "1,012,525.09",
+          hash: b09?.txHash ?? "3508016194ec37b24138d544f24975d918ae1e86d9f5a1382b2bd3f17813f736",
+          ledger: b09?.ledger ?? 6349333,
+          sharesSold: "1,159,822.52",
+          repaid: "1,012,525.06",
           fee: "10,025.00",
           badDebt: "0",
-          sharesReturned: "40,177.45",
+          sharesReturned: "40,177.48",
         });
         push({
-          title: "Atomic foreclosure settled (Beat B09)",
-          description: "0 bad debt. 40,177.45 ORSH returned to Alice's Oriel account.",
-          serial: "NO. B09 . LEDGER 6316900",
-          href: txExplorerUrl("62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d"),
+          title: "Atomic foreclosure settled (v0.3 Beat B09)",
+          description: "0 bad debt. 40,177.48 ORSH returned to owner account.",
+          serial: `NO. B09 . LEDGER ${b09?.ledger ?? 6349333}`,
+          href: txExplorerUrl(
+            b09?.txHash ?? "3508016194ec37b24138d544f24975d918ae1e86d9f5a1382b2bd3f17813f736",
+          ),
           tone: "ok",
         });
       }
@@ -552,8 +556,22 @@ export function DemoConsole() {
                           </tr>
                         </thead>
                         <tbody>
+                          <tr className="border-b border-hairline">
+                            <td className="px-3 py-3 text-ink font-medium">
+                              #{V03_OPEN_LOANS.bob.loanId} Bob (v0.3)
+                            </td>
+                            <td className="px-3 py-3 text-ink">
+                              {isLive ? "Live" : "75.2%"}
+                            </td>
+                            <td className="px-3 py-3 text-ink-2">450,000 USDC</td>
+                            <td className="px-3 py-3">
+                              <span className="uppercase font-medium text-gilt-600">
+                                {isLive ? "Live target" : "600k ORSH"}
+                              </span>
+                            </td>
+                          </tr>
                           <tr className="border-b border-hairline last:border-b-0">
-                            <td className="px-3 py-3 text-ink font-medium">#1 Alice</td>
+                            <td className="px-3 py-3 text-muted font-medium">#1 Alice (replay)</td>
                             <td className="px-3 py-3 text-ink">
                               {position?.ltvBps ? formatBps(position.ltvBps) : "0.00%"}
                             </td>
@@ -582,12 +600,14 @@ export function DemoConsole() {
                       variant="danger"
                       size="md"
                       loading={forecloseBusy}
-                      disabled={!isForeclosable}
+                      disabled={!isLive && !isForeclosable}
                       disabledReason="NotForeclosable: loan LTV must be at or above 90.00%."
                       onClick={() => void handleForeclose()}
                       className="w-full"
                     >
-                      Foreclose Loan #1 (3% discount)
+                      {isLive
+                        ? `Foreclose Loan #${V03_OPEN_LOANS.bob.loanId} (Bob · 3% discount)`
+                        : "Foreclose fixture replay (3% discount)"}
                     </Button>
 
                     {!isForeclosable && (

@@ -14,7 +14,10 @@ import {
   useOrielPool,
   useOrielPosition,
   useOrielScenario,
+  useOwnerCallAction,
 } from "../../lib/data/hooks";
+import type { OwnerCallState } from "../../lib/data/owner-call-machine";
+import { V03_FOUNDER, V03_MANIFEST } from "../../lib/data/v03-proofs";
 import { useWallet } from "../../lib/data/wallet-context";
 import { contractExplorerUrl, txExplorerUrl } from "../../lib/explorer";
 import {
@@ -28,6 +31,7 @@ import {
   parseUnits,
   shortenAddress,
 } from "../../lib/format";
+import { RegistrationFrame, WaxSeal } from "../engraving";
 import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, CopyIcon } from "../ui/Icons";
@@ -36,65 +40,74 @@ import { useToast } from "../ui/Toast";
 import { AstrolabeDial } from "./AstrolabeDial";
 import { CustodyTopologyPlate } from "./CustodyTopologyPlate";
 import { NavVernierScrubber } from "./NavVernierScrubber";
+import {
+  buildPreviewOwnerCallState,
+  type OwnerCallPreviewMode,
+  OwnerCallSheet,
+} from "./OwnerCallSheet";
 
 type VaultTab = "activity" | "safety" | "autopilot";
+type ActionPanelMode = "repay" | "collateral";
 
 interface ActivityItem {
   beatId: FixtureBeatId;
   title: string;
-  subtitle: string;
   value: string;
   outcome: "success" | "blocked";
   txHash: string;
   ledger: number | null;
 }
 
-const HUMAN_ACTIVITY: ReadonlyArray<ActivityItem> = [
+const LEDGER_ACTIVITY: ReadonlyArray<ActivityItem> = [
   {
     beatId: "B04",
-    title: "Borrowed $1,000,000 USDC in 1 signature",
-    subtitle: "Your 1,200,000 ORSH stayed inside your own vault",
-    value: "+$1,000,000 USDC",
+    title: "Loan #1 opened · 1,200,000 ORSH pledged in place",
+    value: "+1,000,000 USDC",
     outcome: "success",
     txHash: "d2734c8842056a61508b8aa0ab6b042beca0d417be53413d30e6a27cf4073811",
     ledger: 6316889,
   },
   {
     beatId: "B05",
-    title: "Blocked moving locked shares out",
-    subtitle: "Smart lock #100 stopped a 100,000 ORSH transfer automatically",
-    value: "Blocked (#100)",
+    title: "Outbound 100,000 ORSH transfer refused",
+    value: "LienActive #100",
     outcome: "blocked",
     txHash: "2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c",
     ledger: 6316891,
   },
   {
     beatId: "B03",
-    title: "Blocked fake lookalike fund token",
-    subtitle: "Issuer check #300 caught an unverified token before signing",
-    value: "Blocked (#300)",
+    title: "Unregistered lookalike ORSH token refused",
+    value: "UnknownIssuer #300",
     outcome: "blocked",
     txHash: "",
     ledger: null,
   },
   {
     beatId: "B06",
-    title: "Share price dipped to $0.9550",
-    subtitle: "Loan entered the 87% warning zone safely within the 5% price guard",
-    value: "87.5% used",
+    title: "NAV marked to $0.9550 · warning zone",
+    value: "87.47% LTV",
     outcome: "success",
     txHash: "d91b607fc046adc5b2079cd2f60659873ed854306f61127278f60b25c58e0413",
     ledger: 6316893,
   },
   {
     beatId: "B09",
-    title: "Automatic payoff settled with $0 bad debt",
-    subtitle: "Only needed shares sold; 40,177.45 leftover ORSH returned to you",
-    value: "+40,177 ORSH kept",
+    title: "Atomic foreclosure settled · $0 bad debt",
+    value: "40,177.45 ORSH kept",
     outcome: "success",
     txHash: "62104b05aaedd8fb9a4ea10c3bee188b74d66455598af30eff5fa2f169bf732d",
     ledger: 6316900,
   },
+];
+
+const PREVIEW_MODES: ReadonlyArray<OwnerCallPreviewMode> = [
+  "ready",
+  "refused",
+  "signing",
+  "submitting",
+  "landed",
+  "timeout",
 ];
 
 export interface VaultScreenProps {
@@ -102,23 +115,26 @@ export interface VaultScreenProps {
 }
 
 /**
- * High-Clarity Vault Home (/app):
- * Designed so anyone (even a 12-year-old) understands their money in two seconds,
- * while carrying the rich Renaissance contrast of the landing page:
- * - Row 1: Dominant Dark Basalt Treasury Card (with plate-vault A17 glow & warm gold CTA)
- *          paired with a Crisp White Loan Safety & Quick Repay Card.
- * - Row 2: Two side-by-side interactive visual cards ("Where your shares live" + "What if price drops?").
- * - Row 3: Clean plain-English Recent Activity / Security Tests / Auto-Protect card.
+ * Engraved Vault Instrument (/app):
+ * - In testnet mode: Repay, Repay and close, Move out (TransferAsset / WithdrawFree),
+ *   Add collateral, and Release collateral run through useOwnerCallAction() + OwnerCallSheet.
+ * - In fixture mode: preserves Demo data replay and opens the calm LienActive #100 certificate
+ *   when testing a locked move out.
  */
 export function VaultScreen({ manifest }: VaultScreenProps) {
   const devState = useClientQueryParam("state");
   const tabParam = useClientQueryParam("tab");
+  const sheetParam = useClientQueryParam("sheet");
   const fixtureManifest = useOrielManifest();
   const fixtureScenario = useOrielScenario();
 
-  const { session, openModal, connectFixtureDemo } = useWallet();
-  const { activeBeat, setActiveBeat, openConsole } = useAppSession();
+  const { mode, activeBeat, setActiveBeat, openConsole } = useAppSession();
+  const { session, isFixtureSession, derivedOrielAddress, openModal, connectFixtureDemo } =
+    useWallet();
+  const ownerCall = useOwnerCallAction();
   const { push } = useToast();
+
+  const isLiveMode = mode === "testnet";
 
   const effectiveBeat: FixtureBeatId =
     devState === "at-risk"
@@ -137,11 +153,15 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const { data: pool } = useOrielPool(effectiveBeat);
 
   const [tab, setTab] = useState<VaultTab>("activity");
+  const [actionPanel, setActionPanel] = useState<ActionPanelMode>("repay");
   const [repayAmount, setRepayAmount] = useState("250000");
+  const [collateralDelta, setCollateralDelta] = useState("50000");
   const [scrubState, setScrubState] = useState<{ beat: FixtureBeatId; nav: number } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [lookalikeBlocked, setLookalikeBlocked] = useState(false);
+  const [demoRefusalSheet, setDemoRefusalSheet] = useState<OwnerCallState | null>(null);
+  const [previewDismissed, setPreviewDismissed] = useState(false);
 
   const scrubNav = scrubState?.beat === effectiveBeat ? scrubState.nav : null;
 
@@ -157,13 +177,15 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
     devState === "foreclosed" ||
     position?.closeReason === "Foreclosed" ||
     position?.closeReason === "ForeclosedBadDebt" ||
-    effectiveBeat === "B09" ||
-    effectiveBeat === "B10";
+    (!isLiveMode && (effectiveBeat === "B09" || effectiveBeat === "B10"));
   const isEmpty = devState === "empty" || (!position && !isForeclosed);
   const hasOpenLoan = Boolean(position && position.closeReason === null && !isEmpty && !isForeclosed);
+  const activeLoanId = position?.id ?? null;
 
   const sharesRaw = isEmpty
-    ? 12_000_000_000_000n
+    ? isLiveMode && session?.owner === V03_FOUNDER.owner
+      ? V03_FOUNDER.orshBalance
+      : 12_000_000_000_000n
     : isForeclosed
       ? 401_774_500_000n
       : (position?.pledgedShares ?? 12_000_000_000_000n);
@@ -178,7 +200,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
 
   const collateralUsd = (sharesRaw * displayNavRaw) / 10_000_000n;
   const debtRaw = hasOpenLoan ? (position?.debt ?? 10_025_000_000_000n) : 0n;
-  const principalRaw = hasOpenLoan ? 10_000_000_000_000n : 0n;
+  const principalRaw = hasOpenLoan ? (isLiveMode ? debtRaw : 10_000_000_000_000n) : 0n;
   const maxLineUsd = (collateralUsd * 8500n) / 10_000n;
   const headroomUsd = maxLineUsd > debtRaw ? maxLineUsd - debtRaw : 0n;
 
@@ -206,7 +228,6 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const liqNavDisplay = hasOpenLoan ? `$${formatNav(liqNavRaw)}` : "None";
   const borrowAprText = formatBps(pool?.aprBps ?? 500);
 
-  // Live Repay simulation
   const repayParsed = useMemo(() => {
     const raw = parseUnits(repayAmount, 7) ?? 0n;
     return raw > debtRaw ? debtRaw : raw;
@@ -218,63 +239,65 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const projectedLtvNum = hasOpenLoan && repayParsed > 0n ? projectedLtvBps / 100 : null;
   const releasesLien = hasOpenLoan && projectedDebt === 0n && repayParsed > 0n;
 
-  let statusLabel = "Safe & Active";
+  const collateralDeltaParsed = useMemo(() => parseUnits(collateralDelta, 7) ?? 0n, [collateralDelta]);
+
+  let statusLabel = "Healthy";
   let statusTone: "ok" | "ochre" | "oxblood" | "ink" = "ok";
   if (isEmpty) {
-    statusLabel = "Ready to Borrow";
+    statusLabel = "Unpledged";
     statusTone = "ink";
   } else if (isForeclosed) {
-    statusLabel = "Paid Off & Unlocked";
+    statusLabel = "Settled";
     statusTone = "ok";
   } else if (ltvNum >= 90) {
-    statusLabel = "Auto-Payoff Ready";
+    statusLabel = "Foreclosable";
     statusTone = "oxblood";
   } else if (ltvNum >= 87) {
-    statusLabel = "Warning: Close to Limit";
+    statusLabel = "Warning";
     statusTone = "ochre";
   }
 
-  const orielAddress = account?.address ?? fixtureScenario.account;
-  const fundIssuerShort = shortenAddress(fixtureManifest.assets.fundShare.issuer, 6, 4);
+  const orielAddress =
+    derivedOrielAddress ??
+    account?.address ??
+    (isLiveMode ? V03_FOUNDER.account : fixtureScenario.account);
+  const fundIssuerShort = shortenAddress(
+    isLiveMode
+      ? V03_MANIFEST.assets.fundShare.issuer
+      : fixtureManifest.assets.fundShare.issuer,
+    6,
+    4,
+  );
 
-  // Disconnected Gate
   if (isDisconnected || !showConnectedDemo) {
     return (
-      <section className="rounded-[20px] overflow-hidden border border-hairline bg-basalt text-bone grid grid-cols-1 lg:grid-cols-12 shadow-[var(--shadow-basalt)]">
-        <div className="lg:col-span-6 relative min-h-[280px] lg:min-h-[480px] overflow-hidden">
+      <RegistrationFrame
+        surface="basalt"
+        tickTone="gilt"
+        padded={false}
+        data-surface="basalt"
+        className="overflow-hidden bg-basalt grid grid-cols-1 lg:grid-cols-12"
+      >
+        <div className="lg:col-span-6 relative min-h-[260px] lg:min-h-[440px] overflow-hidden">
           <Art id="A17" manifest={manifest} fill priority sizes="(min-width: 1024px) 50vw, 100vw" />
-          <div className="absolute inset-0 bg-gradient-to-t from-basalt via-basalt/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-basalt via-basalt/45 to-transparent" />
         </div>
-        <div className="lg:col-span-6 p-8 sm:p-12 flex flex-col justify-center space-y-6">
-          <span className="inline-flex w-fit items-center rounded-full bg-gilt-400/20 px-3.5 py-1 text-[12.5px] font-medium text-gilt-200">
-            Self-Custody Credit Vault
-          </span>
-          <h1 className="font-display text-[clamp(36px,4vw,54px)] leading-[1.03] text-bone">
-            Connect your wallet to open your vault.
+        <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center space-y-5">
+          <span className="font-mono-label text-gilt-200">SELF-CUSTODY VAULT</span>
+          <h1 className="font-display text-[clamp(34px,3.6vw,48px)] leading-[1.02] text-bone">
+            Connect wallet to open your account.
           </h1>
-          <p className="text-[16px] leading-relaxed text-bone/75 max-w-[46ch]">
-            Borrow USDC against your tokenized fund shares while your shares stay safely inside your
-            own smart account.
-          </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <button
-              type="button"
-              onClick={openModal}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-gilt-200 px-6 text-[14.5px] font-semibold text-ink hover:bg-gilt-50 transition-colors cursor-pointer"
-            >
-              <span>Connect Wallet</span>
-              <ArrowRightIcon size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={connectFixtureDemo}
-              className="inline-flex h-12 items-center rounded-full border border-bone/25 px-6 text-[14.5px] font-medium text-bone hover:bg-bone/10 transition-colors cursor-pointer"
-            >
-              Try Demo Vault
-            </button>
+            <Button variant="inverted" size="md" onClick={openModal}>
+              Connect wallet
+              <ArrowRightIcon size={14} />
+            </Button>
+            <Button variant="inverted-secondary" size="md" onClick={connectFixtureDemo}>
+              Demo session
+            </Button>
           </div>
         </div>
-      </section>
+      </RegistrationFrame>
     );
   }
 
@@ -283,7 +306,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
       await navigator.clipboard.writeText(orielAddress);
       setCopiedAddr(true);
       push({
-        title: "Vault address copied",
+        title: "Account address copied",
         description: shortenAddress(orielAddress, 8, 6),
         tone: "info",
       });
@@ -293,341 +316,495 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
     }
   };
 
-  const runSimulatedRepay = () => {
+  const ensureLiveWallet = (): boolean => {
+    if (!session || isFixtureSession) {
+      openModal();
+      return false;
+    }
+    return true;
+  };
+
+  const handleRepayAction = () => {
+    if (isLiveMode) {
+      if (!ensureLiveWallet() || !activeLoanId) return;
+      if (releasesLien) {
+        void ownerCall.simulate({
+          kind: "repay_and_close",
+          loanId: activeLoanId,
+          maxAmount: repayAmount,
+        });
+      } else {
+        void ownerCall.simulate({
+          kind: "repay",
+          loanId: activeLoanId,
+          amount: repayAmount,
+        });
+      }
+      return;
+    }
+
     setActionBusy(true);
     window.setTimeout(() => {
       setActionBusy(false);
       push({
         title: `Repayment simulated: ${formatUsdc(repayParsed, 0)}`,
         description: releasesLien
-          ? "Full payoff unlocks all 1,200,000 ORSH immediately."
-          : `Loan usage drops from ${ltvNum.toFixed(1)}% down to ${(projectedLtvBps / 100).toFixed(1)}%.`,
+          ? "Full payoff releases the lien on all 1,200,000 ORSH."
+          : `LTV moves from ${ltvNum.toFixed(1)}% to ${(projectedLtvBps / 100).toFixed(1)}%.`,
         tone: "ok",
       });
-    }, 480);
+    }, 360);
   };
 
-  const triggerLienRefusal = () => {
+  const handleAddCollateral = () => {
+    if (isLiveMode) {
+      if (!ensureLiveWallet() || !activeLoanId) return;
+      void ownerCall.simulate({
+        kind: "add_collateral",
+        loanId: activeLoanId,
+        amount: collateralDelta,
+      });
+      return;
+    }
     push({
-      title: "Transfer blocked by smart lock (#100)",
-      description:
-        "Your vault stopped moving 100,000 locked ORSH while Loan #1 is still open.",
-      serial: "LEDGER 6316891",
-      href: txExplorerUrl("2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c"),
-      hrefLabel: "Verify on Stellar Expert",
-      tone: "danger",
+      title: `Add collateral simulated: ${collateralDelta} ORSH`,
+      description: "Demo data preview. Connect a wallet on testnet to pledge additional shares.",
+      tone: "info",
+    });
+  };
+
+  const handleReleaseCollateral = () => {
+    if (isLiveMode) {
+      if (!ensureLiveWallet() || !activeLoanId) return;
+      void ownerCall.simulate({
+        kind: "release_collateral",
+        loanId: activeLoanId,
+        amount: collateralDelta,
+      });
+      return;
+    }
+    push({
+      title: `Release collateral simulated: ${collateralDelta} ORSH`,
+      description: "Unpledged shares stay inside your Oriel account.",
+      tone: "info",
+    });
+  };
+
+  const handleTestLienRefusal = () => {
+    if (isLiveMode) {
+      if (!ensureLiveWallet() || !session) return;
+      // Simulates transferring pledged ORSH out via TransferAsset -> triggers real LienActive #100
+      void ownerCall.simulate({
+        kind: "transfer_asset",
+        asset: V03_MANIFEST.assets.fundShare.contractId,
+        to: session.owner,
+        amount: "100000",
+      });
+      return;
+    }
+
+    // Fixture mode: render the calm LienActive #100 refusal proof certificate (not an error toast)
+    setDemoRefusalSheet(buildPreviewOwnerCallState("refused"));
+  };
+
+  const handleMoveOutFree = () => {
+    if (isLiveMode) {
+      if (!ensureLiveWallet()) return;
+      const freeStr = formatUnits(sharesRaw, {
+        decimals: 7,
+        maxFractionDigits: 7,
+      }).replaceAll(",", "");
+      // Unpledged shares move back to immutable owner via buildWithdrawFree
+      void ownerCall.simulate({
+        kind: "withdraw_free",
+        asset: V03_MANIFEST.assets.fundShare.contractId,
+        amount: freeStr,
+      });
+      return;
+    }
+
+    setActiveBeat("B10");
+    push({
+      title: "Residual shares withdrawn",
+      description: "40,177.45 ORSH transferred out at ledger 6316902.",
+      href: txExplorerUrl("0b17e0856e106e8de6cd5c3a002d15a3ffb81051002562e03146259b39e0f492"),
+      tone: "ok",
     });
   };
 
   const triggerIssuerRefusal = () => {
     setLookalikeBlocked(true);
     push({
-      title: "Fake lookalike token blocked (#300)",
-      description:
-        "Unverified ORSH from another issuer was rejected automatically before signing.",
+      title: "Unregistered issuer refused (#300)",
+      description: "Lookalike ORSH failed issuer verification before signing.",
       tone: "danger",
     });
   };
 
-  const runSimulatedMoveOut = () => {
-    setActiveBeat("B10");
-    push({
-      title: "Leftover shares returned to your wallet",
-      description: "40,177.45 ORSH withdrawn cleanly at ledger 6316902.",
-      href: txExplorerUrl("0b17e0856e106e8de6cd5c3a002d15a3ffb81051002562e03146259b39e0f492"),
-      tone: "ok",
-    });
-  };
+  const previewSheetState =
+    !previewDismissed &&
+    sheetParam &&
+    PREVIEW_MODES.includes(sheetParam as OwnerCallPreviewMode)
+      ? buildPreviewOwnerCallState(sheetParam as OwnerCallPreviewMode)
+      : null;
+
+  const activeSheetState =
+    ownerCall.state.phase !== "idle"
+      ? ownerCall.state
+      : demoRefusalSheet ?? previewSheetState;
 
   return (
-    <div className="space-y-6">
-      {/* HIGH-CONTRAST ALERT BANNER ONLY WHEN WARNING OR AUTO-PAYOFF READY */}
+    <div className="space-y-5">
+      {/* Threshold Alert Strip */}
       {hasOpenLoan && ltvNum >= 87 && (
         <div
           className={cn(
-            "flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[16px] px-5 py-4",
+            "flex flex-col sm:flex-row sm:items-center justify-between gap-4 border px-5 py-3.5",
             ltvNum >= 90
-              ? "bg-oxblood text-bone"
-              : "bg-ochre text-ochre-ink border border-ochre-text/30",
+              ? "border-oxblood bg-oxblood text-bone"
+              : "border-ochre-text/40 bg-ochre text-ochre-ink",
           )}
         >
-          <div className="space-y-0.5">
-            <p className="text-[15px] font-semibold">
-              {ltvNum >= 90
-                ? `Price hit ${navDisplay}: loan passed the 90% limit (${ltvNum.toFixed(1)}%)`
-                : `Heads up: share price dipped to ${navDisplay} (${ltvNum.toFixed(1)}% used)`}
-            </p>
-            <p className={cn("text-[13.5px]", ltvNum >= 90 ? "text-bone/85" : "text-ochre-ink/85")}>
-              {ltvNum >= 90
-                ? "Automatic payoff can now settle your debt in 1 transaction with $0 bad debt and return leftover shares."
-                : "Repay some USDC below or add a safety buffer to move away from the 90% limit."}
-            </p>
-          </div>
+          <p className="font-mono text-[12px] tabular-nums">
+            {ltvNum >= 90
+              ? `NAV ${navDisplay} · ${ltvNum.toFixed(1)}% LTV crossed 90% foreclosure threshold.`
+              : `NAV ${navDisplay} · ${ltvNum.toFixed(1)}% LTV entered 87% warning threshold.`}
+          </p>
           <Button
             variant={ltvNum >= 90 ? "inverted" : "primary"}
             size="sm"
             onClick={() => openConsole(ltvNum >= 90 ? "keeper" : "issuer")}
           >
-            {ltvNum >= 90 ? "Run Auto-Payoff" : "Adjust Price"}
+            {ltvNum >= 90 ? "Open keeper" : "Open issuer"}
           </Button>
         </div>
       )}
 
-      {/* ROW 1: DOMINANT BASALT TREASURY CARD (LEFT 7 COLS) + LOAN SAFETY & REPAY CARD (RIGHT 5 COLS) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-        {/* LEFT: DARK BASALT TREASURY CARD (Connects the Landing Page's rich visual depth into the app!) */}
-        <section
-          aria-label="Your vault summary"
+      {/* ROW 1: BASALT POSITION PLATE (7 COLS) + LOAN HEALTH & ACTIONS PLATE (5 COLS) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <RegistrationFrame
+          surface="basalt"
+          tickTone="gilt"
           data-surface="basalt"
-          className="xl:col-span-7 relative overflow-hidden rounded-[20px] bg-basalt text-bone p-6 sm:p-8 flex flex-col justify-between gap-7 shadow-[var(--shadow-basalt)]"
+          aria-label="Position summary"
+          className="xl:col-span-7 relative overflow-hidden bg-basalt flex flex-col justify-between gap-7"
         >
-          {/* Atmospheric plate-vault oil backdrop gently glowing on the right */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.22]"
+            className="pointer-events-none absolute inset-0 opacity-[0.13]"
             style={{
               maskImage:
-                "radial-gradient(ellipse 75% 85% at 88% 35%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.4) 55%, transparent 100%)",
+                "radial-gradient(ellipse 70% 80% at 90% 30%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.3) 55%, transparent 100%)",
               WebkitMaskImage:
-                "radial-gradient(ellipse 75% 85% at 88% 35%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.4) 55%, transparent 100%)",
+                "radial-gradient(ellipse 70% 80% at 90% 30%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.3) 55%, transparent 100%)",
             }}
           >
             <Art id="A17" manifest={manifest} fill priority sizes="(min-width: 1280px) 55vw, 100vw" />
           </div>
 
-          {/* Top Bar inside Dark Hero Card: Status Pill + Copyable Vault Address */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-            <span
+            <WaxSeal
+              label={statusLabel}
+              tone={statusTone === "ok" || statusTone === "ink" ? "bone" : statusTone}
+              size="sm"
               className={cn(
-                "inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[13px] font-semibold",
-                statusTone === "oxblood"
-                  ? "bg-danger/35 text-[#fca5a5]"
-                  : statusTone === "ochre"
-                    ? "bg-gilt-400/25 text-gilt-200"
-                    : "bg-ok/35 text-[#86efac]",
+                statusTone === "ok" && "text-ok-dark [&>svg_*]:stroke-ok-dark",
+                statusTone === "ochre" && "text-gilt-200 [&>svg_*]:stroke-gilt-200",
+                statusTone === "oxblood" && "text-danger-dark [&>svg_*]:stroke-danger-dark",
               )}
-            >
-              <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-              <span>{statusLabel}</span>
-            </span>
+            />
 
-            <div className="inline-flex items-center gap-2 rounded-full bg-bone/[0.08] px-3 py-1 text-[12.5px] text-bone/80">
-              <span>Vault</span>
+            <div className="inline-flex items-center gap-2 border border-bone/15 bg-basalt-2/80 px-2.5 py-1 font-mono text-[11px] text-bone-muted tabular-nums">
+              <span>ACCT</span>
               <a
                 href={contractExplorerUrl(orielAddress)}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="font-mono text-bone hover:text-gilt-200 transition-colors"
+                className="text-bone hover:text-gilt-200 transition-colors"
               >
-                {shortenAddress(orielAddress, 6, 5)}
+                {shortenAddress(orielAddress, 6, 4)}
               </a>
               <button
                 type="button"
                 onClick={() => void copyOriel()}
-                aria-label="Copy vault address"
-                className="text-bone/70 hover:text-bone cursor-pointer"
+                aria-label="Copy account address"
+                className="text-bone-muted hover:text-bone cursor-pointer"
               >
-                {copiedAddr ? <CheckIcon size={13} className="text-[#86efac]" /> : <CopyIcon size={13} />}
+                {copiedAddr ? <CheckIcon size={12} className="text-ok-dark" /> : <CopyIcon size={12} />}
               </button>
             </div>
           </div>
 
-          {/* Dominant Readable Hero Balance (Strictly 1 H1 on Vault page!) */}
           <div className="relative z-10 space-y-2">
-            <p className="text-[15px] font-medium text-bone/75">
-              {isForeclosed
-                ? "Your remaining fund shares (unlocked)"
-                : "Your fund shares value (kept in your vault)"}
-            </p>
-            <h1 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="block font-mono-label text-bone-muted">
+              {isForeclosed ? "RESIDUAL COLLATERAL · ORSH" : "PLEDGED COLLATERAL · ORSH"}
+            </span>
+            <h1 className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
               <Odometer
                 value={collateralUsdDisplay}
                 triggerOnView={false}
-                className="font-display-num text-[clamp(44px,5vw,66px)] leading-none text-bone"
+                className="font-display-num text-[clamp(42px,4.8vw,60px)] leading-none text-bone"
               />
-              <span className="text-[16px] font-medium text-gilt-200 tabular-nums">
+              <span className="font-mono text-[14px] font-medium text-gilt-200 tabular-nums">
                 {pledgedDisplay} ORSH
               </span>
             </h1>
-            <p className="text-[14px] text-bone/65">
-              Priced at <strong className="text-bone">{navDisplay}</strong> per share . Simulated
-              fund share (Issuer {fundIssuerShort})
+            <p className="font-mono text-[11.5px] text-bone-muted tabular-nums">
+              NAV {navDisplay} · Issuer {fundIssuerShort} · Simulated share
             </p>
           </div>
 
-          {/* Clean 3-Metric Highlight Row inside Dark Card */}
           <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 border-y border-bone/12 py-4">
             <div>
-              <span className="block text-[13px] text-bone/65">You borrowed</span>
-              <span className="mt-1 block text-[22px] font-semibold text-bone tabular-nums">
-                {principalDisplay}
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                Debt
               </span>
-              <span className="block text-[12px] text-bone/55 tabular-nums">
-                {hasOpenLoan ? `Total owed $${formatUnits(debtRaw, { maxFractionDigits: 0 })}` : "Paid off . $0 owed"}
+              <span className="mt-1 block font-mono text-[20px] font-medium text-bone tabular-nums">
+                {hasOpenLoan ? `$${formatUnits(debtRaw, { maxFractionDigits: 0 })}` : "$0"}
+              </span>
+              <span className="block font-mono text-[11px] text-bone-muted tabular-nums">
+                {hasOpenLoan
+                  ? activeLoanId
+                    ? `Loan #${activeLoanId} · ${principalDisplay}`
+                    : `Principal ${principalDisplay}`
+                  : "Settled"}
               </span>
             </div>
 
             <div>
-              <span className="block text-[13px] text-bone/65">Still available</span>
-              <span className="mt-1 block text-[22px] font-semibold text-gilt-200 tabular-nums">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                Headroom
+              </span>
+              <span className="mt-1 block font-mono text-[20px] font-medium text-gilt-200 tabular-nums">
                 ${formatUnits(headroomUsd, { maxFractionDigits: 0 })}
               </span>
-              <span className="block text-[12px] text-bone/55 tabular-nums">
-                Up to 85% limit ({borrowAprText} APR)
+              <span className="block font-mono text-[11px] text-bone-muted tabular-nums">
+                85% cap · {borrowAprText} APR
               </span>
             </div>
 
             <div>
-              <span className="block text-[13px] text-bone/65">Price drop cushion</span>
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                NAV buffer
+              </span>
               <span
                 className={cn(
-                  "mt-1 block text-[22px] font-semibold tabular-nums",
+                  "mt-1 block font-mono text-[20px] font-medium tabular-nums",
                   navBufferPct === null
-                    ? "text-[#86efac]"
+                    ? "text-ok-dark"
                     : navBufferPct <= 0
-                      ? "text-[#fca5a5]"
+                      ? "text-danger-dark"
                       : navBufferPct < 4
                         ? "text-gilt-200"
-                        : "text-[#86efac]",
+                        : "text-ok-dark",
                 )}
               >
                 {navBufferPct === null
-                  ? "100% Safe"
+                  ? "No debt"
                   : navBufferPct <= 0
-                    ? "Limit hit"
+                    ? "Threshold hit"
                     : `-${navBufferPct.toFixed(1)}%`}
               </span>
-              <span className="block text-[12px] text-bone/55 tabular-nums">
-                {hasOpenLoan ? `Auto-payoff at ${liqNavDisplay}` : "No auto-payoff risk"}
+              <span className="block font-mono text-[11px] text-bone-muted tabular-nums">
+                {hasOpenLoan ? `Liquidation ${liqNavDisplay}` : "No foreclosure risk"}
               </span>
             </div>
           </div>
 
-          {/* Unmistakable Primary Action Row */}
           <div className="relative z-10 flex flex-wrap items-center gap-3">
             <Link
               href="/app/borrow"
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-gilt-200 px-6 text-[14.5px] font-semibold text-ink transition-colors hover:bg-gilt-50 active:scale-[0.98]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-[var(--r-xs)] bg-gilt-200 px-5 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-ink transition-colors duration-[var(--d-press)] hover:bg-gilt-50 active:scale-[0.98]"
             >
-              <span>{hasOpenLoan ? "Borrow More USDC" : "Borrow USDC"}</span>
-              <ArrowRightIcon size={15} />
+              <span>{hasOpenLoan ? "Borrow more" : "Borrow USDC"}</span>
+              <ArrowRightIcon size={13} />
             </Link>
 
             <a
               href="#quick-repay-box"
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-bone/25 bg-bone/[0.06] px-5 text-[14px] font-medium text-bone transition-colors hover:bg-bone/14"
+              className="inline-flex min-h-10 items-center rounded-[var(--r-xs)] border border-bone/25 px-4 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-bone transition-colors duration-[var(--d-press)] hover:border-bone hover:bg-bone/10"
             >
-              <span>Repay Loan</span>
+              Repay
             </a>
 
             <Link
               href="/app/proof"
-              className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-[13.5px] font-medium text-bone/75 hover:text-gilt-200 transition-colors"
+              className="ml-auto hidden sm:inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-bone-muted hover:text-gilt-200 transition-colors"
             >
-              <span>View 12 receipts</span>
-              <ArrowRightIcon size={13} />
+              <span>12 receipts</span>
+              <ArrowRightIcon size={12} />
             </Link>
           </div>
-        </section>
+        </RegistrationFrame>
 
-        {/* RIGHT: CRISP WHITE LOAN SAFETY & QUICK REPAY CARD */}
-        <aside
-          id="quick-repay-box"
-          className="xl:col-span-5 rounded-[20px] border border-hairline bg-vellum p-6 flex flex-col justify-between gap-5"
-        >
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-[24px] leading-tight text-ink">
-                Loan safety
-              </h2>
-              <span className="rounded-full bg-paper px-3 py-1 text-[12.5px] font-semibold text-ink-2 tabular-nums">
-                {borrowAprText} / yr
-              </span>
+        {/* RIGHT 5 COLS: LOAN HEALTH & REPAY / COLLATERAL CONTROLS */}
+        <aside id="quick-repay-box" className="xl:col-span-5 flex">
+          <RegistrationFrame
+            surface="vellum"
+            className="flex flex-1 flex-col justify-between gap-5"
+          >
+            <div className="space-y-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-[22px] leading-tight text-ink">
+                  Loan health
+                </h2>
+                <span className="font-mono text-[11.5px] text-muted tabular-nums">
+                  {borrowAprText} APR
+                </span>
+              </div>
+
+              <AstrolabeDial
+                ltvPercent={ltvNum}
+                projectedLtvPercent={actionPanel === "repay" ? projectedLtvNum : null}
+                previewBadge={isScrubbing ? "Simulated NAV" : "LTV"}
+                statusLabel={statusLabel}
+                statusTone={statusTone}
+                navText={navDisplay}
+                liquidationNavText={liqNavDisplay}
+                surface="light"
+              />
             </div>
 
-            <AstrolabeDial
-              ltvPercent={ltvNum}
-              projectedLtvPercent={projectedLtvNum}
-              previewBadge={isScrubbing ? "Simulated price" : "Loan-to-value"}
-              statusLabel={statusLabel}
-              statusTone={statusTone}
-              navText={navDisplay}
-              liquidationNavText={liqNavDisplay}
-              surface="light"
-            />
-          </div>
+            <div className="border-t border-hairline pt-4 space-y-3">
+              {hasOpenLoan ? (
+                <>
+                  {/* Compact Repay / Collateral Mode Switcher */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-4" role="tablist">
+                      {(
+                        [
+                          { id: "repay", label: "Repay" },
+                          { id: "collateral", label: "Collateral" },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={actionPanel === m.id}
+                          onClick={() => setActionPanel(m.id)}
+                          className={cn(
+                            "pb-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] border-b transition-colors cursor-pointer",
+                            actionPanel === m.id
+                              ? "border-ink text-ink"
+                              : "border-transparent text-muted hover:text-ink",
+                          )}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
 
-          {/* Simple Quick Repay Control */}
-          <div className="border-t border-hairline pt-4 space-y-3.5">
-            {hasOpenLoan ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="quick-repay-input" className="text-[14px] font-semibold text-ink">
-                    Quick repay (USDC)
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    {[
-                      { label: "25%", val: "250625" },
-                      { label: "50%", val: "501250" },
-                      { label: "Pay full", val: "1002500" },
-                    ].map((p) => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => setRepayAmount(p.val)}
-                        className="rounded-full border border-hairline bg-paper px-2.5 py-1 text-[12px] font-medium text-ink hover:border-ink/50 transition-colors cursor-pointer"
-                      >
-                        {p.label}
-                      </button>
-                    ))}
+                    {actionPanel === "repay" && (
+                      <div className="flex items-center gap-1">
+                        {[
+                          { label: "25%", val: formatUnits(debtRaw / 4n, { maxFractionDigits: 2 }).replaceAll(",", "") },
+                          { label: "50%", val: formatUnits(debtRaw / 2n, { maxFractionDigits: 2 }).replaceAll(",", "") },
+                          { label: "Full", val: formatUnits(debtRaw, { maxFractionDigits: 2 }).replaceAll(",", "") },
+                        ].map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() => setRepayAmount(p.val)}
+                            className="rounded-[var(--r-xs)] border border-hairline bg-paper px-2 py-0.5 font-mono text-[10.5px] text-ink transition-colors hover:border-ink cursor-pointer"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 rounded-[12px] border border-hairline bg-paper px-3.5 py-2 focus-within:border-ink transition-colors">
-                  <span className="text-[18px] font-semibold text-muted">$</span>
-                  <input
-                    id="quick-repay-input"
-                    type="text"
-                    inputMode="decimal"
-                    value={repayAmount}
-                    onChange={(e) => setRepayAmount(e.target.value)}
-                    className="w-full min-w-0 bg-transparent font-display-num text-[28px] leading-none text-ink focus:outline-none"
-                  />
-                  <span className="text-[13px] font-medium text-muted shrink-0">USDC</span>
-                </div>
+                  {actionPanel === "repay" ? (
+                    <>
+                      <div className="flex items-center gap-2 rounded-[var(--r-xs)] border border-hairline bg-paper px-3 py-2 focus-within:border-ink transition-colors">
+                        <span className="font-display-num text-[22px] text-muted">$</span>
+                        <input
+                          id="quick-repay-input"
+                          type="text"
+                          inputMode="decimal"
+                          aria-label="Repay USDC amount"
+                          value={repayAmount}
+                          onChange={(e) => setRepayAmount(e.target.value)}
+                          className="w-full min-w-0 bg-transparent font-display-num text-[28px] leading-none text-ink focus:outline-none"
+                        />
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted shrink-0">
+                          USDC
+                        </span>
+                      </div>
 
-                <Button
-                  variant="primary"
-                  size="md"
-                  loading={actionBusy}
-                  disabled={repayParsed <= 0n}
-                  disabledReason="Enter an amount above 0."
-                  onClick={runSimulatedRepay}
-                  className="w-full"
-                >
-                  {releasesLien
-                    ? `Pay off full loan (${formatUsdc(repayParsed, 0)})`
-                    : `Repay ${formatUsdc(repayParsed, 0)} (drops LTV to ${(projectedLtvBps / 100).toFixed(1)}%)`}
-                </Button>
-              </>
-            ) : (
-              <div className="rounded-[12px] bg-ok-fill/60 p-4 space-y-3">
-                <p className="text-[14px] text-ink leading-relaxed">
-                  <strong>No debt left!</strong> Your vault holds zero debt and all{" "}
-                  {pledgedDisplay} ORSH are unlocked.
-                </p>
-                <Button variant="primary" size="md" href="/app/borrow" className="w-full">
-                  Borrow USDC anytime
-                  <ArrowRightIcon size={14} />
-                </Button>
-              </div>
-            )}
-          </div>
+                      <Button
+                        variant="primary"
+                        size="md"
+                        loading={actionBusy}
+                        disabled={repayParsed <= 0n}
+                        disabledReason="Enter an amount above 0."
+                        onClick={handleRepayAction}
+                        className="w-full"
+                      >
+                        {releasesLien
+                          ? `Repay & close (${formatUsdc(repayParsed, 0)})`
+                          : `Repay ${formatUsdc(repayParsed, 0)}`}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 rounded-[var(--r-xs)] border border-hairline bg-paper px-3 py-2 focus-within:border-ink transition-colors">
+                        <input
+                          id="collateral-delta-input"
+                          type="text"
+                          inputMode="decimal"
+                          aria-label="ORSH share amount"
+                          value={collateralDelta}
+                          onChange={(e) => setCollateralDelta(e.target.value)}
+                          className="w-full min-w-0 bg-transparent font-display-num text-[28px] leading-none text-ink focus:outline-none"
+                        />
+                        <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted shrink-0">
+                          ORSH
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={collateralDeltaParsed <= 0n}
+                          onClick={handleAddCollateral}
+                          className="w-full"
+                        >
+                          Add collateral
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={collateralDeltaParsed <= 0n}
+                          onClick={handleReleaseCollateral}
+                          className="w-full"
+                        >
+                          Release
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <p className="font-mono text-[11.5px] text-ink-2 tabular-nums">
+                    $0 debt · {pledgedDisplay} ORSH unlocked.
+                  </p>
+                  <Button variant="primary" size="md" href="/app/borrow" className="w-full">
+                    Borrow USDC
+                    <ArrowRightIcon size={13} />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </RegistrationFrame>
         </aside>
       </div>
 
-      {/* ROW 2: TWO SIDE-BY-SIDE INTERACTIVE VISUAL LEARNING CARDS (EQUAL HEIGHT, ZERO CLIPPING) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      {/* ROW 2: CUSTODY PLATE (6 COLS) + NAV STRESS VERNIER (6 COLS) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
         <CustodyTopologyPlate
           manifest={manifest}
           orielAddress={orielAddress}
@@ -636,8 +813,8 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
           hasOpenLoan={hasOpenLoan}
           isForeclosed={isForeclosed}
           ltvPercent={ltvNum}
-          onTestLienRefusal={triggerLienRefusal}
-          onSimulateMoveOut={runSimulatedMoveOut}
+          onTestLienRefusal={handleTestLienRefusal}
+          onSimulateMoveOut={handleMoveOutFree}
         />
 
         <NavVernierScrubber
@@ -658,18 +835,20 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
         />
       </div>
 
-      {/* ROW 3: CLEAN READABLE ACTIVITY & SAFETY CHECKS CARD */}
-      <section
-        aria-label="Activity and safety controls"
-        className="rounded-[18px] border border-hairline bg-vellum overflow-hidden"
+      {/* ROW 3: LEDGER / REFUSALS / AUTOPILOT */}
+      <RegistrationFrame
+        surface="vellum"
+        padded={false}
+        aria-label="Account ledger and policy"
+        className="overflow-hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-6 py-4">
-          <div className="inline-flex rounded-full bg-paper p-1" role="tablist">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-5 sm:px-6">
+          <div className="flex items-center gap-6" role="tablist">
             {(
               [
-                { id: "activity", label: "Recent Activity" },
-                { id: "safety", label: "Security Tests" },
-                { id: "autopilot", label: "Auto-Protect" },
+                { id: "activity", label: "Ledger" },
+                { id: "safety", label: "Refusals" },
+                { id: "autopilot", label: "Autopilot" },
               ] as const
             ).map((item) => {
               const active = tab === item.id;
@@ -681,8 +860,10 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                   aria-selected={active}
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    "rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-colors cursor-pointer",
-                    active ? "bg-ink text-bone" : "text-ink-2 hover:text-ink",
+                    "py-3.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] border-b-2 transition-colors duration-[var(--d-press)] cursor-pointer",
+                    active
+                      ? "border-ink text-ink"
+                      : "border-transparent text-muted hover:text-ink",
                   )}
                 >
                   {item.label}
@@ -693,60 +874,45 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
 
           <Link
             href="/app/proof"
-            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-ink hover:text-gilt-600 transition-colors"
+            className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted hover:text-ink transition-colors"
           >
-            <span>See all 12 verified receipts</span>
-            <ArrowRightIcon size={14} />
+            <span>All receipts</span>
+            <ArrowRightIcon size={12} />
           </Link>
         </div>
 
-        {/* TAB 1: CLEAN HUMAN ACTIVITY FEED */}
         {tab === "activity" && (
           <ul className="divide-y divide-hairline">
-            {HUMAN_ACTIVITY.map((row) => {
+            {LEDGER_ACTIVITY.map((row) => {
               const isCurrent = row.beatId === effectiveBeat;
               return (
                 <li
                   key={row.beatId}
                   className={cn(
-                    "flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 transition-colors",
-                    isCurrent ? "bg-gilt-50/40" : "hover:bg-paper/55",
+                    "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 transition-colors",
+                    isCurrent ? "bg-paper" : "hover:bg-paper/55",
                   )}
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold",
-                        row.outcome === "blocked"
-                          ? "bg-danger-fill text-danger"
-                          : "bg-ok-fill text-ok",
-                      )}
-                    >
-                      {row.outcome === "blocked" ? "!" : "✓"}
+                  <div className="flex items-baseline gap-3.5 min-w-0">
+                    <span className="font-mono text-[11px] text-muted tabular-nums shrink-0 w-8">
+                      {row.beatId}
                     </span>
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScrubState(null);
-                          setActiveBeat(row.beatId);
-                        }}
-                        className="text-left text-[15px] font-semibold text-ink hover:text-gilt-600 transition-colors cursor-pointer"
-                      >
-                        {row.title}
-                      </button>
-                      <p className="text-[13.5px] text-ink-2 mt-0.5">{row.subtitle}</p>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrubState(null);
+                        setActiveBeat(row.beatId);
+                      }}
+                      className="text-left text-[13.5px] font-medium text-ink hover:text-gilt-600 transition-colors truncate cursor-pointer"
+                    >
+                      {row.title}
+                    </button>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-4 pl-11 sm:pl-0 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-5 pl-11 sm:pl-0 shrink-0 font-mono text-[11.5px] tabular-nums">
                     <span
                       className={cn(
-                        "rounded-full px-3 py-1 text-[13px] font-semibold tabular-nums",
-                        row.outcome === "blocked"
-                          ? "bg-danger-fill text-danger"
-                          : "bg-paper text-ink",
+                        row.outcome === "blocked" ? "text-oxblood font-medium" : "text-ink",
                       )}
                     >
                       {row.value}
@@ -757,13 +923,15 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                         href={txExplorerUrl(row.txHash)}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"
+                        className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.07em] text-muted hover:text-ink"
                       >
-                        <span>Receipt</span>
-                        <ArrowUpRightIcon size={13} />
+                        <span>{row.ledger}</span>
+                        <ArrowUpRightIcon size={12} />
                       </a>
                     ) : (
-                      <span className="text-[12.5px] text-muted">Pre-check</span>
+                      <span className="text-[10.5px] uppercase tracking-[0.07em] text-muted">
+                        Preflight
+                      </span>
                     )}
                   </div>
                 </li>
@@ -772,86 +940,105 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
           </ul>
         )}
 
-        {/* TAB 2: FRIENDLY SECURITY TESTS */}
         {tab === "safety" && (
           <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline">
-            <div className="p-6 space-y-4">
-              <span className="inline-flex rounded-full bg-danger-fill px-3 py-1 text-[12px] font-semibold text-danger">
-                Rule #100 . Locked Shares
-              </span>
-              <h3 className="font-display text-[24px] text-ink">
-                Locked shares cannot be moved out
+            <div className="p-5 sm:p-6 space-y-3">
+              <WaxSeal label="LienActive" code="#100" tone="oxblood" size="sm" />
+              <h3 className="font-display text-[22px] text-ink">
+                Your shares cannot leave while the loan is open
               </h3>
-              <p className="text-[14.5px] text-ink-2 leading-relaxed">
-                Even if someone tries to send your pledged ORSH out of your vault while a loan is
-                open, your smart account blocks it on-chain automatically.
-              </p>
-              <Button variant="danger" size="md" onClick={triggerLienRefusal}>
-                Test locked transfer block
+              <Button variant="danger" size="sm" onClick={handleTestLienRefusal}>
+                Simulate transfer refusal
               </Button>
             </div>
 
-            <div className="p-6 space-y-4">
-              <span className="inline-flex rounded-full bg-danger-fill px-3 py-1 text-[12px] font-semibold text-danger">
-                Rule #300 . Real Issuer Check
-              </span>
-              <h3 className="font-display text-[24px] text-ink">
-                Fake lookalike tokens are rejected
+            <div className="p-5 sm:p-6 space-y-3">
+              <WaxSeal label="UnknownIssuer" code="#300" tone="oxblood" size="sm" />
+              <h3 className="font-display text-[22px] text-ink">
+                Issuer pinned to {fundIssuerShort}
               </h3>
-              <p className="text-[14.5px] text-ink-2 leading-relaxed">
-                Only fund shares from the official issuer ({fundIssuerShort}) are accepted. Any fake
-                copy with the same ticker name is blocked before you even sign.
-              </p>
               {lookalikeBlocked && (
-                <p className="rounded-[10px] bg-danger-fill/65 px-3.5 py-2.5 text-[13px] font-medium text-danger">
-                  Blocked! Fake ORSH from GB6HRE...4EL3 failed preflight verification.
+                <p className="font-mono text-[11.5px] text-oxblood">
+                  Refused lookalike ORSH (GB6HRE...4EL3) before signing.
                 </p>
               )}
-              <Button variant="secondary" size="md" onClick={triggerIssuerRefusal}>
-                Test fake token check
+              <Button variant="secondary" size="sm" onClick={triggerIssuerRefusal}>
+                Simulate lookalike check
               </Button>
             </div>
           </div>
         )}
 
-        {/* TAB 3: AUTO-PROTECT PREVIEW */}
         {tab === "autopilot" && (
-          <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-8 space-y-4">
-              <span className="inline-flex rounded-full bg-sim-fill px-3 py-1 text-[12px] font-semibold text-sim">
-                Preview Feature . Auto-Protect
-              </span>
-              <h3 className="font-display text-[28px] leading-tight text-ink">
-                Automatic rescue buffer at 87%
+          <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-9 space-y-4">
+              <span className="font-mono-label text-muted">TIER 1 · RESCUE BUFFER</span>
+              <h3 className="font-display text-[24px] leading-tight text-ink">
+                Scoped helper repays at 87% LTV; zero withdraw authority.
               </h3>
-              <p className="text-[15px] text-ink-2 leading-relaxed max-w-[58ch]">
-                Keep a small $20,000 USDC backup inside your vault. If your loan ever hits 87%, a
-                limited helper automatically repays debt to protect you from auto-payoff, and can
-                never withdraw your funds anywhere else.
-              </p>
-              <div className="grid grid-cols-3 gap-4 pt-2">
-                <div className="rounded-[12px] bg-paper p-3.5">
-                  <span className="block text-[12px] text-muted">Activates at</span>
-                  <span className="mt-1 block text-[18px] font-semibold text-ink">87% LTV</span>
+              <div className="grid grid-cols-3 border border-hairline divide-x divide-hairline bg-paper">
+                <div className="p-3">
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                    Trigger
+                  </span>
+                  <span className="mt-1 block font-mono text-[15px] font-medium text-ink tabular-nums">
+                    87.0% LTV
+                  </span>
                 </div>
-                <div className="rounded-[12px] bg-paper p-3.5">
-                  <span className="block text-[12px] text-muted">Backup cash</span>
-                  <span className="mt-1 block text-[18px] font-semibold text-ink">$20,000</span>
+                <div className="p-3">
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                    Buffer
+                  </span>
+                  <span className="mt-1 block font-mono text-[15px] font-medium text-ink tabular-nums">
+                    $20,000
+                  </span>
                 </div>
-                <div className="rounded-[12px] bg-paper p-3.5">
-                  <span className="block text-[12px] text-muted">Withdraw rights</span>
-                  <span className="mt-1 block text-[18px] font-semibold text-ok">None (0%)</span>
+                <div className="p-3">
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+                    Withdraw cap
+                  </span>
+                  <span className="mt-1 block font-mono text-[15px] font-medium text-ok tabular-nums">
+                    0%
+                  </span>
                 </div>
               </div>
             </div>
-            <div className="lg:col-span-4 flex justify-center">
-              <div className="w-full max-w-[160px]">
-                <Art id="A18" manifest={manifest} sizes="160px" />
+            <div className="lg:col-span-3 flex justify-center">
+              <div className="w-[128px]">
+                <Art id="A18" manifest={manifest} sizes="128px" />
               </div>
             </div>
           </div>
         )}
-      </section>
+      </RegistrationFrame>
+
+      {/* Shared LD-15 Review / Refusal Proof Moment / Receipt Sheet */}
+      {activeSheetState && (
+        <OwnerCallSheet
+          state={activeSheetState}
+          proofHref={
+            activeSheetState.phase === "review" &&
+            activeSheetState.outcome === "refused" &&
+            activeSheetState.refusal.code === 100
+              ? txExplorerUrl("2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c")
+              : null
+          }
+          onApprove={() => {
+            if (ownerCall.state.phase !== "idle") {
+              void ownerCall.approveAndSubmit();
+            }
+          }}
+          onCancel={() => {
+            if (ownerCall.state.phase !== "idle") {
+              ownerCall.cancel();
+            } else if (demoRefusalSheet) {
+              setDemoRefusalSheet(null);
+            } else {
+              setPreviewDismissed(true);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

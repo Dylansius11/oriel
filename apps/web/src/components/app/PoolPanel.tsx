@@ -6,6 +6,7 @@ import { cn } from "../../lib/cn";
 import { useAppSession } from "../../lib/data/app-state";
 import { useDevStateParam, useOrielManifest, useOrielPool } from "../../lib/data/hooks";
 import { formatBps, formatUnits, formatUsdc, parseUnits } from "../../lib/format";
+import { RegistrationFrame } from "../engraving";
 import { Button } from "../ui/Button";
 import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
@@ -18,10 +19,8 @@ export interface PoolPanelProps {
 }
 
 /**
- * Simple, High-Contrast Earn Screen (/app/earn):
- * - Top Dark Basalt Pool Hero Banner showing Implied Supply APR, Total Pool, Ready Cash, and Active Loans.
- * - Left 7 cols: Interactive Pool Breakdown Tank + Scrubbable Interest Curve + 3-Layer Safety Cards.
- * - Right 5 cols: Crisp White Deposit / Withdraw Card with live impact summary.
+ * Engraved Lending Pool Screen (/app/earn):
+ * One orienting line, hairline basalt summary plate, kink instrument, and clean ticket.
  */
 export function PoolPanel({ manifest }: PoolPanelProps) {
   const devState = useDevStateParam();
@@ -82,39 +81,41 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
           mode === "deposit"
             ? `Simulated deposit: ${formatUsdc(parsedAmount, 0)}`
             : `Simulated withdrawal: ${formatUsdc(parsedAmount, 0)}`,
-        description:
-          "Demo data preview. Connect Freighter on testnet to mint or redeem live LP shares.",
+        description: "Demo data preview. Connect a wallet to interact with live pool shares.",
         tone: "ok",
       });
-    }, 520);
+    }, 360);
   };
 
   return (
-    <div className="space-y-6">
-      {/* DARK BASALT POOL OVERVIEW BANNER */}
-      <section
+    <div className="space-y-5">
+      {/* Basalt Pool Summary Plate */}
+      <RegistrationFrame
+        surface="basalt"
+        tickTone="gilt"
         data-surface="basalt"
-        className="rounded-[20px] bg-basalt text-bone p-6 sm:p-8 shadow-[var(--shadow-basalt)]"
+        className="bg-basalt"
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-2">
-            <span className="inline-flex rounded-full bg-bone/10 px-3 py-1 text-[12px] font-medium text-gilt-200">
-              Variable-Rate Lending Pool . Simulated USDC
+          <div className="space-y-1.5">
+            <span className="font-mono-label text-bone-muted">
+              SIMULATED USDC POOL · VARIABLE RATE
             </span>
-            <h1 className="font-display text-[clamp(32px,3.6vw,48px)] leading-tight text-bone">
-              Lend USDC &amp; earn{" "}
-              <span className="text-gilt-200">{formatBps(supplyAprBps)}</span> implied APR
+            <h1 className="font-display text-[clamp(30px,3.2vw,44px)] leading-tight text-bone">
+              Implied supply{" "}
+              <span className="text-gilt-200 tabular-nums">{formatBps(supplyAprBps)}</span>
             </h1>
-            <p className="text-[14.5px] text-bone/70 max-w-[58ch]">
-              Supply USDC for borrowers backed by self-custodied fund shares. Rates adjust
-              automatically with demand (not a fixed or promised yield).
+            <p className="text-[13.5px] text-bone-muted">
+              Rates float with utilization; not a fixed or promised yield.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6 border-t lg:border-t-0 lg:border-l border-bone/12 pt-4 lg:pt-0 lg:pl-7 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-4 border-t lg:border-t-0 lg:border-l border-bone/12 pt-4 lg:pt-0 lg:pl-7 shrink-0">
             <div>
-              <span className="block text-[12.5px] text-bone/65">Total pool</span>
-              <span className="mt-1 block text-[19px] sm:text-[22px] font-semibold text-bone tabular-nums">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                Supplied
+              </span>
+              <span className="mt-1 block font-mono text-[17px] sm:text-[20px] font-medium text-bone tabular-nums">
                 <Odometer
                   value={`$${formatUnits(totalSupplied, { maxFractionDigits: 0 })}`}
                   triggerOnView={false}
@@ -122,8 +123,10 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
               </span>
             </div>
             <div>
-              <span className="block text-[12.5px] text-bone/65">Ready cash</span>
-              <span className="mt-1 block text-[19px] sm:text-[22px] font-semibold text-[#86efac] tabular-nums">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                Available
+              </span>
+              <span className="mt-1 block font-mono text-[17px] sm:text-[20px] font-medium text-ok-dark tabular-nums">
                 <Odometer
                   value={`$${formatUnits(availableCash, { maxFractionDigits: 0 })}`}
                   triggerOnView={false}
@@ -131,17 +134,19 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
               </span>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <span className="block text-[12.5px] text-bone/65">Borrow APR</span>
-              <span className="mt-1 block text-[19px] sm:text-[22px] font-semibold text-gilt-200 tabular-nums">
+              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
+                Borrow APR
+              </span>
+              <span className="mt-1 block font-mono text-[17px] sm:text-[20px] font-medium text-gilt-200 tabular-nums">
                 {formatBps(borrowAprBps)}
               </span>
             </div>
           </div>
         </div>
-      </section>
+      </RegistrationFrame>
 
-      {/* MAIN 2-COLUMN WORKSPACE: VISUAL CURVE & TANK (7 COLS) + SIMPLE TICKET (5 COLS) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {/* Main 2-Column Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-7">
           <InteractiveKinkDesk
             manifest={manifest}
@@ -158,141 +163,147 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
           />
         </div>
 
-        <aside className="xl:col-span-5 rounded-[20px] border border-hairline bg-vellum p-6 space-y-6">
-          {/* Clean Rounded Deposit / Withdraw Toggle */}
-          <div className="grid grid-cols-2 rounded-full bg-paper p-1" role="tablist">
-            {(["deposit", "withdraw"] as const).map((tabId) => {
-              const active = mode === tabId;
-              return (
-                <button
-                  key={tabId}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setMode(tabId)}
-                  className={cn(
-                    "h-10 rounded-full text-[14px] font-semibold transition-colors cursor-pointer",
-                    active ? "bg-ink text-bone" : "text-ink-2 hover:text-ink",
-                  )}
-                >
-                  {tabId === "deposit" ? "Deposit USDC" : "Withdraw USDC"}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="pool-amount-input" className="text-[14.5px] font-semibold text-ink">
-                {mode === "deposit" ? "Amount to deposit" : "Amount to withdraw"}
-              </label>
-              <div className="flex items-center gap-1.5">
-                {mode === "deposit" ? (
-                  ["100000", "250000", "500000"].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setAmountInput(val)}
-                      className="rounded-full border border-hairline bg-paper px-2.5 py-1 text-[12px] font-medium text-ink hover:border-ink/50 cursor-pointer"
-                    >
-                      ${Number(val) / 1000}k
-                    </button>
-                  ))
-                ) : (
+        <aside className="xl:col-span-5">
+          <RegistrationFrame surface="vellum" className="space-y-5">
+            {/* Hairline Tab Strip */}
+            <div className="grid grid-cols-2 border-b border-hairline" role="tablist">
+              {(["deposit", "withdraw"] as const).map((tabId) => {
+                const active = mode === tabId;
+                return (
                   <button
+                    key={tabId}
                     type="button"
-                    onClick={() =>
-                      setAmountInput(
-                        formatUnits(availableCash, {
-                          decimals: 7,
-                          maxFractionDigits: 0,
-                        }).replaceAll(",", ""),
-                      )
-                    }
-                    className="rounded-full bg-gilt-50 px-3 py-1 text-[12px] font-semibold text-gilt-800 hover:bg-gilt-200/60 cursor-pointer"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMode(tabId)}
+                    className={cn(
+                      "pb-3 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] border-b-2 transition-colors duration-[var(--d-press)] cursor-pointer",
+                      active
+                        ? "border-ink text-ink"
+                        : "border-transparent text-muted hover:text-ink",
+                    )}
                   >
-                    Max ${formatUnits(availableCash, { maxFractionDigits: 0 })}
+                    {tabId === "deposit" ? "Deposit" : "Withdraw"}
                   </button>
-                )}
-              </div>
+                );
+              })}
             </div>
 
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-[14px] border-2 bg-paper px-4 py-3 transition-colors",
-                exceedsCash ? "border-danger" : "border-hairline focus-within:border-ink",
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="pool-amount-input"
+                  className="font-mono-label text-muted"
+                >
+                  {mode === "deposit" ? "DEPOSIT AMOUNT" : "WITHDRAW AMOUNT"}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {mode === "deposit" ? (
+                    ["100000", "250000", "500000"].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setAmountInput(val)}
+                        className="rounded-[var(--r-xs)] border border-hairline bg-paper px-2 py-1 font-mono text-[11px] text-ink transition-colors hover:border-ink cursor-pointer"
+                      >
+                        ${Number(val) / 1000}k
+                      </button>
+                    ))
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAmountInput(
+                          formatUnits(availableCash, {
+                            decimals: 7,
+                            maxFractionDigits: 0,
+                          }).replaceAll(",", ""),
+                        )
+                      }
+                      className="rounded-[var(--r-xs)] border border-hairline bg-paper px-2 py-1 font-mono text-[11px] text-ink transition-colors hover:border-ink cursor-pointer"
+                    >
+                      Max ${formatUnits(availableCash, { maxFractionDigits: 0 })}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "flex items-center gap-2 rounded-[var(--r-xs)] border bg-paper px-3.5 py-2.5 transition-colors",
+                  exceedsCash
+                    ? "border-oxblood"
+                    : "border-hairline focus-within:border-ink",
+                )}
+              >
+                <span className="font-display-num text-[28px] text-muted">$</span>
+                <input
+                  id="pool-amount-input"
+                  type="text"
+                  inputMode="decimal"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  className="w-full min-w-0 bg-transparent font-display-num text-[36px] leading-none text-ink focus:outline-none"
+                />
+                <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                  USDC
+                </span>
+              </div>
+
+              {exceedsCash && (
+                <p className="border border-oxblood/40 bg-danger-fill/60 px-3 py-2 font-mono text-[11.5px] text-ink tabular-nums">
+                  <strong className="text-oxblood">PoolCashLow (#304)</strong> · Max{" "}
+                  {formatUsdc(availableCash, 0)} available now.
+                </p>
               )}
-            >
-              <span className="font-display-num text-[30px] text-muted">$</span>
-              <input
-                id="pool-amount-input"
-                type="text"
-                inputMode="decimal"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                className="w-full min-w-0 bg-transparent font-display-num text-[38px] leading-none text-ink focus:outline-none"
-              />
-              <span className="rounded-full bg-vellum border border-hairline px-3 py-1 text-[12.5px] font-semibold text-ink">
-                USDC
-              </span>
             </div>
 
-            {exceedsCash && (
-              <div className="rounded-[12px] border border-danger/35 bg-danger-fill/70 p-3.5 text-[13.5px] text-ink">
-                <strong className="text-danger">Not enough idle cash:</strong> Up to{" "}
-                <strong>{formatUsdc(availableCash, 0)}</strong> can be withdrawn right now while
-                the rest is lent out.
+            <dl className="divide-y divide-hairline border-y border-hairline text-[13px]">
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Utilization after</dt>
+                <dd className="font-mono font-medium text-ink tabular-nums">
+                  {formatBps(utilizationBps)}{" "}
+                  {validTrade && projUtilBps !== utilizationBps && (
+                    <span className={mode === "deposit" ? "text-ok" : "text-ochre-text"}>
+                      {" "}→ {formatBps(projUtilBps)}
+                    </span>
+                  )}
+                </dd>
               </div>
-            )}
-          </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">LP shares</dt>
+                <dd className="font-mono font-medium text-ink tabular-nums">
+                  {formatUnits(parsedAmount, { maxFractionDigits: 0 })} oLP
+                </dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Implied supply APR</dt>
+                <dd className="font-mono font-medium text-gilt-600 tabular-nums">
+                  {formatBps(supplyAprBps)}
+                </dd>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <dt className="text-muted">Reserves</dt>
+                <dd className="font-mono text-ink tabular-nums">{formatUsdc(reserves, 2)}</dd>
+              </div>
+            </dl>
 
-          <dl className="divide-y divide-hairline border-y border-hairline text-[14px]">
-            <div className="flex justify-between py-3">
-              <dt className="text-ink-2">Pool usage after</dt>
-              <dd className="font-semibold text-ink tabular-nums">
-                {formatBps(utilizationBps)}{" "}
-                {validTrade && projUtilBps !== utilizationBps && (
-                  <span className={mode === "deposit" ? "text-ok" : "text-ochre-text"}>
-                    -&gt; {formatBps(projUtilBps)}
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="text-ink-2">
-                {mode === "deposit" ? "Pool shares you receive" : "Pool shares redeemed"}
-              </dt>
-              <dd className="font-semibold text-ink tabular-nums">
-                {formatUnits(parsedAmount, { maxFractionDigits: 0 })} oLP
-              </dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="text-ink-2">Implied supply APR</dt>
-              <dd className="font-semibold text-gilt-600 tabular-nums">
-                {formatBps(supplyAprBps)}
-              </dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="text-ink-2">Safety reserve cushion</dt>
-              <dd className="font-medium text-ink tabular-nums">{formatUsdc(reserves, 2)}</dd>
-            </div>
-          </dl>
-
-          <Button
-            variant="primary"
-            size="lg"
-            loading={busy}
-            disabled={parsedAmount <= 0n || exceedsCash}
-            disabledReason={
-              exceedsCash ? "Exceeds available cash in pool." : "Enter an amount above $0."
-            }
-            onClick={submitAction}
-            className="w-full"
-          >
-            {mode === "deposit"
-              ? `Deposit ${formatUsdc(parsedAmount, 0)}`
-              : `Withdraw ${formatUsdc(parsedAmount, 0)}`}
-          </Button>
+            <Button
+              variant="primary"
+              size="lg"
+              loading={busy}
+              disabled={parsedAmount <= 0n || exceedsCash}
+              disabledReason={
+                exceedsCash ? "Exceeds available pool cash." : "Enter an amount above $0."
+              }
+              onClick={submitAction}
+              className="w-full"
+            >
+              {mode === "deposit"
+                ? `Deposit ${formatUsdc(parsedAmount, 0)}`
+                : `Withdraw ${formatUsdc(parsedAmount, 0)}`}
+            </Button>
+          </RegistrationFrame>
         </aside>
       </div>
     </div>
