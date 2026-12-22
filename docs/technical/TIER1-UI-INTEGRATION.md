@@ -19,21 +19,24 @@ All owner configuration actions go through **`OrielAccount::owner_call(call: Own
 
 ### 1.2 Arming Autopilot Protect (`OwnerCall::SetAutopilotPolicy`)
 - **Entrypoint:** `OrielAccount.owner_call(OwnerCall::SetAutopilotPolicy(RescuePolicy))`
-- **`RescuePolicy` struct fields** (keys sorted alphabetically in `ScMap`):
+- **`RescuePolicy` struct fields** (exact fields from `contracts/oriel-account/src/types.rs`; keys sorted alphabetically in `ScMap`):
   ```ts
   type RescuePolicy = {
-    buffer: bigint;          // Protected USDC floor in 7-decimal units (e.g. 20_000_0000000n = 20,000 USDC)
-    enabled: boolean;        // true to arm, false to disarm
-    helper: string;          // Stellar G-address of keeper/helper (e.g. manifest.roles.keeper)
-    max_per_day: bigint;     // Daily rescue cap (7 decimals, must be >= max_per_rescue)
-    max_per_rescue: bigint;  // Single-rescue cap (7 decimals)
-    warning_bps: number;     // Warning LTV bps (e.g. 8700 = 87.00%)
+    buffer: bigint;       // Protected USDC floor in 7-decimal units (e.g. 20_000_0000000n = 20,000 USDC)
+    daily_cap: bigint;    // Daily rescue cap (7 decimals, must be >= per_call)
+    day_index: bigint;    // UTC day bucket (u64, Math.floor(timestamp / 86_400); pass 0n on initial arm)
+    day_spent: bigint;    // Amount spent in day_index (i128; pass 0n on initial arm)
+    enabled: boolean;     // true to arm, false to disarm
+    helper: string;       // Stellar G-address of keeper/helper (e.g. manifest.roles.keeper)
+    per_call: bigint;     // Single-rescue cap (7 decimals)
+    warning_bps: number;  // Warning LTV bps (u32, e.g. 8700 = 87.00%)
   };
   ```
 - **Read view:** `OrielAccount.autopilot_status() -> Option<RescuePolicy>`
-- **Triggering a Rescue (Helper / Keeper):**
-  - `OrielMarket.rescue_repay(loan_id: u64, max_amount: i128) -> Repayment`
-  - Refuses with **`RescueNotAllowed (#317 / #109)`** if `LTV < warning_bps` (87%) or NAV is stale.
+- **Triggering a Rescue (Helper / Keeper Bot):**
+  - Entrypoint: **`OrielMarket.repay(loan_id: u64, payer: Address /* OrielAccount */, amount: i128, mode: RepayMode::Rescue) -> Repayment`**
+  - Signed by the configured `helper` key via CAP-71 delegated auth (`AccountAuth::Helper` on the OrielAccount auth entry — implemented and tested in `services/keeper/src/chain.ts`).
+  - Refuses with **`RescueNotAllowed (#317 / #109)`** if `LTV < warning_bps` (87%) or NAV is stale, and **`HelperScopeViolation (#110)`** on any mismatched helper target/key/mode.
   - Outgoing owner stablecoin transfers that dip below `buffer` refuse with **`ProtectedBalance (#115)`**.
 - **Live Proof (`deployments/testnet-tier1-receipts.json`):**
   - `SetAutopilotPolicy`: `bdc9ec09...e5ff` (ledger `6349565`)
