@@ -26,6 +26,14 @@
       "outsideNavBandRefusal": "HostError: Error(Contract, #601)",
       "ed25519SignedQuoteTx": "9b0429d699d038e3207d88a9ad81ddc8c78ba05cdcb66dfc34f07877797dfbf6",
       "ed25519SignedQuoteLedger": 6349902,
+      "quoteSignerPublicKey": "GDMXORG6WZL2V6COCWHSBW35EK5D3ZE5GINWEFE3HPRPCF3V7JEE3WMS",
+      "quoteSignerHex": "d97744deb657aaf84e158f20db7d22ba3de49d321b62149b3be2f11775fa484d",
+      "setQuoteSignerTx": "a19296c6d72324de36874b2fcf3ae743a4a53f83cea51e7ad3aa5234d8c23422",
+      "setQuoteSignerLedger": 6381477,
+      "pools": [
+        { "id": "DEEP", "label": "deep" },
+        { "id": "THIN", "label": "thin" }
+      ],
       "guardedPrice": {
         "nav_price": "10000000",
         "spot_price": "10050000",

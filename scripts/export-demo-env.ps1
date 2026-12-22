@@ -57,6 +57,16 @@ if ($LASTEXITCODE -eq 0 -and $rawSponsor) {
         $sponsorSecret = $cand
     }
 }
+
+# Optional Touchstone quote signer key for live /api/touchstone (Task 4.1)
+$touchstoneSecret = ''
+$rawTouchstone = (& stellar keys secret touchstone-signer 2>$null)
+if ($LASTEXITCODE -eq 0 -and $rawTouchstone) {
+    $candTs = ($rawTouchstone | Out-String).Trim()
+    if ($candTs.StartsWith('S')) {
+        $touchstoneSecret = $candTs
+    }
+}
 $ErrorActionPreference = $prevPref2
 
 # Generate 32-byte hex operator token for D-09 gated routes
@@ -90,6 +100,9 @@ $lines = @(
 )
 if ($sponsorSecret) {
     $lines += "ORIEL_SPONSOR_SECRET=$sponsorSecret"
+}
+if ($touchstoneSecret) {
+    $lines += "ORIEL_TOUCHSTONE_SIGNER_SECRET=$touchstoneSecret"
 }
 $lines += @(
     'NEXT_PUBLIC_ORIEL_DATA_MODE=testnet'
