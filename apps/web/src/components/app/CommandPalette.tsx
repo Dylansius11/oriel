@@ -90,6 +90,14 @@ export function CommandPalette() {
         run: () => router.push("/app/earn"),
       },
       {
+        id: "nav-safeguards",
+        group: "Navigate",
+        label: "Safeguards (On-chain rules)",
+        hint: "/app/safeguards",
+        keywords: "safeguards rules touchstone clawback guardian delay refusals",
+        run: () => router.push("/app/safeguards"),
+      },
+      {
         id: "nav-proof",
         group: "Navigate",
         label: "Proof ledger & receipts",

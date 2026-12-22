@@ -25,6 +25,7 @@ import {
   type InstrumentGlyphProps,
   ProofGlyph,
   RailToggleGlyph,
+  SafeguardsGlyph,
   VaultGlyph,
 } from "./InstrumentGlyphs";
 
@@ -44,7 +45,7 @@ const DemoConsole = dynamic(
 const RAIL_STORAGE_KEY = "oriel_rail_collapsed";
 
 interface AppDestination {
-  id: "vault" | "borrow" | "earn" | "proof";
+  id: "vault" | "borrow" | "earn" | "safeguards" | "proof";
   href: string;
   label: string;
   orienting: string;
@@ -82,11 +83,20 @@ const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
     Glyph: EarnGlyph,
   },
   {
+    id: "safeguards",
+    href: "/app/safeguards",
+    label: "Safeguards",
+    orienting: "On-chain rules and refusal checks.",
+    shortcut: "4",
+    match: (p) => p.startsWith("/app/safeguards"),
+    Glyph: SafeguardsGlyph,
+  },
+  {
     id: "proof",
     href: "/app/proof",
     label: "Proof",
     orienting: "Verifiable receipts and contracts.",
-    shortcut: "4",
+    shortcut: "5",
     match: (p) => p.startsWith("/app/proof"),
     Glyph: ProofGlyph,
   },
@@ -120,16 +130,19 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
   const pathname = usePathname() ?? "/app";
   const router = useRouter();
   const {
+    mode,
     activeBeat,
     openPalette,
     openConsole,
     consoleOpen,
     paletteOpen,
   } = useAppSession();
-  const { modalOpen } = useWallet();
-  const { data: navData } = useOrielNav(activeBeat);
-  const { data: poolData } = useOrielPool(activeBeat);
-  const { data: posData } = useOrielPosition(activeBeat);
+  const { session, isFixtureSession, modalOpen } = useWallet();
+  const { data: navData, isLoading: navLoading } = useOrielNav(activeBeat);
+  const { data: poolData, isLoading: poolLoading } = useOrielPool(activeBeat);
+  const { data: posData, isLoading: posLoading } = useOrielPosition(activeBeat);
+  const isLiveMode = mode === "testnet";
+  const hasLiveWallet = isLiveMode && Boolean(session) && !isFixtureSession;
 
   const [collapsed, setCollapsed] = useState(false);
 
@@ -161,7 +174,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
     });
   }, []);
 
-  // Global keyboard shortcuts: `[` collapses rail; `1`-`4` navigate destinations
+  // Global keyboard shortcuts: `[` collapses rail; `1`-`5` navigate destinations
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -190,28 +203,54 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
   );
   const activeDest = APP_DESTINATIONS[activeIdx] ?? APP_DESTINATIONS[0];
 
-  const navPrice = navData?.price ?? 10_000_000n;
-  const navText = `$${formatNav(navPrice)}`;
-  const aprText = poolData ? formatBps(poolData.aprBps) : "5.00%";
+  const navPrice = navData?.price ?? (isLiveMode ? null : 10_000_000n);
+  const navText =
+    navPrice !== null ? `$${formatNav(navPrice)}` : navLoading ? "..." : "--";
+  const aprText = poolData
+    ? formatBps(poolData.aprBps)
+    : isLiveMode
+      ? poolLoading
+        ? "..."
+        : undefined
+      : "5.00%";
 
   const isForeclosed =
     posData?.closeReason === "Foreclosed" ||
     posData?.closeReason === "ForeclosedBadDebt" ||
-    activeBeat === "B09" ||
-    activeBeat === "B10";
+    (!isLiveMode && (activeBeat === "B09" || activeBeat === "B10"));
   const hasOpenLoan = Boolean(posData && posData.closeReason === null && !isForeclosed);
-  const ltvNum = hasOpenLoan ? (posData?.ltvBps ?? 8354) / 100 : 0;
+  const ltvNum = hasOpenLoan
+    ? (posData?.ltvBps ?? (isLiveMode ? 0 : 8354)) / 100
+    : 0;
 
-  const healthDotClass = !hasOpenLoan
-    ? "bg-ok"
-    : ltvNum >= 90
-      ? "bg-danger"
-      : ltvNum >= 87
-        ? "bg-ochre-text"
-        : "bg-ok";
+  const healthDotClass = isLiveMode && !hasLiveWallet
+    ? "bg-muted"
+    : !hasOpenLoan
+      ? "bg-ok"
+      : ltvNum >= 90
+        ? "bg-danger"
+        : ltvNum >= 87
+          ? "bg-ochre-text"
+          : "bg-ok";
+
+  const vaultReadout = isLiveMode
+    ? !hasLiveWallet
+      ? undefined
+      : posLoading
+        ? "..."
+        : isForeclosed
+          ? "Settled"
+          : hasOpenLoan
+            ? `${ltvNum.toFixed(1)}%`
+            : "0%"
+    : isForeclosed
+      ? "Settled"
+      : hasOpenLoan
+        ? `${ltvNum.toFixed(1)}%`
+        : "0%";
 
   const railReadouts: Partial<Record<AppDestination["id"], string>> = {
-    vault: isForeclosed ? "Settled" : hasOpenLoan ? `${ltvNum.toFixed(1)}%` : "0%",
+    vault: vaultReadout,
     earn: aprText,
     proof: "12",
   };
@@ -435,7 +474,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
             content={
               <span className="inline-flex items-center gap-2 font-mono text-[11px]">
                 <span>Demo console</span>
-                <span className="text-gilt-200">{activeBeat}</span>
+                {!isLiveMode && <span className="text-gilt-200">{activeBeat}</span>}
               </span>
             }
           >
@@ -453,9 +492,11 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
               ) : (
                 <>
                   <span>Demo console</span>
-                  <span className="font-mono text-[10.5px] text-muted tabular-nums">
-                    {activeBeat}
-                  </span>
+                  {!isLiveMode && (
+                    <span className="font-mono text-[10.5px] text-muted tabular-nums">
+                      {activeBeat}
+                    </span>
+                  )}
                 </>
               )}
             </button>
@@ -535,7 +576,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-vellum"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid h-[56px] grid-cols-4">
+        <div className="grid h-[56px] grid-cols-5">
           {APP_DESTINATIONS.map((dest, idx) => {
             const isActive = idx === activeIdx;
             const Glyph = dest.Glyph;
@@ -545,18 +586,18 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                 href={dest.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-1 font-mono text-[10px] uppercase tracking-[0.07em] transition-colors duration-[var(--d-press)]",
+                  "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 font-mono text-[9px] uppercase tracking-[0.03em] transition-colors duration-[var(--d-press)]",
                   isActive ? "text-ink font-medium" : "text-muted",
                 )}
               >
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 inset-x-4 h-[2px] bg-gilt-600"
+                    className="pointer-events-none absolute top-0 inset-x-2.5 h-[2px] bg-gilt-600"
                   />
                 )}
                 <Glyph active={isActive} />
-                <span>{dest.label}</span>
+                <span className="max-w-full truncate">{dest.label}</span>
               </Link>
             );
           })}
