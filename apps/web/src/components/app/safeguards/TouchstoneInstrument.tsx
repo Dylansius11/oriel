@@ -91,7 +91,7 @@ function getPoolDepthForRequest(pool: TouchstonePoolWithLimits): string {
 
 /**
  * Section 1: Touchstone Price Check Instrument.
- * Opening moment of /app/safeguards: horizontal engraved price scale with fixed issuer NAV
+ * Opening moment of /app/proof: horizontal engraved price scale with fixed issuer NAV
  * mark and allowed band. Fires POST /api/touchstone strictly on release with one request in flight.
  * When the route is disabled, displays the recorded 2026-12-20 refusals and never computes
  * an answer locally in the browser.

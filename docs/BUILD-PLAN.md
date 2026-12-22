@@ -187,12 +187,12 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 
 | | Id | Task | Feature | After |
 | --- | --- | --- | --- | --- |
-| [ ] | LD-40 | Autopilot: arm Protect, buffer, rescue log; Earn router limits ("Safe only" or "Allow higher risk") and simulated strategy ranking. Screens (Vault tab, offer in Borrow) and the bot in `services/keeper` are built and tested; no rescue or strategy move has landed on testnet yet | F11, F12, F18 | LB-30, LB-31, OpenSpec `live-autopilot-and-demo-ops` |
+| [ ] | LD-40 | Autopilot: arm Protect, buffer, rescue log; Earn router limits ("Safe only" or "Allow higher risk") and simulated strategy ranking. Screens (Protect, Earn, offer in Borrow) and the bot in `services/keeper` are built and tested; no rescue or strategy move has landed on testnet yet | F11, F12, F18 | LB-30, LB-31, OpenSpec `live-autopilot-and-demo-ops` |
 | [ ] | LD-41 | Passkey login and sponsored fees in the UI. **On hold: waits for Dylan's confirmation** | F13 | LB-32 |
 | [ ] | LD-42 | Agent tools as one MCP server reached by URL; prepares transactions, never holds a key. **Later, by Dylan 2026-12-22** | F15 | LD-30 |
-| [ ] | LD-43 | Guardian on the Safeguards screen (set, queue, cancel): built. Free surplus display: not built. The screen states that a Guardian can be removed while no loan or queue exists | F16, F14 | LB-33, LB-34 |
-| [ ] | LD-44 | Safeguards screen: Touchstone price check against the live contract, Clawback Clock, Guardian, other Tier 2 receipts. Built; the live price check waits for the pool ids and signer key | F16, F19, F20 | LB-40, LB-42 |
-| [ ] | LD-45 | Route on the Safeguards screen: every wallet creates its own Route, links its loan with a share, allows payees with a total limit and end date, pays, sees refusals, and pays the loan from new USDC. SDK proven live, screen built; open: one run signed in a browser wallet | F17 | LB-43 |
+| [ ] | LD-43 | Guardian on the Protect screen (set, queue, cancel): built. Free surplus display: not built. The screen states that a Guardian can be removed while no loan or queue exists | F16, F14 | LB-33, LB-34 |
+| [ ] | LD-44 | Proof screen: Touchstone price check against the live contract, Clawback Clock, other Tier 2 receipts. Built; the live price check waits for the pool ids and signer key | F16, F19, F20 | LB-40, LB-42 |
+| [ ] | LD-45 | Route on the Pay screen: every wallet creates its own Route, links its loan with a share, allows payees with a total limit and end date, pays, sees refusals, and pays the loan from new USDC. SDK proven live, screen built; open: one run signed in a browser wallet | F17 | LB-43 |
 
 The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into real venues (Blend, DeFindex) is roadmap only: their testnet USDC is a different token from ours.
 
