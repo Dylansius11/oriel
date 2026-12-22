@@ -18,6 +18,7 @@ export interface DeploymentManifest {
     "nav-feed": { contractId: string; wasmHash: string; deployedLedger: number };
     "oriel-factory": { contractId: string; wasmHash: string; deployedLedger: number };
     "oriel-market": { contractId: string; wasmHash: string; deployedLedger: number };
+    "safe-strategy": { contractId: string; wasmHash: string; deployedLedger: number };
   };
   accountTemplate: {
     wasmHash: string;
@@ -75,6 +76,24 @@ export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH): DeploymentMa
     throw new Error("Manifest missing required contract IDs");
   }
   return parsed;
+}
+
+const TIER2_RECEIPTS_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../deployments/testnet-tier2-receipts.json"
+);
+
+/** The two strategies the router knows. Zenex was deployed after v0.3, so it lives in the Tier 2 receipts. */
+export function loadStrategies(manifest: DeploymentManifest): { name: "safe" | "zenex"; address: string }[] {
+  const raw = fs.readFileSync(TIER2_RECEIPTS_PATH, "utf8").replace(/^\uFEFF/, "");
+  const receipts = JSON.parse(raw) as { contracts?: Record<string, string> };
+  const zenex = receipts.contracts?.["zenex-strategy"];
+  const safe = manifest.contracts["safe-strategy"]?.contractId;
+  if (!safe || !zenex) throw new Error("Manifest missing strategy contract IDs");
+  return [
+    { name: "safe", address: safe },
+    { name: "zenex", address: zenex },
+  ];
 }
 
 export function loadRuntimeConfig(
