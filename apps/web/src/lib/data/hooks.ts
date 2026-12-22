@@ -322,6 +322,7 @@ export function useOwnerCallAction(customBindings?: Partial<OwnerCallSdkBindings
   const invalidateLiveQueries = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["oriel", "testnet"] }),
+      queryClient.invalidateQueries({ queryKey: ["oriel", "autopilot"] }),
       queryClient.invalidateQueries({ queryKey: ["oriel", "onboard"] }),
     ]);
   }, [queryClient]);

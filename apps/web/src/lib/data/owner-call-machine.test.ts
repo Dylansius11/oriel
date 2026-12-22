@@ -8,7 +8,10 @@ import type {
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  describeOwnerAction,
   formatStroopsXlm,
+  getPreparedStrategyWithdrawal,
+  isAutopilotActionKind,
   normalizeDecimalInput,
   OwnerCallController,
   type OwnerCallState,
@@ -233,5 +236,75 @@ describe("OwnerCallController (LD-15 state machine)", () => {
     expect(formatStroopsXlm(42_180n)).toBe("0.004218 XLM");
     expect(formatStroopsXlm(10_000_000n)).toBe("1 XLM");
     expect(normalizeDecimalInput("$1,000,000.50")).toBe("1000000.50");
+  });
+
+  it("describes all five Wave 2 Autopilot actions and reads withdrawal metadata", () => {
+    const usdc = 10_000_000n;
+    const arm = describeOwnerAction(
+      {
+        kind: "arm_protect",
+        buffer: 4_000n * usdc,
+        perCall: 2_000n * usdc,
+        dailyCap: 4_000n * usdc,
+        warningBps: 8700,
+      },
+      V03_FOUNDER.owner,
+    );
+    expect(arm.title).toBe("Arm Protect");
+    expect(arm.amounts.some((a) => a.value.includes("4,000"))).toBe(true);
+    expect(arm.amounts.some((a) => a.value === "87.00%")).toBe(true);
+    expect(isAutopilotActionKind("arm_protect")).toBe(true);
+
+    const disarm = describeOwnerAction({ kind: "disarm_protect" }, V03_FOUNDER.owner);
+    expect(disarm.title).toBe("Disarm Protect");
+    expect(isAutopilotActionKind("disarm_protect")).toBe(true);
+
+    const limit = describeOwnerAction(
+      {
+        kind: "set_earn_limit",
+        strategy: "safe-strategy",
+        strategyName: "Safe",
+        cap: 2_000n * usdc,
+        totalCap: 2_000n * usdc,
+      },
+      V03_FOUNDER.owner,
+    );
+    expect(limit.title).toContain("Safe");
+    expect(limit.summary).toContain("2,000");
+
+    const dep = describeOwnerAction(
+      {
+        kind: "strategy_deposit",
+        strategy: "safe-strategy",
+        strategyName: "Safe",
+        amount: 500n * usdc,
+      },
+      V03_FOUNDER.owner,
+    );
+    expect(dep.summary).toContain("simulated");
+
+    const wd = describeOwnerAction(
+      {
+        kind: "strategy_withdraw",
+        strategy: "zenex-strategy",
+        strategyName: "Zenex",
+        all: true,
+      },
+      V03_FOUNDER.owner,
+    );
+    expect(wd.title).toBe("Withdraw all from Zenex");
+
+    const withMeta = {
+      ...MOCK_PREPARED,
+      withdrawal: {
+        strategy: "CC5L7G3TVG6YATNHPEKDFHH4KD2HW3WEKA3BFEHUJZRFLTGJ5R5576T3",
+        requested: 500n * usdc,
+        fullExit: true,
+        quotedValue: 500n * usdc,
+        quoteLedger: 6379118,
+      },
+    };
+    expect(getPreparedStrategyWithdrawal(withMeta)?.quoteLedger).toBe(6379118);
+    expect(getPreparedStrategyWithdrawal(MOCK_PREPARED)).toBeNull();
   });
 });

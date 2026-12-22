@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import {
   formatStroopsXlm,
+  getPreparedStrategyWithdrawal,
   isWalletActionKind,
   type OwnerCallState,
 } from "../../lib/data/owner-call-machine";
@@ -119,6 +120,10 @@ export function buildPreviewOwnerCallState(kind: OwnerCallPreviewMode): OwnerCal
 function formatSimulationResult(
   state: Extract<OwnerCallState, { phase: "review"; outcome: "ready" }>,
 ): string | null {
+  const withdrawal = getPreparedStrategyWithdrawal(state.prepared);
+  if (withdrawal) {
+    return `${withdrawal.fullExit ? "Quoted full exit" : "Withdraws"} ${formatUnits(withdrawal.requested, { maxFractionDigits: 2 })} test USDC (ledger ${withdrawal.quoteLedger})`;
+  }
   const { result } = state.prepared;
   if (result === null) {
     if (state.descriptor.kind === "add_test_assets") {
@@ -133,6 +138,12 @@ function formatSimulationResult(
     }
     if (state.descriptor.kind === "pool_withdraw") {
       return `Receives ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
+    }
+    if (state.descriptor.kind === "strategy_deposit") {
+      return `Allocates ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
+    }
+    if (state.descriptor.kind === "strategy_withdraw") {
+      return `Returns ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
     }
     return `${formatUnits(result, { maxFractionDigits: 2 })} units`;
   }

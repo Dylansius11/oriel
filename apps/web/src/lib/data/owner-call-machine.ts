@@ -6,7 +6,16 @@ import type {
   OwnerCallSubmitResult,
   PreparedOwnerCall,
 } from "@oriel/sdk/owner-call";
-import { shortenAddress } from "../format";
+import { formatBps, formatUnits, shortenAddress } from "../format";
+import { V03_MANIFEST } from "./v03-proofs";
+
+export interface PreparedStrategyWithdrawal {
+  strategy: string;
+  requested: bigint;
+  fullExit: boolean;
+  quotedValue: bigint;
+  quoteLedger: number;
+}
 
 export type OwnerActionRequest =
   | { kind: "open_loan"; asset: string; pledge: string; draw: string }
@@ -22,7 +31,40 @@ export type OwnerActionRequest =
   | { kind: "add_test_assets" }
   | { kind: "move_in"; amount: string; destination: string }
   | { kind: "pool_deposit"; amount: string }
-  | { kind: "pool_withdraw"; amount?: string; all?: boolean; expectedDisplay?: string };
+  | { kind: "pool_withdraw"; amount?: string; all?: boolean; expectedDisplay?: string }
+  | { kind: "arm_protect"; buffer: bigint; perCall: bigint; dailyCap: bigint; warningBps: number }
+  | { kind: "disarm_protect" }
+  | { kind: "set_earn_limit"; strategy: string; strategyName: string; cap: bigint; totalCap: bigint }
+  | { kind: "strategy_deposit"; strategy: string; strategyName: string; amount: bigint }
+  | { kind: "strategy_withdraw"; strategy: string; strategyName: string; amount?: bigint; all?: boolean };
+
+export type AutopilotActionKind =
+  | "arm_protect"
+  | "disarm_protect"
+  | "set_earn_limit"
+  | "strategy_deposit"
+  | "strategy_withdraw";
+
+export function isAutopilotActionKind(
+  kind: OwnerActionRequest["kind"],
+): kind is AutopilotActionKind {
+  return (
+    kind === "arm_protect" ||
+    kind === "disarm_protect" ||
+    kind === "set_earn_limit" ||
+    kind === "strategy_deposit" ||
+    kind === "strategy_withdraw"
+  );
+}
+
+export function getPreparedStrategyWithdrawal(
+  prepared: PreparedOwnerCall,
+): PreparedStrategyWithdrawal | null {
+  if ("withdrawal" in prepared && prepared.withdrawal && typeof prepared.withdrawal === "object") {
+    return prepared.withdrawal as PreparedStrategyWithdrawal;
+  }
+  return null;
+}
 
 export type WalletActionKind =
   | "add_test_assets"
@@ -284,6 +326,87 @@ export function describeOwnerAction(
         ],
         owner,
       };
+    case "arm_protect": {
+      const buf = `${formatUnits(request.buffer, { maxFractionDigits: 2 })} test USDC`;
+      const perCall = `${formatUnits(request.perCall, { maxFractionDigits: 2 })} test USDC`;
+      const dailyCap = `${formatUnits(request.dailyCap, { maxFractionDigits: 2 })} test USDC`;
+      return {
+        kind: request.kind,
+        title: "Arm Protect",
+        summary: `Reserve ${buf} in your Oriel account for automatic rescue repayments up to ${perCall} per call (${dailyCap} per day) at ${formatBps(request.warningBps)} warning LTV.`,
+        amounts: [
+          { label: "Protect buffer", value: buf },
+          { label: "Limit per rescue", value: perCall },
+          { label: "Daily limit", value: dailyCap },
+          { label: "Warning line", value: formatBps(request.warningBps) },
+          { label: "Helper address", value: shortenAddress(V03_MANIFEST.roles.keeper, 7, 5) },
+        ],
+        owner,
+      };
+    }
+    case "disarm_protect":
+      return {
+        kind: request.kind,
+        title: "Disarm Protect",
+        summary:
+          "Disable Protect on your Oriel account and release the reserved USDC buffer back to idle balance.",
+        amounts: [
+          { label: "Protect rule", value: "Disabled" },
+          { label: "Reserved buffer", value: "0.00 test USDC" },
+        ],
+        owner,
+      };
+    case "set_earn_limit": {
+      const capStr = `${formatUnits(request.cap, { maxFractionDigits: 2 })} test USDC`;
+      const totalStr = `${formatUnits(request.totalCap, { maxFractionDigits: 2 })} test USDC`;
+      return {
+        kind: request.kind,
+        title: `Set ${request.strategyName} Earn limit`,
+        summary:
+          request.cap === 0n
+            ? `Set the ${request.strategyName} limit to 0.00 test USDC (total Earn limit ${totalStr}).`
+            : `Allow up to ${capStr} in ${request.strategyName} (total Earn limit ${totalStr}).`,
+        amounts: [
+          { label: "Strategy", value: request.strategyName },
+          { label: "Strategy cap", value: capStr },
+          { label: "Total Earn limit", value: totalStr },
+        ],
+        owner,
+      };
+    }
+    case "strategy_deposit": {
+      const amtStr = `${formatUnits(request.amount, { maxFractionDigits: 2 })} test USDC`;
+      return {
+        kind: request.kind,
+        title: `Deposit to ${request.strategyName}`,
+        summary: `Allocate ${amtStr} of idle USDC from your Oriel account into ${request.strategyName} (simulated rate).`,
+        amounts: [
+          { label: "Strategy", value: request.strategyName },
+          { label: "Deposit amount", value: amtStr },
+        ],
+        owner,
+      };
+    }
+    case "strategy_withdraw": {
+      const amtStr = `${formatUnits(request.amount ?? 0n, { maxFractionDigits: 2 })} test USDC`;
+      return {
+        kind: request.kind,
+        title: request.all
+          ? `Withdraw all from ${request.strategyName}`
+          : `Withdraw from ${request.strategyName}`,
+        summary: request.all
+          ? `Withdraw the full quoted balance from ${request.strategyName} back to your Oriel account.`
+          : `Withdraw ${amtStr} from ${request.strategyName} back to your Oriel account.`,
+        amounts: [
+          { label: "Strategy", value: request.strategyName },
+          {
+            label: request.all ? "Withdrawal mode" : "Withdraw amount",
+            value: request.all ? "Full quoted balance" : amtStr,
+          },
+        ],
+        owner,
+      };
+    }
   }
 }
 
@@ -291,6 +414,42 @@ export async function dispatchOwnerCallBuild(
   session: WalletSession,
   request: OwnerActionRequest,
 ): Promise<OwnerCallBuildResult> {
+  if (isAutopilotActionKind(request.kind)) {
+    const autopilotSdk = await import("@oriel/sdk/autopilot");
+    switch (request.kind) {
+      case "arm_protect":
+        return autopilotSdk.buildArmProtect(session, {
+          buffer: request.buffer,
+          perCall: request.perCall,
+          dailyCap: request.dailyCap,
+          warningBps: request.warningBps,
+        });
+      case "disarm_protect":
+        return autopilotSdk.buildDisarmProtect(session);
+      case "set_earn_limit":
+        return autopilotSdk.buildSetEarnLimit(session, {
+          strategy: request.strategy,
+          cap: request.cap,
+          totalCap: request.totalCap,
+        });
+      case "strategy_deposit":
+        return autopilotSdk.buildStrategyDeposit(session, {
+          strategy: request.strategy,
+          amount: request.amount,
+        });
+      case "strategy_withdraw":
+        return request.all
+          ? autopilotSdk.buildStrategyWithdraw(session, {
+              strategy: request.strategy,
+              all: true,
+            })
+          : autopilotSdk.buildStrategyWithdraw(session, {
+              strategy: request.strategy,
+              amount: request.amount ?? 0n,
+            });
+    }
+  }
+
   if (isWalletActionKind(request.kind)) {
     const walletSdk = await import("@oriel/sdk/wallet-call");
     switch (request.kind) {
