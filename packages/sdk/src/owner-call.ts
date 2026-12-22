@@ -8,6 +8,7 @@ import { parseAmount7 } from "./amounts.js";
 import type { ContractAddress, LoanId, WalletSession } from "./domain.js";
 import { encodeOwnerCall } from "./owner-call-abi.js";
 import { decodeSimulationRefusal } from "./refusals.js";
+import { routeAddressFor, routeCreateArgs } from "./route-address.js";
 import { createTestnetReader, loanIdArg } from "./testnet.js";
 import {
   actionReadFailure, type CallFailure, type CallRefusal, checkBuildSession, defaultServer, invalidBuild, manifest,
@@ -22,6 +23,7 @@ export type {
 } from "./transaction-build.js";
 
 const accountMethod = "owner_call";
+const routeMethods = ["set_payee_limit", "pay", "set_auto_repay", "sweep_repay"];
 
 function loanNumber(id: LoanId | bigint): bigint {
   const value = loanIdArg(id);
@@ -36,7 +38,7 @@ async function simulateOwnerCall(session: WalletSession, call: () => OwnerCall, 
     const account = deriveOrielAddress(session.owner, manifest);
     const action = call();
     const operation = new Contract(account).call(accountMethod, encodeOwnerCall(action));
-    return prepareWalletAction(session, account, { operation, padStrategyWithdraw: action.tag === "StrategyWithdraw" }, options);
+    return prepareWalletAction(session, account, { operation, padForAccrual: action.tag === "StrategyWithdraw" }, options);
   } catch (error) {
     return invalidBuild(error instanceof Error ? error.message : "Invalid owner_call arguments.");
   }
@@ -187,18 +189,25 @@ function transactionKind(transaction: Transaction, account: string): "classic" |
     return valid ? "classic" : null;
   }
   const [operation] = operations;
-  if (operations.length !== 1 || operation.type !== "invokeHostFunction" || operation.source !== undefined
-    || operation.func.type !== "hostFunctionTypeInvokeContract") return null;
+  if (operations.length !== 1 || operation.type !== "invokeHostFunction" || operation.source !== undefined) return null;
+  // Creating the wallet's own Route: the whole call must be byte for byte the one this SDK builds.
+  if (operation.func.type === "hostFunctionTypeCreateContractV2") {
+    return operation.func.value.equals(routeCreateArgs(transaction.source)) ? "soroban" : null;
+  }
+  if (operation.func.type !== "hostFunctionTypeInvokeContract") return null;
   const call = operation.func.value;
   const target = Address.fromScAddress(call.contractAddress).toString();
   const method = call.functionName.toString();
   if (target === account && method === accountMethod) return "soroban";
-  const owner = scValToNative(call.args[0]);
-  if (owner === transaction.source && (
-    (target === manifest.contracts["oriel-market"].contractId && (method === "deposit" || method === "withdraw"))
-    || (target === manifest.assets.fundShare.contractId && method === "transfer" && scValToNative(call.args[1]) === account)
-  )) return "soroban";
-  return null;
+  const source = transaction.source;
+  const route = routeAddressFor(source);
+  if (target === route) return routeMethods.includes(method) ? "soroban" : null;
+  if (scValToNative(call.args[0]) !== source) return null;
+  if (target === manifest.contracts["oriel-market"].contractId) return method === "deposit" || method === "withdraw" ? "soroban" : null;
+  if (method !== "transfer") return null;
+  const to = scValToNative(call.args[1]);
+  return (target === manifest.assets.fundShare.contractId && to === account)
+    || (target === manifest.assets.usdc.contractId && to === route) ? "soroban" : null;
 }
 
 function tooLittleXlm(result: xdr.TransactionResult | undefined): boolean {

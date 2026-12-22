@@ -28,6 +28,10 @@
       "types": "./dist/owner-call.d.ts",
       "import": "./dist/owner-call.js"
     },
+    "./route": {
+      "types": "./dist/route.d.ts",
+      "import": "./dist/route.js"
+    },
     "./safeguards": {
       "types": "./dist/safeguards.d.ts",
       "import": "./dist/safeguards.js"

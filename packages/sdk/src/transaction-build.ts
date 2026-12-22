@@ -79,7 +79,9 @@ type SorobanAction = {
   operation: xdr.Operation;
   authMode?: "fee-only";
   checkAuth?: (auth: xdr.SorobanAuthorizationEntry[]) => boolean;
-  padStrategyWithdraw?: boolean;
+  padForAccrual?: boolean;
+  /** A create-contract action returns this address and no value. */
+  createdAddress?: string;
 };
 
 export async function prepareWalletAction(
@@ -133,8 +135,8 @@ export async function prepareWalletAction(
     const { instructions, diskReadBytes } = data.resources;
     let { writeBytes } = data.resources;
     let minResourceFee = BigInt(simulation.minResourceFee);
-    if (action.padStrategyWithdraw) {
-      // Accrued yield between simulation and close can increase write cost.
+    if (action.padForAccrual) {
+      // Accrued yield or debt between simulation and landing can increase write cost.
       writeBytes += 1024;
       minResourceFee += 100_000n;
       simulation = {
@@ -146,8 +148,11 @@ export async function prepareWalletAction(
       };
     }
     const assembled = rpc.assembleTransaction(raw, simulation).build();
+    let value: OwnerCallValue = null;
+    if (action.createdAddress === undefined) value = decodeActionValue(result.retval);
+    else if (scValToNative(result.retval) !== action.createdAddress) throw new TypeError("Unexpected created contract address.");
     return {
-      kind: "ready", unsignedXdr: assembled.toXDR(), account, result: decodeActionValue(result.retval),
+      kind: "ready", unsignedXdr: assembled.toXDR(), account, result: value,
       simulatedLedger: simulation.latestLedger,
       estimate: { totalFee: BigInt(assembled.fee), minResourceFee, instructions, diskReadBytes, writeBytes },
     };
