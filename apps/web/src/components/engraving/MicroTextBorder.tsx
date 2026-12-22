@@ -19,6 +19,7 @@ export function MicroTextBorder({
   return (
     <div
       aria-hidden="true"
+      data-microtext=""
       className={cn(
         "w-full overflow-hidden whitespace-nowrap border-y py-1 font-mono text-[7px] uppercase tracking-[0.16em] select-none",
         tone === "ink"

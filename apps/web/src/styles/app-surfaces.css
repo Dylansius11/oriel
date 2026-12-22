@@ -1,0 +1,112 @@
+/*
+ * Surface theme for the app shell only. The landing page keeps the engraved
+ * ledger look. Inside /app: one palette (cream, ink, gilt), soft cards, one
+ * visible frame per block, and sentence-case labels. Green and red mean status.
+ */
+
+[data-app-shell] {
+  --paper: #f4f1ea;
+  --color-paper: #f4f1ea;
+  --paper-2: #ece8de;
+  --color-paper-2: #ece8de;
+  --vellum: #fffdf9;
+  --color-vellum: #fffdf9;
+  --hairline: #e7e1d4;
+  --color-hairline: #e7e1d4;
+
+  --r-xs: 10px;
+  --r-sm: 12px;
+  --r-md: 20px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+
+  --card-shadow: 0 1px 2px rgba(40, 30, 12, 0.05), 0 18px 44px -30px rgba(40, 30, 12, 0.38);
+}
+
+/* Components layer: an explicit rounded-* utility still wins. */
+@layer components {
+  [data-app-shell] :where([data-frame], [data-card], [data-hero], .border.border-hairline) {
+    border-radius: var(--r-md);
+  }
+}
+
+/* Cards float instead of being outlined. */
+[data-app-shell] main :where([data-frame], [data-card], .border-hairline.border.bg-vellum) {
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--card-shadow);
+}
+
+[data-app-shell] main [data-hero] {
+  box-shadow: 0 30px 60px -36px rgba(20, 14, 4, 0.6);
+}
+
+@media (hover: hover) {
+  [data-app-shell] main [data-lift] {
+    transition:
+      transform 0.3s var(--ease-out),
+      box-shadow 0.3s var(--ease-out);
+  }
+
+  [data-app-shell] main [data-lift]:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 30px 50px -30px rgba(40, 30, 12, 0.45);
+  }
+}
+
+/* One frame per block: a box inside a card becomes a tinted well. */
+[data-app-shell]
+  main
+  :is([data-frame], .border-hairline.border.bg-vellum)
+  :is(div, section, article, dl, li).border.border-hairline {
+  border-color: transparent;
+  border-radius: var(--r-sm);
+  box-shadow: none;
+}
+
+[data-app-shell]
+  main
+  :is([data-frame], .border-hairline.border.bg-vellum)
+  :is(div, section, article, dl, li).border.border-hairline.bg-vellum {
+  background-color: var(--paper);
+}
+
+/* Engraved corner ticks and micro-print belong to the landing page. */
+[data-app-shell] :is([data-tick], [data-microtext]) {
+  display: none;
+}
+
+/* Words read as words, not as terminal output. */
+[data-app-shell] .uppercase {
+  text-transform: none;
+  letter-spacing: 0.005em;
+}
+
+[data-app-shell] .font-mono-label,
+[data-app-shell] .font-mono.uppercase {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  text-transform: none;
+}
+
+[data-app-shell] p.font-mono {
+  font-family: var(--font-sans);
+}
+
+[data-app-shell] [data-variant] {
+  text-transform: none;
+  letter-spacing: 0.005em;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* No text under 12px in the app. */
+[data-app-shell] :is(.text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]) {
+  font-size: 12px;
+}
+
+[data-app-shell] :is(.text-\[11px\], .text-\[11\.5px\]) {
+  font-size: 13px;
+}

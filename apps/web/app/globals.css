@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../src/styles/tokens.css";
+@import "../src/styles/app-surfaces.css";
 
 @layer base {
   html {
@@ -58,10 +59,6 @@
     outline-color: var(--gilt-200);
   }
 
-  /* Engraved instrument radius discipline inside /app */
-  [data-app-shell] {
-    --btn-radius: var(--r-xs);
-  }
 
   /* Custom scrollbar (revamp-v2 section 5.2) */
   ::-webkit-scrollbar {

@@ -46,13 +46,14 @@ export function RegistrationFrame({
         padded && "p-5 sm:p-7",
         className,
       )}
+      data-frame=""
       {...rest}
     >
       {/* Four 6px corner registration ticks */}
-      <span aria-hidden="true" className={cn("pointer-events-none absolute -top-px -left-px h-1.5 w-1.5 border-t border-l", tick)} />
-      <span aria-hidden="true" className={cn("pointer-events-none absolute -top-px -right-px h-1.5 w-1.5 border-t border-r", tick)} />
-      <span aria-hidden="true" className={cn("pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l", tick)} />
-      <span aria-hidden="true" className={cn("pointer-events-none absolute -bottom-px -right-px h-1.5 w-1.5 border-b border-r", tick)} />
+      <span data-tick="" aria-hidden="true" className={cn("pointer-events-none absolute -top-px -left-px h-1.5 w-1.5 border-t border-l", tick)} />
+      <span data-tick="" aria-hidden="true" className={cn("pointer-events-none absolute -top-px -right-px h-1.5 w-1.5 border-t border-r", tick)} />
+      <span data-tick="" aria-hidden="true" className={cn("pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l", tick)} />
+      <span data-tick="" aria-hidden="true" className={cn("pointer-events-none absolute -bottom-px -right-px h-1.5 w-1.5 border-b border-r", tick)} />
       {children}
     </div>
   );
