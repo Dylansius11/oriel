@@ -1,3 +1,17 @@
+export { accountKey, decodeSacBalance, sacBalanceKey } from "./sac-balances.js";
+
+export const onboardGrant = { shares: "120000", walletUsdc: "5000", accountUsdc: "6000" } as const;
+
+export type OnboardNext = "fund" | "sign-trustlines" | "move-in" | "done";
+export type OnboardStatus =
+  | { enabled: false; reason: string }
+  | { enabled: true; next: OnboardNext; account: string; grant: typeof onboardGrant };
+export type OnboardStep = { id: string; hash?: string; ledger?: number; skipped?: true };
+export type OnboardResult =
+  | { kind: "success"; next: OnboardNext; account: string; steps: OnboardStep[] }
+  | { kind: "rate-limited"; retryAfterSeconds: number }
+  | { kind: "disabled" | "failed"; message: string };
+
 export interface DemoActors {
   issuer: string;
   keeper: string;

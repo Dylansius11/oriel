@@ -5,7 +5,7 @@ import captured from "../../../deployments/owner-call-lien-active-simulation.jso
 import receipts from "../../../deployments/testnet-owner-call-receipts.json" with { type: "json" };
 import manifest from "../../../deployments/testnet-owner-call.json" with { type: "json" };
 import {
-  buildAddCollateral, buildBorrowMore, buildOpenLoan, buildOwnerCall, buildReleaseCollateral, buildRepay, buildRepayAndClose,
+  buildAddCollateral, buildBorrowMore, buildOpenLoan, buildOwnerCall, buildReleaseCollateral, buildRepay, buildRepayAndClose, buildRepayInFull,
   buildSendStable, buildTransferAsset, buildWithdrawFree, type OwnerCall, type OwnerCallBuildOptions, type OwnerCallBuildResult,
   signOwnerCall, submitOwnerCall,
 } from "../src/owner-call.js";
@@ -122,6 +122,31 @@ it("returns the simulated repayment and assembled resources in consumer units", 
   });
   expect(transaction(result.unsignedXdr).fee).toBe("2400");
 });
+
+it.each([[100n, 101n], [101n, 103n], [42_123_456_789n, 42_544_691_357n]])(
+  "uses live debt %s and encodes a rounded-up cap of %s while quoting only the debt",
+  async (debt, cap) => {
+    const repayment = { paid: debt, debt_remaining: 0n, closed: true };
+    const server = builderServer(nativeToScVal(repayment));
+    server.simulateTransaction.mockImplementationOnce(async (tx) => {
+      if (!(tx instanceof Transaction)) throw new Error("Expected an ordinary transaction");
+      const { call } = ownerInvocation(tx);
+      expect(call.functionName.toString()).toBe("loan_debt");
+      expect(Address.fromScAddress(call.contractAddress).toString()).toBe(manifest.contracts["oriel-market"].contractId);
+      expect(call.args[0]).toEqual(xdr.ScVal.scvU64(id));
+      return {
+        id: "debt", latestLedger: ledger, events: [], _parsed: true,
+        transactionData: new SorobanDataBuilder(), minResourceFee: "0",
+        result: { auth: [], retval: nativeToScVal(debt) },
+      };
+    });
+    const result = prepared(await buildRepayInFull(session, { loanId }, { server }));
+    expect(result.result).toEqual(repayment);
+    const { call } = ownerInvocation(transaction(result.unsignedXdr));
+    const expected = received.funcArgsToScVals("owner_call", { call: { tag: "RepayAndClose", values: [id, cap] } });
+    expect(call.args.map((arg) => arg.toXDR("base64"))).toEqual(expected.map((arg) => arg.toXDR("base64")));
+  },
+);
 
 it.each([100, 101, 102, 115, 116, 117, 118] as const)("surfaces account refusal #%s without an envelope", async (code) => {
   const server = builderServer();

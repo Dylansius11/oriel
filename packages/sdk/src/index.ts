@@ -3,13 +3,17 @@ export { formatAmount7, formatBps, formatNav7, parseAmount7 } from "./amounts.js
 export { createOrielClient, type FixtureClient, type FixtureClientOptions, type TestnetClientOptions } from "./client.js";
 export type {
   AccountView,
+  ActiveLoan,
   Amount7,
   AssetId,
+  Autopilot,
+  Balances,
   BasisPoints,
   CloseReason,
   ContractAddress,
   Health,
   LedgerSeconds,
+  LenderPosition,
   Loan,
   LoanId,
   Mode,
