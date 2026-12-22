@@ -200,13 +200,32 @@ The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into re
 
 | | Wave | Contents | Who | Done when |
 | --- | --- | --- | --- | --- |
-| [ ] | W1 | Live balances and loan discovery, full repay, Move in with test funds, Earn deposit and withdraw, borrow more | Sol, agy | An empty wallet can move in, borrow, refresh, repay in full, move out and lend |
+| [x] | W1 | Live balances and loan discovery, full repay, Move in with test funds, Earn deposit and withdraw, borrow more | Sol, agy | An empty wallet can move in, borrow, refresh, repay in full, move out and lend |
 | [ ] | W2 | LD-40 | Sol, agy, Bagas (bot) | One unattended rescue and one unattended strategy move landed on testnet |
-| [ ] | W3 | LD-44, LD-43 | Sol, agy, Bagas (key, state) | A manipulated price is refused by the contract live on screen |
+| [ ] | W3 | LD-44, LD-43. Screen, SDK and server route are built; the live price check waits for Bagas (OpenSpec task 4.1: pool ids and signer key) | Sol, agy, Bagas (key, state) | A manipulated price is refused by the contract live on screen |
 | [ ] | W4 | LD-45 | Sol, agy, Bagas (state) | A payment, a refusal and a sweep are visible |
 | [ ] | W5 | Manifest promotion, full wallet test, hosting, README, video, public repo, submission | Dylan, lead | Submitted on DoraHacks |
 
 Feature freeze is 2026-12-27. If time runs short, cut in this order: LD-42, W4, the Earn router part of LD-40. W1 and the submission are never cut.
+
+**W1 proof [V 2026-12-22].** A fresh throwaway wallet ran the whole path on testnet through the app's own onboarding API and the public SDK builders, signed by a local key: loan #7 opened with 120,000 ORSH pledged and 50,000 test USDC drawn, repaid in full (`Repaid`, debt 0, no lien), and every share returned to the wallet. All 12 transactions are confirmed on Horizon.
+
+| Step | Ledger | Transaction |
+| --- | --- | --- |
+| Wallet funded | 6379696 | `16d625a7613cad779a542fa5de2fae6458a380d77ca4ac40cf07ddb1764440b0` |
+| Oriel account deployed | 6379697 | `38235dd14b2e70337b5f3eaf7346e76a47b0eba80ada5d48ab5c404457394f9e` |
+| Oriel account authorized | 6379698 | `3b3833e86d5e4aea5c13aa1b17dc56994896762611cf04b3b2b6b9f2917578cf` |
+| Trustlines | 6379700 | `075f722f44e0c40f7692122291e764d4a7888690ef4a473cbb021b6d0e707668` |
+| Account USDC granted | 6379702 | `278aa5bc32be4a255b379b0c4e450ff737d548f7045c2733745f9ff93c00f9e4` |
+| Wallet ORSH and USDC granted | 6379703 | `047d917a7a4b36ef22cdcd4704942f18d0d05ae6b67241d98eb9918146f99d5b` |
+| Move in | 6379705 | `c4048000bfa96e1e6e148d00d8b83b98b4ab259562475ff526ec9ca3e70c3581` |
+| Borrow | 6379707 | `905490f17f558c8b4d3f6d1a4f8aab620abe5a7c8522810fd45543ec8e93ed96` |
+| Repay in full | 6379709 | `ce9abd6fc3f920676a8fd0acbbd7ff98bc6a67a2dd785a69913df66d0ba2b54c` |
+| Move out | 6379711 | `f7cb7f10501584c90da6a3c4c8826d9be9a79e767f4f8177664fd9aeb91c867d` |
+| Earn deposit | 6379713 | `8b47881a40b53bb1e9e47868c416d6e03930ee74c4acd33b987b3de33ba6fdfa` |
+| Earn withdraw | 6379715 | `3f46e57b82a037568de778764c96c9fb423f7c2b8b2e48ea9c887eeae32c5527` |
+
+Not covered by this run: signing from a browser wallet for these new steps, and Borrow more. Both belong to Dylan's full wallet test in W5.
 
 ## Shared tasks
 
