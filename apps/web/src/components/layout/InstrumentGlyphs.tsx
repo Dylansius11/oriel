@@ -94,10 +94,21 @@ export function EarnGlyph({ active, className }: InstrumentGlyphProps) {
 }
 
 /**
- * Safeguards: faceted escutcheon perimeter with vertical plumb rule and gilt registration point.
- * Symbolizes on-chain refusal bounds, price checks, and time-delayed release rules.
+ * Pay: a folded note leaving the hand, for money in and money out.
  */
-export function SafeguardsGlyph({ active, className }: InstrumentGlyphProps) {
+export function PayGlyph({ active, className }: InstrumentGlyphProps) {
+  return (
+    <GlyphCanvas className={className}>
+      <path d="M17.75 2.25L2.5 8.4L8.6 11.4L11.6 17.5L17.75 2.25Z" />
+      <path d="M8.6 11.4L17.75 2.25" strokeOpacity={active ? 1 : 0.72} />
+    </GlyphCanvas>
+  );
+}
+
+/**
+ * Protect: faceted escutcheon with a plumb rule and a registration point.
+ */
+export function ProtectGlyph({ active, className }: InstrumentGlyphProps) {
   return (
     <GlyphCanvas className={className}>
       <path d="M10 2.25L16.5 4.75V10.1C16.5 14 13.7 16.55 10 17.85C6.3 16.55 3.5 14 3.5 10.1V4.75L10 2.25Z" />

@@ -357,7 +357,7 @@ export function ProtectArmingForm({
     return (
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono-label text-muted">PROTECT RULE · NOT ARMED</span>
+          <span className="font-mono-label text-muted">Protect rule · not set</span>
           <WaxSeal label="Locked while loan is open" code="AccountLocked" tone="ochre" size="sm" />
         </div>
 
@@ -532,7 +532,7 @@ export function ProtectArmingForm({
   return (
     <RegistrationFrame surface="vellum" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono-label text-gilt-600">ARM PROTECT · BEFORE BORROWING</span>
+        <span className="font-mono-label text-gilt-600">Set up Protect before borrowing</span>
         <WaxSeal label="Not armed" tone="ink" size="sm" />
       </div>
 

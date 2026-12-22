@@ -61,7 +61,7 @@ export function RouteTakeBack({
           )
         }
       >
-        TAKE MONEY BACK
+        Take money back
       </PanelTitle>
 
       {pending ? (

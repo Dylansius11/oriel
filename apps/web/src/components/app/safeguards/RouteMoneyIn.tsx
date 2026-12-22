@@ -56,7 +56,7 @@ export function SendInPanel({
           )
         }
       >
-        SEND TEST USDC IN
+        Send test USDC in
       </PanelTitle>
 
       <label htmlFor="route-send-in" className="sr-only">
@@ -119,7 +119,7 @@ export function PayLoanPanel({
           )
         }
       >
-        PAY YOUR LOAN
+        Pay your loan
       </PanelTitle>
 
       {sweep.ready && autoRepay ? (

@@ -56,6 +56,23 @@ import {
   type OwnerCallPreviewMode,
   OwnerCallSheet,
 } from "./OwnerCallSheet";
+import { FeatureHero } from "./FeatureHero";
+import { HowItWorks } from "./HowItWorks";
+
+const BORROW_STEPS = [
+  {
+    title: "Keep your shares",
+    body: "Your fund shares sit in your own Oriel account. They are not sold.",
+  },
+  {
+    title: "Choose an amount",
+    body: "Pick how many test dollars you need, up to your limit. Check it, then sign.",
+  },
+  {
+    title: "Pay back any time",
+    body: "Repay to unlock your shares. If the price falls too far first, shares can be taken to cover the loan.",
+  },
+] as const;
 
 const FIXTURE_COLLATERAL_SHARES = 12_000_000_000_000n; // 1,200,000 ORSH (fixture mode only)
 const MAX_LTV_BPS = 8500;
@@ -371,27 +388,38 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
   if (isLiveMode && !hasLiveWallet && !devState && !previewState) {
     return (
       <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1">
-          <div>
-            <h1 className="font-display text-[clamp(30px,3vw,42px)] leading-tight text-ink">
-              Borrow test USDC
-            </h1>
-            <p className="mt-1 text-[13.5px] text-ink-2">
-              Connect your Stellar wallet to borrow against test ORSH held in your Oriel account.
-            </p>
-          </div>
-          <span className="inline-flex w-fit shrink-0 whitespace-nowrap items-center gap-2 border border-hairline bg-vellum px-3 py-1.5 font-mono text-[11px] text-ink tabular-nums">
-            <span aria-hidden="true" className={cn("size-1.5 rounded-full", isNavStale ? "bg-danger" : "bg-ok")} />
-            <span className="text-muted">Pool cash</span>
-            {poolQuery.isLoading ? (
-              <ValueSkeleton className="h-3.5 w-20" />
-            ) : poolCash !== null ? (
-              <span className="font-medium">{formatUsdc(poolCash, 0)}</span>
-            ) : (
-              <span className="text-muted">Unavailable</span>
-            )}
-          </span>
-        </div>
+        <FeatureHero
+          manifest={manifest}
+          art="A11"
+          name="Borrow"
+          title="Get cash. Keep your shares."
+          lead="Borrow test dollars against your fund shares. You do not have to sell them, and nothing moves until you sign."
+          actions={
+            <>
+              <Button variant="inverted" size="md" onClick={openModal}>
+                Connect wallet
+                <ArrowRightIcon size={14} />
+              </Button>
+              {!isLiveMode && (
+                <Button variant="inverted-secondary" size="md" onClick={connectFixtureDemo}>
+                  Demo session
+                </Button>
+              )}
+            </>
+          }
+          stats={[
+            {
+              label: "Cash ready to lend",
+              value: poolQuery.isLoading ? (
+                <ValueSkeleton surface="dark" className="h-6 w-28" />
+              ) : poolCash !== null ? (
+                formatUsdc(poolCash, 0)
+              ) : (
+                "Unavailable"
+              ),
+            },
+          ]}
+        />
 
         {liveReadError && (
           <ReadErrorStrip
@@ -400,33 +428,40 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           />
         )}
 
-        <RegistrationFrame surface="vellum" className="space-y-4 max-w-[640px]">
-          <span className="font-mono-label text-muted">SELF-CUSTODY BORROW</span>
-          <h2 className="font-display text-[28px] leading-tight text-ink">
-            Connect your wallet to see your collateral and borrowing limit.
-          </h2>
-          <p className="text-[14px] leading-relaxed text-ink-2">
-            Every number on this screen reads directly from your Oriel account on Stellar Testnet.
-            Nothing is borrowed until you review and sign in your wallet.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button variant="primary" size="md" onClick={openModal}>
-              Connect wallet
-              <ArrowRightIcon size={14} />
-            </Button>
-            {!isLiveMode && (
-              <Button variant="secondary" size="md" onClick={connectFixtureDemo}>
-                Demo session
-              </Button>
-            )}
-          </div>
-        </RegistrationFrame>
+        <HowItWorks steps={BORROW_STEPS} />
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <FeatureHero
+        manifest={manifest}
+        art="A11"
+        compact
+        name="Borrow"
+        title="Get cash. Keep your shares."
+        lead={
+          liveDataLoading ? (
+            <ValueSkeleton surface="dark" className="h-4 w-72" />
+          ) : (
+            `Put up ${pledgedSharesFormatted} and borrow up to ${formatUsdc(maxBorrow, 0)}. Your shares stay in your account.`
+          )
+        }
+        stats={[
+          {
+            label: "Cash ready to lend",
+            value: poolQuery.isLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-28" />
+            ) : poolCash !== null ? (
+              formatUsdc(poolCash, 0)
+            ) : (
+              "Unavailable"
+            ),
+          },
+        ]}
+      />
+
       {/* Live RPC Error Strip */}
       {liveReadError && (
         <ReadErrorStrip
@@ -451,7 +486,7 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
       {hasExistingLiveLoan && activeLoanQuery.data && (
         <RegistrationFrame surface="vellum" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="font-mono-label text-gilt-600">ACTIVE LOAN OPEN</span>
+            <span className="font-mono-label text-gilt-600">Active loan open</span>
             <p className="text-[14px] text-ink">
               Loan #{activeLoanQuery.data.loanId} is already active on your Oriel account. Use
               Borrow more in the Vault to draw additional test USDC against it.
@@ -472,7 +507,7 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
         collateralShares <= 0n && (
           <RegistrationFrame surface="vellum" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <span className="font-mono-label text-muted">NO SHARES IN ORIEL ACCOUNT</span>
+              <span className="font-mono-label text-muted">No shares in your Oriel account</span>
               <p className="text-[14px] text-ink">
                 Your Oriel account holds 0 test ORSH. Move test shares into your Oriel account first
                 to unlock borrowing.
@@ -485,35 +520,6 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           </RegistrationFrame>
         )}
 
-      {/* Header Row: 1 title + 1 orienting line + pool cash readout */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-1">
-        <div>
-          <h1 className="font-display text-[clamp(30px,3vw,42px)] leading-tight text-ink">
-            {isLiveMode ? "Borrow test USDC" : "Borrow USDC"}
-          </h1>
-          <p className="mt-1 text-[13.5px] text-ink-2 tabular-nums">
-            {liveDataLoading ? (
-              <ValueSkeleton className="h-4 w-72" />
-            ) : (
-              <>
-                Pledge {pledgedSharesFormatted} in place; draw up to {formatUsdc(maxBorrow, 0)}.
-              </>
-            )}
-          </p>
-        </div>
-        <span className="inline-flex w-fit shrink-0 whitespace-nowrap items-center gap-2 border border-hairline bg-vellum px-3 py-1.5 font-mono text-[11px] text-ink tabular-nums">
-          <span aria-hidden="true" className={cn("size-1.5 rounded-full", isNavStale ? "bg-danger" : "bg-ok")} />
-          <span className="text-muted">Pool cash</span>
-          {poolQuery.isLoading ? (
-            <ValueSkeleton className="h-3.5 w-20" />
-          ) : poolCash !== null ? (
-            <span className="font-medium">{formatUsdc(poolCash, 0)}</span>
-          ) : (
-            <span className="text-muted">Unavailable</span>
-          )}
-        </span>
-      </div>
-
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <RegistrationFrame surface="vellum" className="xl:col-span-7 space-y-6">
@@ -521,7 +527,7 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="borrow-amount-input" className="font-mono-label text-muted">
-                DRAW AMOUNT
+                Draw amount
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {(isLiveMode

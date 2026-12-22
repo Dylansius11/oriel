@@ -44,7 +44,7 @@ const PROTOCOL_MEGA_ROWS: ReadonlyArray<MegaRow> = [
   {
     title: "Autopilot",
     description: "Scoped rescue buffer armed at 87% LTV so overnight drops repay before foreclosure.",
-    href: "/app?tab=autopilot",
+    href: "/app/protect",
     artId: "A09",
     code: "TIER 1 PREVIEW",
   },

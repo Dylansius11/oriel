@@ -84,7 +84,7 @@ export function RouteAllowPayeeForm({
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="space-y-1 lg:col-span-5">
           <label htmlFor="route-payee-addr" className="block font-mono-label text-muted">
-            PAYEE ADDRESS
+            Payee address
           </label>
           <input
             id="route-payee-addr"
@@ -110,7 +110,7 @@ export function RouteAllowPayeeForm({
 
         <div className="space-y-1 lg:col-span-3">
           <label htmlFor="route-payee-cap" className="block font-mono-label text-muted">
-            TOTAL LIMIT
+            Total limit
           </label>
           <input
             id="route-payee-cap"

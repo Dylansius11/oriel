@@ -59,7 +59,7 @@ export function EndDatePicker({
 }) {
   return (
     <fieldset className="min-w-0 space-y-1">
-      <legend className="mb-1 block font-mono-label text-muted">END DATE</legend>
+      <legend className="mb-1 block font-mono-label text-muted">End date</legend>
       <div className="flex flex-wrap gap-1.5">
         {EXPIRY_PRESETS.map((opt) => (
           <button

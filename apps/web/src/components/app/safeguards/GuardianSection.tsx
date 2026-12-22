@@ -394,7 +394,7 @@ export function GuardianSection({
         {/* Header Band */}
         <div className="p-5 sm:p-7 border-b border-hairline flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-[66ch]">
-            <span className="font-mono-label text-muted">03 . GUARDIAN (ACCOUNT SAFEGUARD)</span>
+            <span className="font-mono-label text-muted">Guardian: large payments wait first</span>
             <h2
               id="guardian-heading"
               className="font-display text-[clamp(26px,2.8vw,34px)] leading-[1.06] text-ink"
@@ -464,7 +464,7 @@ export function GuardianSection({
             {!walletConnected && !hasOpenLoan && (
               <div className="p-5 sm:p-6 bg-paper flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <span className="font-mono-label text-muted">WALLET NEEDED TO SAVE ON-CHAIN</span>
+                  <span className="font-mono-label text-muted">Wallet needed to save on-chain</span>
                   <p className="text-[13.5px] leading-relaxed text-ink-2">
                     You can create and download your guardian key file right now. Connect a Stellar
                     wallet on testnet to save Step 2 and queue payments in Step 3.
@@ -480,7 +480,7 @@ export function GuardianSection({
             {guardian?.enabled && (
               <div className="p-5 sm:p-6 bg-paper space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="font-mono-label text-ok">ACTIVE GUARDIAN RULE</span>
+                  <span className="font-mono-label text-ok">Active Guardian rule</span>
                   {removeGate.allowed ? (
                     <Button variant="secondary" size="sm" onClick={() => void onClearGuardian()}>
                       Remove Guardian
@@ -522,7 +522,7 @@ export function GuardianSection({
             {/* STEP 1: CREATE GUARDIAN KEY */}
             <div className="p-5 sm:p-7 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-label text-muted">STEP 1 OF 3</span>
+                <span className="font-mono-label text-muted">Step 1 of 3</span>
                 {hasDownloadedKey && (
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.07em] text-ok">
                     <CheckIcon size={12} />
@@ -609,7 +609,7 @@ export function GuardianSection({
             {/* STEP 2: THRESHOLD + DELAY (STRICTLY CLOSED UNTIL DOWNLOADED) */}
             <div className="p-5 sm:p-7 space-y-4" data-testid="guardian-step-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-label text-muted">STEP 2 OF 3</span>
+                <span className="font-mono-label text-muted">Step 2 of 3</span>
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-muted">
                   {step2Gate.unlocked ? "Open . 1 wallet signature" : "Closed until Step 1 download"}
                 </span>
@@ -637,7 +637,7 @@ export function GuardianSection({
                       htmlFor="guardian-threshold-input"
                       className="block font-mono-label text-muted"
                     >
-                      WAITING THRESHOLD (TEST USDC)
+                      Waiting threshold (test USDC)
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -676,7 +676,7 @@ export function GuardianSection({
 
                   {/* Delay choice */}
                   <div className="space-y-2">
-                    <span className="block font-mono-label text-muted">WAITING PERIOD</span>
+                    <span className="block font-mono-label text-muted">Waiting period</span>
                     <fieldset className="m-0 p-0 border-0 min-w-0">
                       <legend className="sr-only">Guardian waiting period</legend>
                       <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline bg-paper">
@@ -739,7 +739,7 @@ export function GuardianSection({
             {/* STEP 3: SEND USDC & QUEUED PAYMENTS */}
             <div className="p-5 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono-label text-muted">STEP 3 OF 3</span>
+                <span className="font-mono-label text-muted">Step 3 of 3</span>
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-muted tabular-nums">
                   {queueDisplayState === "loading"
                     ? "Checking queue..."
@@ -778,7 +778,7 @@ export function GuardianSection({
                         htmlFor="guardian-recipient-input"
                         className="block font-mono-label text-muted"
                       >
-                        RECIPIENT ADDRESS
+                        Recipient address
                       </label>
                       <input
                         id="guardian-recipient-input"
@@ -794,7 +794,7 @@ export function GuardianSection({
                         htmlFor="guardian-amount-input"
                         className="block font-mono-label text-muted"
                       >
-                        AMOUNT (TEST USDC)
+                        Amount (test USDC)
                       </label>
                       <input
                         id="guardian-amount-input"
@@ -859,7 +859,7 @@ export function GuardianSection({
 
               {/* Queued Payments Ledger */}
               <div className="space-y-2.5">
-                <span className="block font-mono-label text-muted">PAYMENT QUEUE</span>
+                <span className="block font-mono-label text-muted">Payment queue</span>
 
                 {queueDisplayState === "loading" ? (
                   <ValueSkeleton className="h-12 w-full" />
@@ -986,7 +986,7 @@ export function GuardianSection({
             className="lg:col-span-4 bg-paper p-5 sm:p-7 space-y-5"
           >
             <div className="space-y-1">
-              <span className="font-mono-label text-muted">WHAT THIS DOES NOT COVER</span>
+              <span className="font-mono-label text-muted">What this does not cover</span>
               <h3 className="font-display text-[24px] leading-snug text-ink">
                 Limits in plain words
               </h3>

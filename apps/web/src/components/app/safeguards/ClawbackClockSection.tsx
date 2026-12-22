@@ -121,7 +121,7 @@ export function ClawbackClockSection({
         {/* Header band */}
         <div className="p-5 sm:p-7 border-b border-hairline flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-[66ch]">
-            <span className="font-mono-label text-muted">02 . CLAWBACK CLOCK (ISSUER-GATE)</span>
+            <span className="font-mono-label text-muted">Issuer freeze and clawback</span>
             <h2
               id="clawback-heading"
               className="font-display text-[clamp(26px,2.8vw,34px)] leading-[1.06] text-ink"
@@ -172,7 +172,7 @@ export function ClawbackClockSection({
           ) : actions.length === 0 ? (
             <div className="border border-hairline bg-paper p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <span className="font-mono-label text-ok">CLEAR QUEUE</span>
+                <span className="font-mono-label text-ok">Clear queue</span>
                 <p className="font-display text-[22px] leading-snug text-ink">
                   No issuer actions are announced right now.
                 </p>

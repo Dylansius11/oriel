@@ -37,6 +37,14 @@ import {
   type OwnerCallPreviewMode,
   OwnerCallSheet,
 } from "./OwnerCallSheet";
+import { FeatureHero } from "./FeatureHero";
+import { HowItWorks } from "./HowItWorks";
+
+const EARN_STEPS = [
+  { title: "Put dollars in", body: "Deposit test USDC into the lending pool and sign in your wallet." },
+  { title: "Borrowers pay interest", body: "People who borrow from the pool pay interest. Your share of it adds up." },
+  { title: "Take it out", body: "Withdraw when the pool has free cash. Cash that is lent out has to come back first." },
+] as const;
 
 type PoolAction = "deposit" | "withdraw";
 
@@ -274,110 +282,50 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
         />
       )}
 
-      {/* Basalt Pool Summary Plate */}
-      <RegistrationFrame
-        surface="basalt"
-        tickTone="gilt"
-        data-surface="basalt"
-        className="bg-basalt space-y-5"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-1.5">
-            <span className="font-mono-label text-bone-muted">
-              TEST USDC LENDING POOL · VARIABLE RATE
-            </span>
-            <h1 className="font-display text-[clamp(30px,3.2vw,44px)] leading-tight text-bone">
-              Implied supply{" "}
-              {poolLoading ? (
-                <ValueSkeleton surface="dark" className="h-9 w-24" />
-              ) : (
-                <span className="text-gilt-200 tabular-nums">{formatBps(supplyAprBps)}</span>
-              )}
-            </h1>
-            <p className="text-[13.5px] text-bone-muted max-w-[60ch]">
-              {poolLoading ? (
-                <ValueSkeleton surface="dark" className="h-4 w-80" />
-              ) : (
-                <>
-                  Interest comes from active borrowers:{" "}
-                  <strong className="font-medium text-bone tabular-nums">
-                    ${formatUnits(borrows, { maxFractionDigits: 0 })}
-                  </strong>{" "}
-                  of{" "}
-                  <strong className="font-medium text-bone tabular-nums">
-                    ${formatUnits(totalSupplied, { maxFractionDigits: 0 })}
-                  </strong>{" "}
-                  ({formatBps(utilizationBps)} utilized) is borrowed at{" "}
-                  <strong className="font-medium text-gilt-200 tabular-nums">
-                    {formatBps(borrowAprBps)}
-                  </strong>{" "}
-                  borrow APR. Variable rate, not promised yield.
-                </>
-              )}
-            </p>
-          </div>
+      <FeatureHero
+        manifest={manifest}
+        art="A13"
+        compact={hasLiveWallet}
+        name="Earn"
+        title="Lend spare dollars. Earn interest."
+        lead="Borrowers pay interest into the pool and lenders share it. The rate moves with demand, so it is not a promise."
+        stats={[
+          {
+            label: "You could earn a year",
+            value: poolLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-20" />
+            ) : (
+              <span className="text-gilt-200">{formatBps(supplyAprBps)}</span>
+            ),
+          },
+          {
+            label: "Lent out",
+            value: poolLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-28" />
+            ) : (
+              <Odometer value={`$${formatUnits(borrows, { maxFractionDigits: 0 })}`} triggerOnView={false} />
+            ),
+          },
+          {
+            label: "Free to withdraw",
+            value: poolLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-28" />
+            ) : (
+              <Odometer value={`$${formatUnits(availableCash, { maxFractionDigits: 0 })}`} triggerOnView={false} />
+            ),
+          },
+          {
+            label: "Borrowers pay",
+            value: poolLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-14" />
+            ) : (
+              formatBps(borrowAprBps)
+            ),
+          },
+        ]}
+      />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-4 border-t lg:border-t-0 lg:border-l border-bone/12 pt-4 lg:pt-0 lg:pl-7 shrink-0">
-            <div>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
-                Supplied
-              </span>
-              <span className="mt-1 block font-mono text-[17px] sm:text-[19px] font-medium text-bone tabular-nums">
-                {poolLoading ? (
-                  <ValueSkeleton surface="dark" className="h-5 w-20" />
-                ) : (
-                  <Odometer
-                    value={`$${formatUnits(totalSupplied, { maxFractionDigits: 0 })}`}
-                    triggerOnView={false}
-                  />
-                )}
-              </span>
-            </div>
-            <div>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
-                Borrowed
-              </span>
-              <span className="mt-1 block font-mono text-[17px] sm:text-[19px] font-medium text-bone tabular-nums">
-                {poolLoading ? (
-                  <ValueSkeleton surface="dark" className="h-5 w-20" />
-                ) : (
-                  <Odometer
-                    value={`$${formatUnits(borrows, { maxFractionDigits: 0 })}`}
-                    triggerOnView={false}
-                  />
-                )}
-              </span>
-            </div>
-            <div>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
-                Free cash
-              </span>
-              <span className="mt-1 block font-mono text-[17px] sm:text-[19px] font-medium text-ok-dark tabular-nums">
-                {poolLoading ? (
-                  <ValueSkeleton surface="dark" className="h-5 w-20" />
-                ) : (
-                  <Odometer
-                    value={`$${formatUnits(availableCash, { maxFractionDigits: 0 })}`}
-                    triggerOnView={false}
-                  />
-                )}
-              </span>
-            </div>
-            <div>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">
-                Borrow APR
-              </span>
-              <span className="mt-1 block font-mono text-[17px] sm:text-[19px] font-medium text-gilt-200 tabular-nums">
-                {poolLoading ? (
-                  <ValueSkeleton surface="dark" className="h-5 w-14" />
-                ) : (
-                  formatBps(borrowAprBps)
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-      </RegistrationFrame>
+      <HowItWorks steps={EARN_STEPS} />
 
       {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -402,31 +350,20 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
 
         <aside className="xl:col-span-5 space-y-5">
           {/* Live Lender Position Ledger (testnet mode) */}
-          {isLiveMode && (
+          {hasLiveWallet && (
             <RegistrationFrame surface="vellum" className="space-y-3.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono-label text-muted">YOUR LENDING POSITION</span>
-                {hasLiveWallet && (
-                  <span className="font-mono text-[11px] text-muted tabular-nums">
-                    {positionLoading ? (
-                      <ValueSkeleton className="h-3.5 w-16" />
-                    ) : (
-                      `${formatUnits(positionSharesRaw, { maxFractionDigits: 2 })} oLP`
-                    )}
-                  </span>
-                )}
+                <span className="font-mono-label text-muted">Your lending position</span>
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  {positionLoading ? (
+                    <ValueSkeleton className="h-3.5 w-16" />
+                  ) : (
+                    `${formatUnits(positionSharesRaw, { maxFractionDigits: 2 })} oLP`
+                  )}
+                </span>
               </div>
 
-              {!hasLiveWallet ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <p className="text-[13.5px] text-ink-2">
-                    Connect your Stellar wallet to see your pool position and supply test USDC.
-                  </p>
-                  <Button variant="primary" size="sm" onClick={openModal}>
-                    Connect wallet
-                  </Button>
-                </div>
-              ) : positionError ? (
+              {positionError ? (
                 <ReadErrorStrip
                   message="Could not read your lending position or wallet test USDC balance."
                   onRetry={retryReads}

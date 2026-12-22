@@ -16,7 +16,7 @@ export function OtherProofsList() {
       <RegistrationFrame surface="vellum" tickTone="ink" padded={false} className="overflow-hidden">
         <div className="px-5 sm:px-7 py-4 border-b border-hairline flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-0.5">
-            <span className="font-mono-label text-muted">05 . RECORDED STRATEGY PROOF</span>
+            <span className="font-mono-label text-muted">Recorded strategy proof</span>
             <h2
               id="other-proofs-heading"
               className="font-display text-[clamp(22px,2.2vw,28px)] leading-tight text-ink"

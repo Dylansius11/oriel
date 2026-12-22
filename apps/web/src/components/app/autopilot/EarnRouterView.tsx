@@ -193,7 +193,7 @@ export function EarnRouterView({
       {/* Header strip: clearly distinguishes Earn from Protect */}
       <div className="p-5 sm:p-6 border-b border-hairline flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-[62ch]">
-          <span className="font-mono-label text-gilt-600">02 · EARN (INSIDE YOUR LIMITS)</span>
+          <span className="font-mono-label text-gilt-600">Earn inside your limits</span>
           <h3
             id="earn-router-heading"
             className="font-display text-[clamp(24px,2.4vw,30px)] leading-[1.08] text-ink"
@@ -246,7 +246,7 @@ export function EarnRouterView({
         {/* LEFT COLUMN: RISK CHOICE + ONE LIMIT + UPFRONT SIGNATURE COUNT */}
         <div className="lg:col-span-5 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-label text-muted">EARN LIMITS</span>
+            <span className="font-mono-label text-muted">Earn limits</span>
             {strategiesState === "error" || (walletConnected && positionsState === "error") ? (
               <WaxSeal label="Read failed" tone="ochre" size="sm" />
             ) : strategiesState === "loading" || (walletConnected && positionsState === "loading") ? (
@@ -326,7 +326,7 @@ export function EarnRouterView({
             <div className="space-y-4">
               {/* Risk choice: Safe only vs Allow higher risk */}
               <div className="space-y-2">
-                <span className="block font-mono-label text-muted">RISK CHOICE</span>
+                <span className="block font-mono-label text-muted">Risk choice</span>
                 <fieldset className="m-0 p-0 border-0 min-w-0">
                   <legend className="sr-only">Choose Earn strategy risk tier</legend>
                   <div className="grid grid-cols-2 border border-hairline divide-x divide-hairline bg-paper">
@@ -382,7 +382,7 @@ export function EarnRouterView({
               {/* Single amount limit input */}
               <div className="space-y-2">
                 <label htmlFor="earn-limit-input" className="block font-mono-label text-muted">
-                  AMOUNT LIMIT (TEST USDC)
+                  Amount limit (test USDC)
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -505,7 +505,7 @@ export function EarnRouterView({
         {/* RIGHT COLUMN: RANKED STRATEGIES (getStrategies) + POSITIONS + DEPOSIT / WITHDRAW */}
         <div className="lg:col-span-7 p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-label text-muted">STRATEGIES BY RANK</span>
+            <span className="font-mono-label text-muted">Strategies by rank</span>
             <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-muted">
               Rates are simulated
             </span>

@@ -144,7 +144,7 @@ export function ConnectModal({ manifest }: ConnectModalProps) {
                     />
 
                     <div className="relative z-10">
-                      <span className="font-mono-label text-muted">SELF-CUSTODY SIGNING</span>
+                      <span className="font-mono-label text-muted">Self-custody signing</span>
                     </div>
 
                     <div className="relative z-10 my-6 flex items-center justify-center">
@@ -168,7 +168,7 @@ export function ConnectModal({ manifest }: ConnectModalProps) {
                     <div>
                       <div className="flex items-start justify-between gap-4 pb-4 border-b border-hairline">
                         <div>
-                          <span className="font-mono-label text-muted">STELLAR WALLET</span>
+                          <span className="font-mono-label text-muted">Stellar wallet</span>
                           <h2
                             id="oriel-connect-title"
                             className="mt-1 font-display text-[26px] sm:text-[30px] leading-tight text-ink"

@@ -103,7 +103,7 @@ export function RoutePayCheck({
 
   return (
     <div className="space-y-3.5">
-      <PanelTitle>PAY SOMEONE</PanelTitle>
+      <PanelTitle>Pay someone</PanelTitle>
 
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
@@ -145,7 +145,7 @@ export function RoutePayCheck({
         <div className="space-y-3">
           <div className="space-y-1">
             <label htmlFor="route-pay-to" className="block font-mono-label text-muted">
-              TO ADDRESS
+              To address
             </label>
             <input
               id="route-pay-to"
@@ -180,7 +180,7 @@ export function RoutePayCheck({
           </div>
           <div className="space-y-1">
             <label htmlFor="route-pay-amount" className="block font-mono-label text-muted">
-              AMOUNT (TEST USDC)
+              Amount (test USDC)
             </label>
             <input
               id="route-pay-amount"

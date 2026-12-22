@@ -139,7 +139,7 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <span className="font-mono-label text-muted">UTILIZATION</span>
+            <span className="font-mono-label text-muted">Utilization</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
               Pool liquidity
             </h2>
@@ -217,7 +217,7 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <span className="font-mono-label text-muted">RATE MODEL</span>
+            <span className="font-mono-label text-muted">Rate model</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
               {kinkPct}% kink curve
             </h2>
@@ -378,7 +378,7 @@ export function InteractiveKinkDesk({
             {kinkPct}% kink
           </text>
           <text x={curveX(100)} y="186" textAnchor="end" className="fill-oxblood font-mono text-[10.5px] font-medium">
-            100% ({maxAprLabel})
+            100%
           </text>
         </svg>
       </RegistrationFrame>

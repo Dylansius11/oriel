@@ -226,7 +226,7 @@ export function ProtectSection({
       {/* Clear Part 1 Header distinguishing Protect from Earn */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-1 border-b border-hairline">
         <div>
-          <span className="font-mono-label text-gilt-600">01 · PROTECT (AUTOMATIC)</span>
+          <span className="font-mono-label text-gilt-600">Automatic repayment</span>
           <h2 className="mt-1 font-display text-[clamp(24px,2.4vw,30px)] leading-tight text-ink">
             Repays from your buffer before foreclosure
           </h2>

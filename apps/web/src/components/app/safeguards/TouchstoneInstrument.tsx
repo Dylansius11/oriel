@@ -308,7 +308,7 @@ export function TouchstoneInstrument({
               {/* Top row: section identity + contract link on one crisp hairline metadata row */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono-label text-muted">01 . PRICE CHECK (TOUCHSTONE)</span>
+                  <span className="font-mono-label text-muted">Price check</span>
                   <a
                     href={TOUCHSTONE_RECORDED.contractUrl}
                     target="_blank"
@@ -330,7 +330,7 @@ export function TouchstoneInstrument({
               {/* Pool selector: Deep pool vs Thin pool */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono-label text-muted">MARKET POOL DEPTH</span>
+                  <span className="font-mono-label text-muted">Market pool depth</span>
                   {isLive && activePool ? (
                     <span className="font-mono text-[11px] text-muted tabular-nums">
                       Floor {formatPoolDepthDisplay(activePool.minDepthUsdc)} . Band{" "}
@@ -426,7 +426,7 @@ export function TouchstoneInstrument({
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="block font-mono-label text-muted">ISSUER NAV (FIXED)</span>
+                    <span className="block font-mono-label text-muted">Issuer NAV (fixed)</span>
                     <span className="mt-1 block font-mono text-[18px] font-medium text-ink tabular-nums">
                       ${formatUnitsDisplay4(navUnits)}
                     </span>
@@ -687,7 +687,7 @@ export function TouchstoneInstrument({
               /* LIVE: WAITING */
               <div className="relative z-10 flex-1 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
-                  <span className="font-mono-label text-gilt-600">SIMULATING ON TESTNET</span>
+                  <span className="font-mono-label text-gilt-600">Simulating on testnet</span>
                   <h3 className="font-display text-[32px] leading-[1.06] text-ink">
                     Asking touchstone-guard...
                   </h3>
@@ -875,7 +875,7 @@ export function TouchstoneInstrument({
               /* LIVE: IDLE */
               <div className="relative z-10 flex-1 flex flex-col justify-between gap-6">
                 <div className="space-y-4">
-                  <span className="font-mono-label text-muted">CONTRACT ANSWER</span>
+                  <span className="font-mono-label text-muted">Contract answer</span>
                   <h3 className="font-display text-[30px] leading-[1.08] text-ink">
                     Move the price and release.
                   </h3>

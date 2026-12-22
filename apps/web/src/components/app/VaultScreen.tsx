@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { useAppSession } from "../../lib/data/app-state";
-import { PROTECT_HELPER_ADDRESS } from "../../lib/data/autopilot/protect-logic";
 import type { FixtureBeatId } from "../../lib/data/client";
 import {
   useClientQueryParam,
@@ -47,8 +46,6 @@ import { ReadErrorStrip, ValueSkeleton } from "../ui/LiveDataPrimitives";
 import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
 import { AstrolabeDial } from "./AstrolabeDial";
-import { EarnRouterPanel } from "./autopilot/EarnRouterPanel";
-import { ProtectSection } from "./autopilot/ProtectSection";
 import { CustodyTopologyPlate } from "./CustodyTopologyPlate";
 import { MoveInFlow } from "./MoveInFlow";
 import {
@@ -61,8 +58,10 @@ import { NavVernierScrubber } from "./NavVernierScrubber";
 import { buildPreviewOwnerCallState, OwnerCallSheet } from "./OwnerCallSheet";
 import { VaultBorrowMorePanel } from "./VaultBorrowMorePanel";
 import { VaultRepayPanel } from "./VaultRepayPanel";
+import { FeatureHero } from "./FeatureHero";
+import { VaultHome } from "./VaultHome";
 
-type VaultTab = "activity" | "safety" | "autopilot";
+type VaultTab = "activity" | "safety";
 type ActionPanelMode = "repay" | "borrow_more" | "collateral";
 
 interface SessionReceiptItem {
@@ -103,8 +102,6 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const tabParam = useClientQueryParam("tab");
   const sheetParam = usePreviewQueryParam("sheet");
   const moveInPreviewParam = usePreviewQueryParam("movein");
-  const autopilotPreviewParam = usePreviewQueryParam("autopilot");
-  const earnPreviewParam = usePreviewQueryParam("earn");
   const fixtureManifest = useOrielManifest();
   const fixtureScenario = useOrielScenario();
 
@@ -183,8 +180,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
     ORIEL_PREVIEW_ENABLED && !hasLiveWallet ? resolveVaultPreviewSnapshot(devState) : null;
 
   useEffect(() => {
-    if (tabParam === "autopilot") setTab("autopilot");
-    else if (tabParam === "refusals") setTab("safety");
+    if (tabParam === "refusals") setTab("safety");
   }, [tabParam]);
 
   useEffect(() => {
@@ -301,39 +297,30 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
 
   if (isDisconnected) {
     return (
-      <RegistrationFrame
-        surface="basalt"
-        tickTone="gilt"
-        padded={false}
-        data-surface="basalt"
-        className="overflow-hidden bg-basalt grid grid-cols-1 lg:grid-cols-12"
-      >
-        <div className="lg:col-span-6 relative min-h-[260px] lg:min-h-[440px] overflow-hidden">
-          <Art id="A17" manifest={manifest} fill priority sizes="(min-width: 1024px) 50vw, 100vw" />
-          <div className="absolute inset-0 bg-gradient-to-t from-basalt via-basalt/45 to-transparent" />
-        </div>
-        <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center space-y-5">
-          <span className="font-mono-label text-gilt-200">SELF-CUSTODY VAULT</span>
-          <h1 className="font-display text-[clamp(34px,3.6vw,48px)] leading-[1.02] text-bone">
-            Connect wallet to open your account.
-          </h1>
-          <p className="text-[14px] leading-relaxed text-bone-muted max-w-[44ch]">
-            Borrow test USDC while your tokenized fund shares stay inside your own Oriel account on
-            Stellar Testnet.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button variant="inverted" size="md" onClick={openModal}>
-              Connect wallet
-              <ArrowRightIcon size={14} />
-            </Button>
-            {!isLiveMode && (
-              <Button variant="inverted-secondary" size="md" onClick={connectFixtureDemo}>
-                Demo session
+      <div className="space-y-5">
+        <FeatureHero
+          manifest={manifest}
+          art="A17"
+          layout="scene"
+          name="Vault"
+          title="Your money stays yours."
+          lead="Keep your fund shares in your own account and still get cash when you need it. Test money only, on Stellar testnet."
+          actions={
+            <>
+              <Button variant="inverted" size="md" onClick={openModal}>
+                Connect wallet
+                <ArrowRightIcon size={14} />
               </Button>
-            )}
-          </div>
-        </div>
-      </RegistrationFrame>
+              {!isLiveMode && (
+                <Button variant="inverted-secondary" size="md" onClick={connectFixtureDemo}>
+                  Demo session
+                </Button>
+              )}
+            </>
+          }
+        />
+        <VaultHome manifest={manifest} />
+      </div>
     );
   }
 
@@ -475,16 +462,16 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
       sub: !hasOpenLoan ? "No active loan" : activeLoanId ? `Loan #${activeLoanId}` : showTestTokenLabel ? `Debt ${loanAmountDisplay}` : `Principal ${loanAmountDisplay}`,
     },
     {
-      label: "Headroom",
+      label: "Can still borrow",
       value: `$${formatUnits(headroomUsd, { maxFractionDigits: 0 })}`,
       tone: "text-gilt-200",
       sub: `85% cap · ${borrowAprText ? `${borrowAprText} APR` : "Loading APR"}`,
     },
     {
-      label: "NAV buffer",
-      value: navBufferPct === null ? "No debt" : navBufferPct <= 0 ? "Threshold hit" : `-${navBufferPct.toFixed(1)}%`,
+      label: "Price can still fall",
+      value: navBufferPct === null ? "No debt" : navBufferPct <= 0 ? "Threshold hit" : `${navBufferPct.toFixed(1)}%`,
       tone: navBufferPct === null ? "text-ok-dark" : navBufferPct <= 0 ? "text-danger-dark" : navBufferPct < 4 ? "text-gilt-200" : "text-ok-dark",
-      sub: hasOpenLoan ? `Liquidation ${liqNavDisplay}` : "No foreclosure risk",
+      sub: hasOpenLoan ? `Shares at risk below ${liqNavDisplay}` : "No foreclosure risk",
     },
   ];
 
@@ -850,7 +837,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
         />
       </div>
 
-      {/* ROW 3: LEDGER / REFUSALS / AUTOPILOT */}
+      {/* ROW 3: LEDGER / REFUSALS */}
       <RegistrationFrame surface="vellum" padded={false} aria-label="Account ledger and policy" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline px-5 sm:px-6">
           <div className="flex items-center gap-6" role="tablist">
@@ -858,7 +845,6 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
               [
                 { id: "activity", label: "Ledger" },
                 { id: "safety", label: "Refusals" },
-                { id: "autopilot", label: "Autopilot" },
               ] as const
             ).map((item) => (
               <button
@@ -987,58 +973,6 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
           </div>
         )}
 
-        {tab === "autopilot" && (
-          <div>
-            <div className="p-5 sm:p-6">
-              <ProtectSection
-                key={liveOrielAddress ?? "no-account"}
-                isLiveMode={isLiveMode}
-                accountAddress={hasLiveWallet ? liveOrielAddress : null}
-                hasOpenLoan={hasOpenLoan}
-                sharesRaw={accountSharesRaw}
-                debtRaw={debtRaw}
-                anchoredNavRaw={safeAnchoredNav}
-                accountUsdcRaw={accountUsdcRaw}
-                accountBalancesLoading={hasLiveWallet && accountBalancesQuery.isLoading}
-                accountBalancesError={hasLiveWallet && accountBalancesQuery.isError}
-                policy={autopilotQuery.data ?? null}
-                policyLoading={hasLiveWallet && autopilotQuery.isLoading}
-                policyError={hasLiveWallet && autopilotQuery.isError}
-                onRetryPolicy={() => void autopilotQuery.refetch()}
-                actionBusy={
-                  actionBusy ||
-                  ownerCall.state.phase === "building" ||
-                  ownerCall.state.phase === "submitting"
-                }
-                previewParam={autopilotPreviewParam}
-                onSubmitAction={(req) => {
-                  if (isLiveMode) {
-                    if (!ensureLiveWallet()) return;
-                    void ownerCall.simulate(req);
-                    return;
-                  }
-                  push({
-                    title: req.kind === "arm_protect" ? "Protect arming preview" : "Disarm Protect preview",
-                    description: "Connect a Stellar wallet on testnet to sign Protect rules.",
-                    tone: "info",
-                  });
-                }}
-              />
-            </div>
-
-            <EarnRouterPanel
-              key={liveOrielAddress ?? "no-account"}
-              accountAddress={hasLiveWallet ? liveOrielAddress : null}
-              hasOpenLoan={hasOpenLoan}
-              protectArmed={
-                hasLiveWallet && autopilotQuery.data
-                  ? autopilotQuery.data.enabled && autopilotQuery.data.helper === PROTECT_HELPER_ADDRESS
-                  : null
-              }
-              previewState={earnPreviewParam ?? devState}
-            />
-          </div>
-        )}
       </RegistrationFrame>
 
       {activeSheetState && (

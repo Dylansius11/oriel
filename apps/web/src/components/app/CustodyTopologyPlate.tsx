@@ -63,7 +63,7 @@ export function CustodyTopologyPlate({
     >
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <span className="font-mono-label text-muted">CUSTODY</span>
+          <span className="font-mono-label text-muted">Custody</span>
           <h2 className="mt-1 font-display text-[24px] leading-tight text-ink">
             Shares stay in your account
           </h2>

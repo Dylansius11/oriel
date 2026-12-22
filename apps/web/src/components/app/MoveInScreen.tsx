@@ -636,7 +636,7 @@ export function MoveInScreen({
           {phase === "funding" && (
             <div className="border border-hairline bg-paper p-5 space-y-4" aria-live="polite">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-label text-gilt-600">SETUP IN PROGRESS</span>
+                <span className="font-mono-label text-gilt-600">Setup in progress</span>
                 <span className="font-mono text-[11px] text-muted">Stellar Testnet</span>
               </div>
 
@@ -833,7 +833,7 @@ export function MoveInScreen({
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="move-in-amount-input" className="font-mono-label text-muted">
-                    AMOUNT TO MOVE IN
+                    Amount to move in
                   </label>
                   <div className="flex items-center gap-1.5">
                     <button

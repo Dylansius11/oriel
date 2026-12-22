@@ -55,7 +55,7 @@ function PayeeEditor({
     >
       <div className="space-y-1">
         <label htmlFor={id} className="block font-mono-label text-muted">
-          TOTAL LIMIT
+          Total limit
         </label>
         <input
           id={id}
@@ -120,7 +120,7 @@ export function RoutePayees({
           </button>
         }
       >
-        YOUR PAYEES
+        Your payees
       </PanelTitle>
 
       {status === "loading" ? (

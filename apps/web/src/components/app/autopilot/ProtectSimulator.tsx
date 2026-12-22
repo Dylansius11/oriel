@@ -207,7 +207,7 @@ export function ProtectSimulator({
           <div className="space-y-1.5 max-w-[60ch]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono-label text-gilt-600">
-                PROTECT SIMULATOR · AUTOMATIC RESCUE
+                Try it: drag the price down
               </span>
               {isProjection && (
                 <span className="border border-hairline bg-paper px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-2">

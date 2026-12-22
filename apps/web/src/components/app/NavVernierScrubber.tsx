@@ -85,7 +85,7 @@ export function NavVernierScrubber({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <span className="font-mono-label text-muted">NAV STRESS</span>
+          <span className="font-mono-label text-muted">NAV stress</span>
           <h2 className="mt-1 font-display text-[24px] leading-tight text-ink">
             Price sensitivity
           </h2>

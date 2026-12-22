@@ -20,7 +20,7 @@ export function RouteReceipts({
 }) {
   return (
     <div className="space-y-3">
-      <PanelTitle>RECENT ROUTE RECEIPTS</PanelTitle>
+      <PanelTitle>Recent Route receipts</PanelTitle>
       {status === "loading" ? (
         <ValueSkeleton className="h-10 w-full" />
       ) : status === "error" ? (

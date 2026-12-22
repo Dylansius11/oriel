@@ -71,7 +71,7 @@ export function ProtectActivityList({
   return (
     <RegistrationFrame surface="vellum" padded={false} className="overflow-hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline px-5 py-3.5">
-        <span className="font-mono-label text-muted">ON-CHAIN AUTOPILOT ACTIVITY</span>
+        <span className="font-mono-label text-muted">Automatic repayment activity</span>
         {activity && !isLoading && !isError && (
           <span className="font-mono text-[10.5px] text-muted tabular-nums">
             Searched back to ledger #{activity.oldestLedgerSearched.toLocaleString("en-US")}

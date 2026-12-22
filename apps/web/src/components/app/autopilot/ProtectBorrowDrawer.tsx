@@ -133,7 +133,7 @@ export function ProtectBorrowDrawer({
           <div className="flex items-start justify-between gap-4 border-b border-hairline bg-vellum px-5 sm:px-6 py-4">
             <div className="space-y-1">
               <span className="font-mono-label text-gilt-600">
-                OPTIONAL · BEFORE BORROWING
+                Optional · before borrowing
               </span>
               <h2
                 id="borrow-protect-drawer-title"

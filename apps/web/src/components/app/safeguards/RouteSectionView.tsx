@@ -129,9 +129,9 @@ export function RouteSectionView({
 
         <div className="flex flex-col justify-between gap-4 border-b border-hairline p-4 sm:p-7 lg:flex-row lg:items-end">
           <div className="max-w-[64ch] space-y-1.5">
-            <span className="font-mono-label text-muted">04 . ROUTE (AUTO-REPAY &amp; SPEND CAPS)</span>
+            <span className="font-mono-label text-muted">Your Route</span>
             <h2 id="route-heading" className="font-display text-[clamp(26px,2.8vw,34px)] leading-[1.06] text-ink">
-              Money in shrinks your loan. Money out only goes where you allowed.
+              Where your money goes
             </h2>
           </div>
           <div className="shrink-0">

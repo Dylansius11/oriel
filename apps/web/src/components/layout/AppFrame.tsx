@@ -23,9 +23,10 @@ import {
   ConsoleGlyph,
   EarnGlyph,
   type InstrumentGlyphProps,
+  PayGlyph,
   ProofGlyph,
+  ProtectGlyph,
   RailToggleGlyph,
-  SafeguardsGlyph,
   VaultGlyph,
 } from "./InstrumentGlyphs";
 
@@ -45,10 +46,12 @@ const DemoConsole = dynamic(
 const RAIL_STORAGE_KEY = "oriel_rail_collapsed";
 
 interface AppDestination {
-  id: "vault" | "borrow" | "earn" | "safeguards" | "proof";
+  id: "vault" | "borrow" | "earn" | "pay" | "protect" | "proof";
+  group: "Your money" | "Safety";
   href: string;
   label: string;
-  orienting: string;
+  /** Two or three everyday words under the name, so the menu explains itself. */
+  hint: string;
   shortcut: string;
   match: (pathname: string) => boolean;
   Glyph: ComponentType<InstrumentGlyphProps>;
@@ -57,46 +60,61 @@ interface AppDestination {
 const APP_DESTINATIONS: ReadonlyArray<AppDestination> = [
   {
     id: "vault",
+    group: "Your money",
     href: "/app",
     label: "Vault",
-    orienting: "Collateral stays in your account.",
+    hint: "Your shares",
     shortcut: "1",
     match: (p) => p === "/app",
     Glyph: VaultGlyph,
   },
   {
     id: "borrow",
+    group: "Your money",
     href: "/app/borrow",
     label: "Borrow",
-    orienting: "Draw USDC against pledged shares.",
+    hint: "Get cash",
     shortcut: "2",
     match: (p) => p.startsWith("/app/borrow"),
     Glyph: BorrowGlyph,
   },
   {
     id: "earn",
+    group: "Your money",
     href: "/app/earn",
     label: "Earn",
-    orienting: "Variable USDC lending pool.",
+    hint: "Grow cash",
     shortcut: "3",
     match: (p) => p.startsWith("/app/earn"),
     Glyph: EarnGlyph,
   },
   {
-    id: "safeguards",
-    href: "/app/safeguards",
-    label: "Safeguards",
-    orienting: "On-chain rules and refusal checks.",
+    id: "pay",
+    group: "Your money",
+    href: "/app/pay",
+    label: "Pay",
+    hint: "Send money",
     shortcut: "4",
-    match: (p) => p.startsWith("/app/safeguards"),
-    Glyph: SafeguardsGlyph,
+    match: (p) => p.startsWith("/app/pay"),
+    Glyph: PayGlyph,
+  },
+  {
+    id: "protect",
+    group: "Safety",
+    href: "/app/protect",
+    label: "Protect",
+    hint: "Stay safe",
+    shortcut: "5",
+    match: (p) => p.startsWith("/app/protect"),
+    Glyph: ProtectGlyph,
   },
   {
     id: "proof",
+    group: "Safety",
     href: "/app/proof",
     label: "Proof",
-    orienting: "Verifiable receipts and contracts.",
-    shortcut: "5",
+    hint: "Check us",
+    shortcut: "6",
     match: (p) => p.startsWith("/app/proof"),
     Glyph: ProofGlyph,
   },
@@ -174,7 +192,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
     });
   }, []);
 
-  // Global keyboard shortcuts: `[` collapses rail; `1`-`5` navigate destinations
+  // Global keyboard shortcuts: `[` collapses rail; `1`-`6` navigate destinations
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -252,7 +270,6 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
   const railReadouts: Partial<Record<AppDestination["id"], string>> = {
     vault: vaultReadout,
     earn: aprText,
-    proof: "12",
   };
 
   return (
@@ -318,11 +335,12 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
 
         {/* Navigation Stack */}
         <div className="flex-1 flex flex-col justify-between py-4">
-          <nav aria-label="Primary navigation" className="flex flex-col">
+          <nav aria-label="Primary navigation" className="flex flex-col gap-0.5 px-2">
             {APP_DESTINATIONS.map((dest, idx) => {
               const isActive = idx === activeIdx;
               const readout = railReadouts[dest.id];
               const Glyph = dest.Glyph;
+              const startsGroup = APP_DESTINATIONS[idx - 1]?.group !== dest.group;
 
               const linkEl = (
                 <Link
@@ -330,22 +348,13 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                   aria-current={isActive ? "page" : undefined}
                   aria-label={collapsed ? `${dest.label} (${dest.shortcut})` : undefined}
                   className={cn(
-                    "group relative flex h-11 w-full items-center transition-colors duration-[var(--d-press)] ease-[var(--ease-out)]",
-                    collapsed ? "justify-center px-0" : "justify-between gap-3 px-4",
+                    "group flex h-[52px] w-full items-center rounded-[var(--r-sm)] transition-[background-color,color,box-shadow] duration-[var(--d-fast)] ease-[var(--ease-out)]",
+                    collapsed ? "justify-center px-0" : "justify-between gap-3 px-3",
                     isActive
-                      ? "bg-paper text-ink"
-                      : "text-ink-2 hover:bg-paper/60 hover:text-ink",
+                      ? "bg-basalt text-bone shadow-[0_14px_24px_-16px_rgba(20,14,4,0.7)]"
+                      : "text-ink-2 hover:bg-paper hover:text-ink",
                   )}
                 >
-                  {/* Single disciplined active indicator: 2px vertical gilt index bar */}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none absolute inset-y-2 left-0 w-[2px] transition-opacity duration-[var(--d-fast)] ease-[var(--ease-out)]",
-                      isActive ? "bg-gilt-600 opacity-100" : "opacity-0",
-                    )}
-                  />
-
                   <span
                     className={cn(
                       "inline-flex items-center min-w-0",
@@ -356,28 +365,21 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                       active={isActive}
                       className={cn(
                         "transition-colors duration-[var(--d-press)]",
-                        isActive ? "text-ink" : "text-muted group-hover:text-ink",
+                        isActive ? "text-gilt-200" : "text-muted group-hover:text-ink",
                       )}
                     />
                     {!collapsed && (
-                      <span
-                        className={cn(
-                          "text-[13.5px] leading-none truncate",
-                          isActive ? "font-medium text-ink" : "font-normal",
-                        )}
-                      >
-                        {dest.label}
+                      <span className="flex min-w-0 flex-col gap-1">
+                        <span className="truncate text-[15px] font-semibold leading-none">{dest.label}</span>
+                        <span className={cn("truncate text-[12px] leading-none", isActive ? "text-bone-muted" : "text-muted")}>
+                          {dest.hint}
+                        </span>
                       </span>
                     )}
                   </span>
 
                   {!collapsed && readout && (
-                    <span
-                      className={cn(
-                        "font-mono text-[11px] tabular-nums shrink-0",
-                        isActive ? "text-ink font-medium" : "text-muted",
-                      )}
-                    >
+                    <span className={cn("shrink-0 text-[12.5px] tabular-nums", isActive ? "text-bone-muted" : "text-muted")}>
                       {readout}
                     </span>
                   )}
@@ -386,6 +388,14 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
 
               return (
                 <div key={dest.href} className="w-full">
+                  {startsGroup &&
+                    (collapsed ? (
+                      idx > 0 && <div aria-hidden="true" className="mx-2 my-2 h-px bg-hairline" />
+                    ) : (
+                      <p className={cn("px-3 pb-1 text-[12px] text-muted", idx > 0 && "pt-4")}>
+                        {dest.group}
+                      </p>
+                    ))}
                   <Tooltip
                     side="right"
                     disabled={!collapsed}
@@ -508,15 +518,9 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
       <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
         {/* DESKTOP & TABLET TOP BAR (56px, hairline bottom border, 3 quiet clusters) */}
         <header className="hidden md:flex sticky top-0 z-20 h-[56px] w-full items-center justify-between gap-4 border-b border-hairline bg-paper/95 px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="font-mono text-[11.5px] font-medium uppercase tracking-[0.09em] text-ink shrink-0">
-              {activeDest.label}
-            </span>
-            <span aria-hidden="true" className="hidden lg:inline-block h-3.5 w-px bg-hairline shrink-0" />
-            <span className="hidden lg:inline text-[13px] text-muted truncate">
-              {activeDest.orienting}
-            </span>
-          </div>
+          <p className="min-w-0 truncate text-[13px] text-muted">
+            Stellar testnet. Test money only.
+          </p>
 
           <div className="flex items-center gap-2.5 shrink-0">
             <button
@@ -558,7 +562,20 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
               </span>
             )}
           </div>
-          <AccountCapsule compact />
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/app/proof"
+              aria-label="Proof"
+              aria-current={activeDest.id === "proof" ? "page" : undefined}
+              className={cn(
+                "inline-flex size-11 items-center justify-center rounded-full",
+                activeDest.id === "proof" ? "bg-paper text-ink" : "text-muted",
+              )}
+            >
+              <ProofGlyph active={activeDest.id === "proof"} />
+            </Link>
+            <AccountCapsule compact />
+          </div>
         </header>
 
         {/* WORKSPACE CANVAS */}
@@ -576,9 +593,9 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-vellum"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid h-[56px] grid-cols-5">
-          {APP_DESTINATIONS.map((dest, idx) => {
-            const isActive = idx === activeIdx;
+        <div className="grid h-[60px] grid-cols-5">
+          {APP_DESTINATIONS.filter((dest) => dest.id !== "proof").map((dest) => {
+            const isActive = dest.id === activeDest.id;
             const Glyph = dest.Glyph;
             return (
               <Link
@@ -586,18 +603,19 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                 href={dest.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 font-mono text-[9px] uppercase tracking-[0.03em] transition-colors duration-[var(--d-press)]",
-                  isActive ? "text-ink font-medium" : "text-muted",
+                  "flex min-w-0 flex-col items-center justify-center gap-1 text-[11.5px] transition-colors duration-[var(--d-press)]",
+                  isActive ? "text-ink font-semibold" : "text-muted",
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 inset-x-2.5 h-[2px] bg-gilt-600"
-                  />
-                )}
-                <Glyph active={isActive} />
-                <span className="max-w-full truncate">{dest.label}</span>
+                <span
+                  className={cn(
+                    "inline-flex h-7 w-12 items-center justify-center rounded-full",
+                    isActive && "bg-basalt text-gilt-200",
+                  )}
+                >
+                  <Glyph active={isActive} />
+                </span>
+                <span className="max-w-full truncate leading-none">{dest.label}</span>
               </Link>
             );
           })}
