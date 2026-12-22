@@ -1,14 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { useAppSession } from "../../lib/data/app-state";
 import {
+  clearBorrowDraft,
+  readBorrowDraft,
+  resolveDraftRestore,
+  resolveDraftWrite,
+  writeBorrowDraft,
+} from "../../lib/data/autopilot/protect-draft";
+import { DEFAULT_PROTECT_WARNING_BPS, USDC_UNIT } from "../../lib/data/autopilot/protect-logic";
+import {
   useDevStateParam,
   useOrielAccount,
   useOrielActiveLoan,
+  useOrielAutopilot,
   useOrielBalances,
   useOrielManifest,
   useOrielNav,
@@ -40,6 +49,7 @@ import { ReadErrorStrip, ValueSkeleton } from "../ui/LiveDataPrimitives";
 import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
 import { AstrolabeDial } from "./AstrolabeDial";
+import { ProtectBorrowDrawer } from "./autopilot/ProtectBorrowDrawer";
 import { CreditCalibrator } from "./CreditCalibrator";
 import {
   buildPreviewOwnerCallState,
@@ -79,6 +89,7 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
   const router = useRouter();
   const devState = useDevStateParam();
   const sheetParam = usePreviewQueryParam("sheet");
+  const autopilotPreviewParam = usePreviewQueryParam("autopilot");
   const fixtureManifest = useOrielManifest();
   const fixtureScenario = useOrielScenario();
 
@@ -97,14 +108,39 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
 
   const accountBalancesQuery = useOrielBalances(liveOrielAddress);
   const activeLoanQuery = useOrielActiveLoan(liveOrielAddress);
-  const ownerCall = useOwnerCallAction();
+  const autopilotQuery = useOrielAutopilot(liveOrielAddress);
   const { push } = useToast();
 
-  const [rawInput, setRawInput] = useState(isLiveMode ? "" : "1000000");
-  const [userEdited, setUserEdited] = useState(false);
+  // What the person typed, tied to the account it was typed for. Null means "use the default".
+  const [typed, setTyped] = useState<{ account: string | null; value: string } | null>(null);
+  const typedInput = typed && typed.account === liveOrielAddress ? typed.value : null;
+  const restoredDrafts = useRef(new Set<string>());
   const [snapAlert, setSnapAlert] = useState(false);
   const [step, setStep] = useState<BorrowStep>("idle");
   const [previewDismissed, setPreviewDismissed] = useState(false);
+  const [protectDrawerOpen, setProtectDrawerOpen] = useState(false);
+  const [protectSkipped, setProtectSkipped] = useState(false);
+
+  const ownerCall = useOwnerCallAction({
+    onLanded: async (landed) => {
+      if (landed.descriptor.kind === "arm_protect") {
+        setProtectDrawerOpen(false);
+        push({
+          title: "Protect armed",
+          description: "Returned to Borrow with your entered amount intact.",
+          tone: "ok",
+        });
+      } else if (landed.descriptor.kind === "open_loan") {
+        clearBorrowDraft();
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (ORIEL_PREVIEW_ENABLED && autopilotPreviewParam === "arm-open") {
+      setProtectDrawerOpen(true);
+    }
+  }, [autopilotPreviewParam]);
 
   const liveDataLoading =
     isLiveMode &&
@@ -153,25 +189,35 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
     [collateralShares, safeNavPrice],
   );
 
-  // In live mode (or preview), initialize draw input once balances + NAV arrive (75% LTV, capped by pool cash)
+  // Testnet (and preview) default: 75% LTV, capped by pool cash, following live reads.
+  const defaultInput = useMemo(() => {
+    if (devState === "overlimit") return "1050000";
+    if (!isLiveMode && !usePreviewCollateral) return "1000000";
+    if (collateralShares <= 0n || safeNavPrice <= 0n) return "";
+    const target = computeMaxBorrow(collateralShares, safeNavPrice, 7500, ORIG_FEE_BPS);
+    const capped = poolCash !== null && target > poolCash ? poolCash : target;
+    return capped > 0n
+      ? formatUnits(capped, { decimals: 7, maxFractionDigits: 0 }).replaceAll(",", "")
+      : "";
+  }, [collateralShares, devState, isLiveMode, poolCash, safeNavPrice, usePreviewCollateral]);
+  const rawInput = typedInput ?? defaultInput;
+  const editInput = (value: string) => setTyped({ account: liveOrielAddress, value });
+
+  // Put back what this account typed earlier in the session, once.
   useEffect(() => {
-    if ((!isLiveMode && !usePreviewCollateral) || userEdited || (!hasLiveWallet && !usePreviewCollateral)) return;
-    if (collateralShares <= 0n || safeNavPrice <= 0n) return;
-    const defaultTarget = computeMaxBorrow(collateralShares, safeNavPrice, 7500, ORIG_FEE_BPS);
-    const capped =
-      poolCash !== null && defaultTarget > poolCash ? poolCash : defaultTarget;
-    if (capped > 0n) {
-      setRawInput(
-        formatUnits(capped, { decimals: 7, maxFractionDigits: 0 }).replaceAll(",", ""),
-      );
-    }
-  }, [collateralShares, hasLiveWallet, isLiveMode, poolCash, safeNavPrice, usePreviewCollateral, userEdited]);
+    if (!liveOrielAddress) return;
+    const restore = resolveDraftRestore({
+      draft: readBorrowDraft(),
+      account: liveOrielAddress,
+      restored: restoredDrafts.current,
+      typedFor: typed?.account ?? null,
+    });
+    restoredDrafts.current.add(liveOrielAddress);
+    if (restore !== null) setTyped({ account: liveOrielAddress, value: restore });
+  }, [liveOrielAddress, typed]);
 
   useEffect(() => {
-    if (devState === "overlimit") {
-      setUserEdited(true);
-      setRawInput("1050000");
-    } else if (devState === "confirm") {
+    if (devState === "confirm") {
       setStep("review");
     } else if (devState === "success") {
       setStep("confirmed");
@@ -189,6 +235,18 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
     [parsedDraw],
   );
   const totalDebt = parsedDraw + feeAmount;
+
+  useEffect(() => {
+    const write = resolveDraftWrite({
+      account: liveOrielAddress,
+      typedInput,
+      parsedDraw,
+      sharesRaw: collateralShares,
+      totalDebtRaw: totalDebt,
+    });
+    if (write.action === "save") writeBorrowDraft(write.draft);
+    else if (write.action === "clear") clearBorrowDraft();
+  }, [collateralShares, liveOrielAddress, parsedDraw, totalDebt, typedInput]);
   const ltvBps = useMemo(
     () => computeLtvBps(totalDebt, collateralShares, safeNavPrice),
     [totalDebt, collateralShares, safeNavPrice],
@@ -225,26 +283,22 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
   const pledgedSharesFormatted = `${formatShares(collateralShares, 2)} ${isLiveMode ? "test ORSH" : "ORSH"}`;
 
   const handleSliderChange = (nextVal: number) => {
-    setUserEdited(true);
     if (nextVal > maxBorrowNumeric) {
       setSnapAlert(true);
-      setRawInput(
-        formatUnits(maxBorrow, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""),
-      );
+      editInput(formatUnits(maxBorrow, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""));
       return;
     }
     setSnapAlert(false);
-    setRawInput(String(nextVal));
+    editInput(String(nextVal));
     if (step !== "idle") setStep("idle");
   };
 
   const applyTargetLtv = (targetBps: number) => {
-    setUserEdited(true);
     setSnapAlert(false);
     const draw = computeMaxBorrow(collateralShares, safeNavPrice, targetBps, ORIG_FEE_BPS);
     const capped =
       isLiveMode && poolCash !== null && draw > poolCash ? poolCash : draw;
-    setRawInput(formatUnits(capped, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""));
+    editInput(formatUnits(capped, { decimals: 7, maxFractionDigits: 2 }).replaceAll(",", ""));
     if (step !== "idle") setStep("idle");
   };
 
@@ -515,9 +569,8 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
                 placeholder="0"
                 value={rawInput}
                 onChange={(e) => {
-                  setUserEdited(true);
                   setSnapAlert(false);
-                  setRawInput(e.target.value);
+                  editInput(e.target.value);
                   if (step !== "idle") setStep("idle");
                 }}
                 aria-invalid={isOverLimit || isOverPoolCash || undefined}
@@ -630,34 +683,100 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           )}
 
           {step === "idle" && (
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-hairline">
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={!canProceed}
-                disabledReason={
-                  isNavStale
-                    ? "NAV is stale (#302)."
-                    : hasExistingLiveLoan
-                      ? "Close or use Borrow more on your existing loan in the Vault."
-                      : !hasLiveCollateral
-                        ? "Move test ORSH into your Oriel account first."
-                        : isOverPoolCash
-                          ? "Exceeds available pool cash."
-                          : isOverLimit
-                            ? "Exceeds 85% opening LTV cap."
-                            : "Enter an amount above $0."
-                }
-                onClick={handleReviewClick}
-              >
-                {isLiveMode && (!session || isFixtureSession)
-                  ? "Connect wallet to borrow"
-                  : "Review borrow"}
-                <ArrowRightIcon size={14} />
-              </Button>
-              <span className="font-mono text-[11px] text-muted tabular-nums">
-                0.25% origination · {aprText ? `${aprText} APR` : "Loading APR..."}
-              </span>
+            <div className="space-y-4">
+              {/* Optional pre-borrow Protect line (must happen before borrowing) */}
+              {!hasExistingLiveLoan && hasLiveCollateral && (
+                autopilotQuery.data?.enabled ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border border-ok/35 bg-ok-fill/35 px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <WaxSeal label="Protect armed" tone="ok" size="sm" />
+                      <span className="font-mono text-[11.5px] text-ink tabular-nums">
+                        {formatUsdc(autopilotQuery.data.buffer, 2)} buffer at{" "}
+                        {formatBps(Math.max(autopilotQuery.data.warningBps, DEFAULT_PROTECT_WARNING_BPS))} LTV
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setProtectDrawerOpen(true)}
+                      className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-ink underline underline-offset-4 hover:text-gilt-600 cursor-pointer"
+                    >
+                      View rule
+                    </button>
+                  </div>
+                ) : protectSkipped ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border border-hairline bg-paper px-3.5 py-2 font-mono text-[11px] text-muted">
+                    <span>Skipped Protect for now.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProtectSkipped(false);
+                        setProtectDrawerOpen(true);
+                      }}
+                      className="text-ink underline underline-offset-4 hover:text-gilt-600 cursor-pointer"
+                    >
+                      Arm Protect first
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-hairline bg-paper px-4 py-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-gilt-600">
+                        Optional · before borrowing
+                      </span>
+                      <p className="text-[13px] text-ink">
+                        <strong>Arm Protect first</strong> to reserve a USDC rescue buffer. It
+                        cannot be armed after a loan opens.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setProtectDrawerOpen(true)}
+                      >
+                        Arm Protect first
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setProtectSkipped(true)}
+                        className="px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.07em] text-muted hover:text-ink cursor-pointer"
+                      >
+                        Skip
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-hairline">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={!canProceed}
+                  disabledReason={
+                    isNavStale
+                      ? "NAV is stale (#302)."
+                      : hasExistingLiveLoan
+                        ? "Close or use Borrow more on your existing loan in the Vault."
+                        : !hasLiveCollateral
+                          ? "Move test ORSH into your Oriel account first."
+                          : isOverPoolCash
+                            ? "Exceeds available pool cash."
+                            : isOverLimit
+                              ? "Exceeds 85% opening LTV cap."
+                              : "Enter an amount above $0."
+                  }
+                  onClick={handleReviewClick}
+                >
+                  {isLiveMode && (!session || isFixtureSession)
+                    ? "Connect wallet to borrow"
+                    : "Review borrow"}
+                  <ArrowRightIcon size={14} />
+                </Button>
+                <span className="font-mono text-[11px] text-muted tabular-nums">
+                  0.25% origination · {aprText ? `${aprText} APR` : "Loading APR..."}
+                </span>
+              </div>
             </div>
           )}
         </RegistrationFrame>
@@ -735,6 +854,50 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           </RegistrationFrame>
         </aside>
       </div>
+
+      {/* Optional Arm Protect Drawer (keeps Borrow amounts intact) */}
+      <ProtectBorrowDrawer
+        open={protectDrawerOpen}
+        onClose={() => setProtectDrawerOpen(false)}
+        onSkip={() => {
+          setProtectDrawerOpen(false);
+          setProtectSkipped(true);
+        }}
+        sharesRaw={collateralShares}
+        projectedDebtRaw={totalDebt}
+        navRaw={safeNavPrice > 0n ? safeNavPrice : 10_000_000n}
+        policy={autopilotQuery.data ?? null}
+        policyLoading={hasLiveWallet && autopilotQuery.isLoading}
+        policyError={hasLiveWallet && autopilotQuery.isError}
+        onRetryPolicy={() => void autopilotQuery.refetch()}
+        accountUsdcRaw={
+          usePreviewCollateral
+            ? 6_000n * USDC_UNIT
+            : hasLiveWallet
+              ? (accountBalancesQuery.data?.usdc ?? null)
+              : null
+        }
+        accountUsdcLoading={hasLiveWallet && accountBalancesQuery.isLoading}
+        accountUsdcError={hasLiveWallet && accountBalancesQuery.isError}
+        checkBalance={hasLiveWallet || usePreviewCollateral}
+        actionBusy={ownerCall.state.phase === "building" || ownerCall.state.phase === "submitting"}
+        onSubmitArm={(req) => {
+          if (isLiveMode) {
+            if (!session || isFixtureSession) {
+              openModal();
+              return;
+            }
+            void ownerCall.simulate(req);
+            return;
+          }
+          setProtectDrawerOpen(false);
+          push({
+            title: "Protect arming preview",
+            description: "Connect a Stellar wallet on testnet to sign Arm Protect.",
+            tone: "info",
+          });
+        }}
+      />
 
       {/* Shared Review / Refusal / Signing / Receipt Sheet */}
       {activeSheetState && (
