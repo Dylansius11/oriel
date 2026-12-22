@@ -76,7 +76,7 @@ export function LifecycleRibbon({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2.5">
-            <span className="font-mono-label text-muted">LIFECYCLE</span>
+            <span className="font-mono-label text-muted">Lifecycle</span>
             {historical && (
               <span className="font-mono text-[10.5px] uppercase tracking-[0.07em] text-sim">
                 Historical G2 replay

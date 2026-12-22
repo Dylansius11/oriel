@@ -145,7 +145,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | --- | --- | --- | --- |
 | [x] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date (2026-12-19) |
 | [x] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | [V 2026-12-18] Bagas cloned and pushed |
-| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22) and recorded 2026-12-19; B-02 and B-03 still open (B-03 lean: display name "Oriel Protocol", repo and packages stay `oriel`) |
+| [x] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22), recorded 2026-12-19; B-02 and B-03 closed on Dylan's confirmation, 2026-12-22 |
 | [x] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14. **Done 2026-12-19:** "Renaissance Ledger" from Dylan's reference video; `docs/screens/` holds tokens, landing, app and motion specs |
 | [x] | LD-05 | Asset plan and generated assets: copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised. **Done 2026-12-19:** 18 paintings (A01 to A18) in `apps/web/public/art/` as WebP, 4.5 MB; prompts and raw files stay local by Dylan's choice |
 
@@ -158,7 +158,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula. **Headless adapter done 2026-12-19** (address matched the live factory for Alice [V]); browser connect proof pending with LD-14 |
 | [x] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | **Closed 2026-12-20 as no-go [V]:** no browser pairing needed. Release source of Freighter #2838 and Varial 5.54.0 shows the signature cannot be obtained; `@oriel/sdk/delegated` and the dev-only `/s4-harness` document the CAP-71 path. Replaced by LD-15 |
 | [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with any Stellar wallet through `signTransaction` (D-15 revised, no wallet carries a "cannot authorize Oriel" note once `owner_call` lands); rejection, locked and missing-wallet states handled. **UI built 2026-12-19** over `@oriel/sdk/wallet` as a centred modal; real wallet connect not yet tried |
-| [ ] | LD-15 | Owner actions through `owner_call` and `signTransaction` in `@oriel/sdk` and the app (spec `docs/technical/OWNER-CALL-SPEC.md` section 7) | F1, F2, F7 | LB-35 | **SDK half done 2026-12-21 [V]:** `@oriel/sdk/owner-call` builders, signing check and bounded submit; v0.3 manifest is the SDK default; live read-only checks at ledger 6359909 (founder account 1.5M ORSH, loans #2 and #3 open, pool utilization 48.17%, `LienActive #100` through `owner_call`); dev harness simulates and signs, never submits. **App half pending:** wire Move in, Borrow and Repay in `apps/web`, drop the Connect modal wallet note, then one real wallet signature landed on testnet (needs the founder's ACC), then promote `testnet-owner-call.json` to `testnet.json` with Bagas |
+| [x] | LD-15 | Owner actions through `owner_call` and `signTransaction` in `@oriel/sdk` and the app (spec `docs/technical/OWNER-CALL-SPEC.md` section 7) | F1, F2, F7 | LB-35 | [V] SDK builders, signing check and bounded submit; v0.3 manifest is the SDK default; Borrow, Repay and Move out go through a review sheet (`be914bc`). **Browser proof 2026-12-21, signed by Bagas with Varial:** OpenLoan `e15327580f408297c1c9e02cd8d26b44b8d9a93339cf476f47c61575ff74ad81` (ledger 6367315) and Repay `2f9f1098707b31dd0b3a660d0098b4e1da9418a0d9ec417ca40a885c89b6e356` (ledger 6367351). Remaining live-mode gaps moved to wave W1; promoting `testnet-owner-call.json` to `testnet.json` moved to W5 |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
@@ -187,10 +187,59 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 
 | | Id | Task | Feature | After |
 | --- | --- | --- | --- | --- |
-| [ ] | LD-40 | Autopilot screen: arm, buffer, log, strategies, net carry | F11, F12 | LB-30, LB-31 |
-| [ ] | LD-41 | Passkey login and sponsored fees in the UI | F13 | LB-32 |
-| [ ] | LD-42 | Agent tools and MCP server on the SDK, token benchmark measured | F15 | LD-30 |
-| [ ] | LD-43 | Guardian UI (queue, cancel) and free surplus display | F16, F14 | LB-33, LB-34 |
+| [ ] | LD-40 | Autopilot: arm Protect, buffer, rescue log; Earn router limits ("Safe only" or "Allow higher risk") and simulated strategy ranking. Screens (Protect, Earn, offer in Borrow) and the bot in `services/keeper` are built and tested; no rescue or strategy move has landed on testnet yet | F11, F12, F18 | LB-30, LB-31, OpenSpec `live-autopilot-and-demo-ops` |
+| [ ] | LD-41 | Passkey login and sponsored fees in the UI. **On hold: waits for Dylan's confirmation** | F13 | LB-32 |
+| [ ] | LD-42 | Agent tools as one MCP server reached by URL; prepares transactions, never holds a key. **Later, by Dylan 2026-12-22** | F15 | LD-30 |
+| [ ] | LD-43 | Guardian on the Protect screen (set, queue, cancel): built. Free surplus display: not built. The screen states that a Guardian can be removed while no loan or queue exists | F16, F14 | LB-33, LB-34 |
+| [ ] | LD-44 | Proof screen: Touchstone price check against the live contract, Clawback Clock, other Tier 2 receipts. Built; the price check answers live on the hosted site (2026-12-22); the Clawback actions wait for OpenSpec task 4.3 | F16, F19, F20 | LB-40, LB-42 |
+| [ ] | LD-45 | Route on the Pay screen: every wallet creates its own Route, links its loan with a share, allows payees with a total limit and end date, pays, sees refusals, and pays the loan from new USDC. SDK proven live, screen built; open: one run signed in a browser wallet | F17 | LB-43 |
+
+The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into real venues (Blend, DeFindex) is roadmap only: their testnet USDC is a different token from ours.
+
+### D6. Delivery waves (approved by Dylan, 2026-12-22)
+
+| | Wave | Contents | Who | Done when |
+| --- | --- | --- | --- | --- |
+| [x] | W1 | Live balances and loan discovery, full repay, Move in with test funds, Earn deposit and withdraw, borrow more | Sol, agy | An empty wallet can move in, borrow, refresh, repay in full, move out and lend |
+| [ ] | W2 | LD-40. Screens and bot are built; the live rescue needs Dylan's approval because it moves the testnet NAV | Sol (bot), Sonnet, Bagas (review) | One unattended rescue and one unattended strategy move landed on testnet |
+| [x] | W3 | LD-44, LD-43. Screen, SDK and server route are built; on the hosted site the contract refused the thin pool (`DepthTooThin #600`) on screen, 2026-12-22 | Sol, agy, Bagas (key, state) | A manipulated price is refused by the contract live on screen |
+| [ ] | W4 | LD-45. No demo state from Bagas is needed: each wallet deploys its own Route. SDK proven live, screen built | Sol, Sonnet | A payment, a refusal and a sweep are visible, signed in a browser wallet |
+| [ ] | W5 | Hosting is live at https://oriel-protocol.vercel.app. Open: manifest promotion, full wallet test, final README, video, public repo, submission | Dylan, lead | Submitted on DoraHacks |
+
+Feature freeze is 2026-12-27. If time runs short, cut in this order: LD-42, W4, the Earn router part of LD-40. W1 and the submission are never cut.
+
+**W1 proof [V 2026-12-22].** A fresh throwaway wallet ran the whole path on testnet through the app's own onboarding API and the public SDK builders, signed by a local key: loan #7 opened with 120,000 ORSH pledged and 50,000 test USDC drawn, repaid in full (`Repaid`, debt 0, no lien), and every share returned to the wallet. All 12 transactions are confirmed on Horizon.
+
+| Step | Ledger | Transaction |
+| --- | --- | --- |
+| Wallet funded | 6379696 | `16d625a7613cad779a542fa5de2fae6458a380d77ca4ac40cf07ddb1764440b0` |
+| Oriel account deployed | 6379697 | `38235dd14b2e70337b5f3eaf7346e76a47b0eba80ada5d48ab5c404457394f9e` |
+| Oriel account authorized | 6379698 | `3b3833e86d5e4aea5c13aa1b17dc56994896762611cf04b3b2b6b9f2917578cf` |
+| Trustlines | 6379700 | `075f722f44e0c40f7692122291e764d4a7888690ef4a473cbb021b6d0e707668` |
+| Account USDC granted | 6379702 | `278aa5bc32be4a255b379b0c4e450ff737d548f7045c2733745f9ff93c00f9e4` |
+| Wallet ORSH and USDC granted | 6379703 | `047d917a7a4b36ef22cdcd4704942f18d0d05ae6b67241d98eb9918146f99d5b` |
+| Move in | 6379705 | `c4048000bfa96e1e6e148d00d8b83b98b4ab259562475ff526ec9ca3e70c3581` |
+| Borrow | 6379707 | `905490f17f558c8b4d3f6d1a4f8aab620abe5a7c8522810fd45543ec8e93ed96` |
+| Repay in full | 6379709 | `ce9abd6fc3f920676a8fd0acbbd7ff98bc6a67a2dd785a69913df66d0ba2b54c` |
+| Move out | 6379711 | `f7cb7f10501584c90da6a3c4c8826d9be9a79e767f4f8177664fd9aeb91c867d` |
+| Earn deposit | 6379713 | `8b47881a40b53bb1e9e47868c416d6e03930ee74c4acd33b987b3de33ba6fdfa` |
+| Earn withdraw | 6379715 | `3f46e57b82a037568de778764c96c9fb423f7c2b8b2e48ea9c887eeae32c5527` |
+
+Not covered by this run: signing from a browser wallet for these new steps, and Borrow more. Both belong to Dylan's full wallet test in W5.
+
+**W4 proof [V 2026-12-22].** A second throwaway wallet used only the SDK builders to create its own Route `CBPFI6WLSFMXZLYILELG3ZWPRHYCDSZOHLVNJX2DR2MBXLSJB4GVLYCU` and link loan #8 with a 50% share. All 17 transactions of the run are confirmed on Horizon. The loan was repaid in full afterwards and the shares returned to the wallet.
+
+| Step | Result | Ledger | Transaction |
+| --- | --- | --- | --- |
+| Create the Route | address as computed before signing | 6380081 | `fe790c2cdac3bf552c0ef05aa6a9630552324e98ddb258e4276ddf426e0073f2` |
+| Link the loan, 50% | stored | 6380083 | `c834dfd1a2479cfd963b6ce01a4a8fa84c06a2e7a8175fa8cddf174c116dad75` |
+| Allow a payee, total limit 5 | stored | 6380086 | `add3c53fb194333ddf22096a198331ee3a7573ade3943b0a9b8e93374cbff399` |
+| 10 test USDC in | Route holds 10 | 6380088 | `4e755f6488618ec72259f0388f151bfb2b60f04b5b1942de43e4e90085f154a8` |
+| Sweep to the loan | 5 repaid, debt 100.25 to 95.25 | 6380091 | `6fac17a21d76a8dffe2b9e16e05d435c62b4aedbf0f3891576e5a24fc9b11845` |
+| Pay the payee 2 | landed | 6380094 | `3aef9094ec8ca72bed0f040be3aceb94dea3a64b7e25473270c185ca387538d4` |
+| Pay 4 more | refused, `CapExceeded` #803, free simulation | 6380095 | none |
+| Pay an unlisted address | refused, `PayeeNotAllowed` #801, free simulation | 6380095 | none |
+| Take the rest back | own wallet allowed, then paid 3 | 6380101 | `6fca975c44bb630da02979088b8cdc94968f5da6cad989295abdca9594431add` |
 
 ## Shared tasks
 
@@ -198,7 +247,7 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 | --- | --- | --- | --- | --- | --- |
 | [ ] | SH-01 | Interface handshake review (G0) | Bagas leads, Dylan reviews | 2026-12-19 | SDK compiles against the confirmed interface |
 | [ ] | SH-02 | Daily 15-minute sync: gates, blockers, interface changes | Both | Daily | Notes in OPEN-DECISIONS if anything changed |
-| [ ] | SH-03 | Security self-review against ARCHITECTURE security model and SMART-CONTRACT bypass analysis | Bagas leads | Before G5 | Findings fixed or logged |
+| [x] | SH-03 | Security self-review against ARCHITECTURE security model and SMART-CONTRACT bypass analysis | Bagas leads | Before G5 | [V 2026-12-21] Author self-review completed across `v0.3` core + `owner_call` + Tier 1/2 contracts, D-09 demo routes, `services/keeper`, and `services/relayer`; documented in `docs/technical/SH-03-SECURITY-SELF-REVIEW.md` (reviewed by the contract author, not an independent audit) |
 | [ ] | SH-04 | Final deploy with frozen contract IDs | Bagas | 2026-12-28 | `deployments/testnet.json` final; proof page updated |
 | [ ] | SH-05 | Fresh clone on a clean machine, one-command run | Dylan | 2026-12-27 to 2026-12-28 | Log saved, fixes merged |
 | [ ] | SH-06 | Full README (what, who for, run, contract IDs, hashes, real vs simulated) and 2 to 3 minute video | Dylan | 2026-12-27 to 2026-12-28 | README matches the proof page |

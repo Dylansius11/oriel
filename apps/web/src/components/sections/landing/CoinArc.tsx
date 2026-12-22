@@ -55,10 +55,12 @@ export function CoinArc({ manifest, className }: CoinArcProps) {
       if (!node || !face || !shade || !edge) return;
 
       // Cubic Bezier coordinates in fraction (0..1) of the dedicated art stage
-      const p0 = isMobile ? { x: 0.76, y: 0.74 } : { x: 0.76, y: 0.66 };
-      const p1 = isMobile ? { x: 0.6, y: 0.18 } : { x: 0.62, y: 0.1 };
-      const p2 = isMobile ? { x: 0.4, y: 0.18 } : { x: 0.38, y: 0.1 };
-      const p3 = isMobile ? { x: 0.24, y: 0.62 } : { x: 0.24, y: 0.62 };
+      // Mobile: the arms sit on a diagonal, so the arc runs from the lower right
+      // phone up to the upper left one.
+      const p0 = isMobile ? { x: 0.62, y: 0.68 } : { x: 0.76, y: 0.66 };
+      const p1 = isMobile ? { x: 0.72, y: 0.22 } : { x: 0.62, y: 0.1 };
+      const p2 = isMobile ? { x: 0.52, y: 0.08 } : { x: 0.38, y: 0.1 };
+      const p3 = isMobile ? { x: 0.34, y: 0.4 } : { x: 0.24, y: 0.62 };
 
       const omt = 1 - u;
       const xFrac =

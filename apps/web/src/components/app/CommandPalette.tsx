@@ -90,11 +90,27 @@ export function CommandPalette() {
         run: () => router.push("/app/earn"),
       },
       {
+        id: "nav-pay",
+        group: "Navigate",
+        label: "Pay (your Route)",
+        hint: "/app/pay",
+        keywords: "pay route auto-repay payee limit sweep",
+        run: () => router.push("/app/pay"),
+      },
+      {
+        id: "nav-protect",
+        group: "Navigate",
+        label: "Protect (auto repay and Guardian)",
+        hint: "/app/protect",
+        keywords: "protect autopilot rescue guardian delay safety",
+        run: () => router.push("/app/protect"),
+      },
+      {
         id: "nav-proof",
         group: "Navigate",
         label: "Proof ledger & receipts",
         hint: "/app/proof",
-        keywords: "proof receipts contracts audit verify stellar",
+        keywords: "proof receipts contracts audit verify stellar touchstone clawback refusals zenex",
         run: () => router.push("/app/proof"),
       },
       {

@@ -2,13 +2,14 @@ import {
   Address,
   Contract,
   Keypair,
+  type Transaction,
   TransactionBuilder,
   authorizeEntry,
   nativeToScVal,
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { RuntimeConfig, decodeContractError } from "./config.js";
+import { type RuntimeConfig, decodeContractError } from "./config.js";
 
 export interface ActorWriteResult {
   action: "authorize-holder" | "mark-nav" | "foreclose";
@@ -40,7 +41,7 @@ function assertDemoGate(cfg: RuntimeConfig): void {
   }
 }
 
-async function submitAndAwait(
+export async function submitAndAwait(
   server: rpc.Server,
   tx: ReturnType<TransactionBuilder["build"]>,
   timeoutMs = 45_000
@@ -249,7 +250,8 @@ export async function markNav(
 
 export async function forecloseLoan(
   cfg: RuntimeConfig,
-  loanId: bigint
+  loanId: bigint,
+  beforeSubmit?: (tx: Transaction) => void
 ): Promise<ActorWriteResult> {
   const started = Date.now();
   assertDemoGate(cfg);
@@ -374,6 +376,7 @@ export async function forecloseLoan(
 
   const finalTx = rpc.assembleTransaction(assembled, enforcedSim).build();
   finalTx.sign(keeperKp);
+  beforeSubmit?.(finalTx);
   const res = await submitAndAwait(server, finalTx);
 
   return {

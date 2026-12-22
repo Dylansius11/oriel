@@ -18,6 +18,7 @@ export interface DeploymentManifest {
     "nav-feed": { contractId: string; wasmHash: string; deployedLedger: number };
     "oriel-factory": { contractId: string; wasmHash: string; deployedLedger: number };
     "oriel-market": { contractId: string; wasmHash: string; deployedLedger: number };
+    "safe-strategy": { contractId: string; wasmHash: string; deployedLedger: number };
   };
   accountTemplate: {
     wasmHash: string;
@@ -54,7 +55,7 @@ export interface RuntimeConfig {
 
 const DEFAULT_MANIFEST_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../deployments/testnet.json"
+  "../../../deployments/testnet-owner-call.json"
 );
 
 export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH): DeploymentManifest {
@@ -75,6 +76,24 @@ export function loadManifest(manifestPath = DEFAULT_MANIFEST_PATH): DeploymentMa
     throw new Error("Manifest missing required contract IDs");
   }
   return parsed;
+}
+
+const TIER2_RECEIPTS_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../deployments/testnet-tier2-receipts.json"
+);
+
+/** The two strategies the router knows. Zenex was deployed after v0.3, so it lives in the Tier 2 receipts. */
+export function loadStrategies(manifest: DeploymentManifest): { name: "safe" | "zenex"; address: string }[] {
+  const raw = fs.readFileSync(TIER2_RECEIPTS_PATH, "utf8").replace(/^\uFEFF/, "");
+  const receipts = JSON.parse(raw) as { contracts?: Record<string, string> };
+  const zenex = receipts.contracts?.["zenex-strategy"];
+  const safe = manifest.contracts["safe-strategy"]?.contractId;
+  if (!safe || !zenex) throw new Error("Manifest missing strategy contract IDs");
+  return [
+    { name: "safe", address: safe },
+    { name: "zenex", address: zenex },
+  ];
 }
 
 export function loadRuntimeConfig(
@@ -152,6 +171,21 @@ export const ERROR_CATALOG: Record<number, string> = {
   403: "InvalidNav",
   404: "NotAdmin",
   405: "InvalidConfig",
+  500: "StrategyNotAllowed",
+  501: "CapExceeded",
+  502: "InvalidAmount",
+  503: "StrategyLiquidityLow",
+  504: "InvalidConfig",
+  600: "DepthTooThin",
+  601: "OutsideNavBand",
+  602: "NavStale",
+  603: "SignatureInvalid",
+  701: "DelayNotElapsed",
+  801: "PayeeNotAllowed",
+  802: "PayeeExpired",
+  803: "CapExceeded",
+  900: "LiquidatorNotAllowed",
+  905: "CommitmentMismatch",
 };
 
 export function decodeContractError(message: string): { code?: number; name?: string } {

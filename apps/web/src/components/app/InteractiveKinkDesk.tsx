@@ -3,6 +3,7 @@
 import { type PointerEvent, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
+import { computeBorrowAprPct, type PoolRateModelParams } from "../../lib/data/wave1-logic";
 import { formatBps, formatUnits } from "../../lib/format";
 import { RegistrationFrame } from "../engraving";
 
@@ -14,18 +15,17 @@ export interface InteractiveKinkDeskProps {
   utilizationBps: number;
   borrowAprBps: number;
   reserveFactorBps: number;
+  baseBps: number;
+  slope1Bps: number;
+  slope2Bps: number;
   kinkBps: number;
   tradeMode: "deposit" | "withdraw";
   tradeAmount: bigint;
   exceedsCash: boolean;
 }
 
-function computeBorrowAprPct(uPct: number, kinkPct: number): number {
-  const u = Math.min(100, Math.max(0, uPct));
-  if (u <= kinkPct) {
-    return 2 + (u / kinkPct) * 6;
-  }
-  return 8 + ((u - kinkPct) / (100 - kinkPct)) * 60;
+function formatAprLabel(pct: number): string {
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
 }
 
 function computeSupplyAprPct(borrowAprPct: number, uPct: number, reserveFactorBps: number): number {
@@ -34,7 +34,8 @@ function computeSupplyAprPct(borrowAprPct: number, uPct: number, reserveFactorBp
 
 /**
  * Engraved Liquidity Tank & Kink Rate Instrument (/app/earn):
- * Hairline composition bar, interactive 80% kink rate curve, and 3-column protection strip.
+ * Hairline composition bar, interactive kink rate curve driven by manifest rate params,
+ * and 3-column protection strip.
  */
 export function InteractiveKinkDesk({
   cash,
@@ -43,6 +44,9 @@ export function InteractiveKinkDesk({
   utilizationBps,
   borrowAprBps,
   reserveFactorBps,
+  baseBps,
+  slope1Bps,
+  slope2Bps,
   kinkBps,
   tradeMode,
   tradeAmount,
@@ -50,9 +54,21 @@ export function InteractiveKinkDesk({
 }: InteractiveKinkDeskProps) {
   const [hoverUtil, setHoverUtil] = useState<number | null>(null);
 
+  const rateParams: PoolRateModelParams = {
+    baseBps,
+    slope1Bps,
+    slope2Bps,
+    kinkBps,
+  };
   const totalSupplied = cash + borrows;
   const utilPct = Math.min(100, utilizationBps / 100);
   const kinkPct = kinkBps / 100;
+  const baseAprPct = computeBorrowAprPct(0, rateParams);
+  const kinkAprPct = computeBorrowAprPct(kinkPct, rateParams);
+  const maxAprPct = computeBorrowAprPct(100, rateParams);
+  const baseAprLabel = formatAprLabel(baseAprPct);
+  const kinkAprLabel = formatAprLabel(kinkAprPct);
+  const maxAprLabel = formatAprLabel(maxAprPct);
 
   const hasValidTrade = tradeAmount > 0n && !exceedsCash;
   const projCash = hasValidTrade
@@ -67,7 +83,7 @@ export function InteractiveKinkDesk({
     projTotal > 0n
       ? Math.min(100, (Number(borrows) / Number(projTotal)) * 100)
       : utilPct;
-  const projBorrowAprPct = computeBorrowAprPct(projUtilPct, kinkPct);
+  const projBorrowAprPct = computeBorrowAprPct(projUtilPct, rateParams);
   const hasProjDelta = hasValidTrade && Math.abs(projUtilPct - utilPct) >= 0.15;
 
   const safeDenom = Math.max(1, Number(projTotal > totalSupplied ? projTotal : totalSupplied));
@@ -86,8 +102,11 @@ export function InteractiveKinkDesk({
   const xMax = 564;
   const yBottom = 166;
   const yTop = 20;
+  const yAxisMax = Math.max(10, Math.ceil(maxAprPct / 5) * 5);
+  const yTicks = [0, yAxisMax * 0.25, yAxisMax * 0.5, yAxisMax * 0.75, yAxisMax];
   const curveX = (u: number) => xMin + (u / 100) * (xMax - xMin);
-  const curveY = (apr: number) => yBottom - (Math.min(70, apr) / 70) * (yBottom - yTop);
+  const curveY = (apr: number) =>
+    yBottom - (Math.min(yAxisMax, Math.max(0, apr)) / yAxisMax) * (yBottom - yTop);
 
   const curX = curveX(utilPct);
   const curY = curveY(borrowAprBps / 100);
@@ -97,7 +116,7 @@ export function InteractiveKinkDesk({
   const inspectedUtil = hoverUtil ?? utilPct;
   const inspectedBorrowApr =
     hoverUtil !== null
-      ? computeBorrowAprPct(hoverUtil, kinkPct)
+      ? computeBorrowAprPct(hoverUtil, rateParams)
       : borrowAprBps / 100;
   const inspectedSupplyApr = computeSupplyAprPct(
     inspectedBorrowApr,
@@ -120,9 +139,9 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <span className="font-mono-label text-muted">UTILIZATION</span>
+            <span className="font-mono-label text-muted">Lending pool</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
-              Pool liquidity
+              Where the money is
             </h2>
           </div>
           <span className="font-mono text-[12px] font-medium text-ink tabular-nums">
@@ -139,22 +158,22 @@ export function InteractiveKinkDesk({
         {/* Hairline Tank */}
         <div className="relative h-8 w-full border border-hairline bg-paper flex overflow-hidden">
           <div
-            className="h-full bg-ink text-bone flex items-center justify-center px-2.5 transition-[width] duration-[var(--d-base)]"
+            className="h-full min-w-0 shrink-0 overflow-hidden bg-ink text-bone flex items-center justify-center px-1.5 sm:px-2.5 transition-[width] duration-[var(--d-base)]"
             style={{ width: `${borrowsWidth}%` }}
           >
             {borrowsWidth >= 18 && (
-              <span className="font-mono text-[11px] truncate tabular-nums">
+              <span className="hidden sm:inline font-mono text-[11px] truncate tabular-nums">
                 Lent ${formatUnits(borrows, { maxFractionDigits: 0 })}
               </span>
             )}
           </div>
 
           <div
-            className="relative h-full bg-ok-fill flex items-center justify-center px-2.5 transition-[width] duration-[var(--d-base)]"
+            className="relative h-full min-w-0 shrink-0 overflow-hidden bg-ok-fill flex items-center justify-center px-1.5 sm:px-2.5 transition-[width] duration-[var(--d-base)]"
             style={{ width: `${idleCashWidth}%` }}
           >
             {idleCashWidth >= 18 && (
-              <span className="font-mono text-[11px] font-medium text-ok truncate tabular-nums">
+              <span className="hidden sm:inline font-mono text-[11px] font-medium text-ok truncate tabular-nums">
                 Cash ${formatUnits(cash, { maxFractionDigits: 0 })}
               </span>
             )}
@@ -171,7 +190,10 @@ export function InteractiveKinkDesk({
 
           {depositPreviewWidth > 0 && (
             <div
-              className="h-full bg-ok text-bone flex items-center justify-center px-1.5 transition-[width] duration-[var(--d-fast)]"
+              className={cn(
+                "h-full min-w-0 shrink-0 overflow-hidden bg-ok text-bone flex items-center justify-center transition-[width] duration-[var(--d-fast)]",
+                depositPreviewWidth >= 10 && "px-1.5",
+              )}
               style={{ width: `${depositPreviewWidth}%` }}
             >
               {depositPreviewWidth >= 10 && (
@@ -187,7 +209,7 @@ export function InteractiveKinkDesk({
             <span>Idle ${formatUnits(cash, { maxFractionDigits: 0 })}</span>
             <span>Reserves ${formatUnits(reserves, { maxFractionDigits: 0 })}</span>
           </div>
-          <span className="text-ink font-medium">80% kink</span>
+          <span className="text-ink font-medium">{kinkPct}% kink</span>
         </div>
       </RegistrationFrame>
 
@@ -195,9 +217,9 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <span className="font-mono-label text-muted">RATE MODEL</span>
+            <span className="font-mono-label text-muted">Interest rate</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
-              80% kink curve
+              The rate rises when cash runs low
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums">
@@ -220,24 +242,24 @@ export function InteractiveKinkDesk({
           onPointerLeave={() => setHoverUtil(null)}
           className="w-full h-auto max-h-[228px] cursor-crosshair touch-none select-none"
           role="img"
-          aria-label="Interest rate curve from 2 percent base to 8 percent at 80 percent utilization and 68 percent at 100 percent utilization"
+          aria-label={`Interest rate curve from ${baseAprLabel} base to ${kinkAprLabel} at ${kinkPct}% utilization and ${maxAprLabel} at 100% utilization`}
         >
           <polygon
-            points={`${curveX(0)},${yBottom} ${curveX(0)},${curveY(2)} ${curveX(80)},${curveY(8)} ${curveX(100)},${curveY(68)} ${curveX(100)},${yBottom}`}
+            points={`${curveX(0)},${yBottom} ${curveX(0)},${curveY(baseAprPct)} ${curveX(kinkPct)},${curveY(kinkAprPct)} ${curveX(100)},${curveY(maxAprPct)} ${curveX(100)},${yBottom}`}
             fill="var(--gilt-400)"
             fillOpacity="0.1"
           />
 
           <rect
-            x={curveX(80)}
+            x={curveX(kinkPct)}
             y={yTop}
-            width={curveX(100) - curveX(80)}
+            width={curveX(100) - curveX(kinkPct)}
             height={yBottom - yTop}
             fill="var(--oxblood)"
             fillOpacity="0.05"
           />
 
-          {[0, 20, 40, 60].map((apr) => {
+          {yTicks.map((apr) => {
             const y = curveY(apr);
             return (
               <g key={apr}>
@@ -255,16 +277,16 @@ export function InteractiveKinkDesk({
                   textAnchor="end"
                   className="fill-muted font-mono text-[10.5px]"
                 >
-                  {apr}%
+                  {formatAprLabel(apr)}
                 </text>
               </g>
             );
           })}
 
           <line
-            x1={curveX(80)}
+            x1={curveX(kinkPct)}
             y1={yTop}
-            x2={curveX(80)}
+            x2={curveX(kinkPct)}
             y2={yBottom}
             stroke="var(--ink)"
             strokeOpacity="0.35"
@@ -273,7 +295,7 @@ export function InteractiveKinkDesk({
           />
 
           <polyline
-            points={`${curveX(0)},${curveY(2)} ${curveX(80)},${curveY(8)} ${curveX(100)},${curveY(68)}`}
+            points={`${curveX(0)},${curveY(baseAprPct)} ${curveX(kinkPct)},${curveY(kinkAprPct)} ${curveX(100)},${curveY(maxAprPct)}`}
             fill="none"
             stroke="var(--ink)"
             strokeWidth="2"
@@ -347,16 +369,16 @@ export function InteractiveKinkDesk({
           )}
 
           <text x={curveX(0)} y="186" className="fill-muted font-mono text-[10.5px]">
-            0% (2%)
+            0% ({baseAprLabel})
           </text>
           <text x={curveX(50)} y="186" textAnchor="middle" className="fill-muted font-mono text-[10.5px]">
             50%
           </text>
-          <text x={curveX(80)} y="186" textAnchor="middle" className="fill-ink font-mono text-[10.5px] font-medium">
-            80% kink
+          <text x={curveX(kinkPct)} y="186" textAnchor="middle" className="fill-ink font-mono text-[10.5px] font-medium">
+            {kinkPct}% kink
           </text>
           <text x={curveX(100)} y="186" textAnchor="end" className="fill-oxblood font-mono text-[10.5px] font-medium">
-            100% (68%)
+            100%
           </text>
         </svg>
       </RegistrationFrame>
@@ -371,13 +393,13 @@ export function InteractiveKinkDesk({
           },
           {
             code: "02",
-            title: "10% reserve factor",
+            title: `${reserveFactorBps / 100}% reserve factor`,
             detail: "Interest share plus 1% liquidation fee.",
           },
           {
             code: "03",
-            title: "80% kink slope",
-            detail: "Rates rise to 68% to preserve withdrawal liquidity.",
+            title: `${kinkPct}% kink slope`,
+            detail: `Rates rise to ${maxAprLabel} to preserve withdrawal liquidity.`,
           },
         ].map((item) => (
           <div key={item.code} className="p-4 sm:p-5 space-y-1">

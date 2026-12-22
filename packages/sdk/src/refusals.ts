@@ -1,6 +1,6 @@
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
 
-export type ContractName = "oriel-account" | "oriel-factory" | "oriel-market" | "nav-feed" | "strategies";
+export type ContractName = "oriel-account" | "oriel-factory" | "oriel-market" | "nav-feed" | "strategies" | "oriel-route";
 
 export type KnownRefusal = {
   kind: "known";
@@ -92,6 +92,15 @@ const groups: readonly [ContractName, number, readonly RefusalText[]][] = [
     ["InvalidAmount", "Invalid strategy amount", "Review the requested amount and available balance."],
     ["StrategyLiquidityLow", "Strategy liquidity is too low", "Reduce the withdrawal or wait for liquidity."],
     ["InvalidConfig", "Invalid strategy configuration", "Review the strategy's configured assets, limits and accounts."],
+  ]],
+  ["oriel-route", 800, [
+    ["NotOwner", "Only the Route owner can do this", "Use the wallet that created this Route."],
+    ["PayeeNotAllowed", "This payee is not on your list", "Add the payee with a limit before paying."],
+    ["PayeeExpired", "This payee's end date has passed", "Set a new end date before paying."],
+    ["CapExceeded", "Payment is over this payee's limit", "The limit counts all payments to this payee. Pay less or raise it."],
+    ["InvalidAmount", "Invalid amount or not enough USDC in the Route", "Check the amount and the Route's test USDC balance."],
+    ["InvalidConfig", "Invalid Route settings", "Check the limit, the end date and the sweep share."],
+    ["NothingToSweep", "Nothing to sweep", "A sweep needs new test USDC, a share above zero and a loan with debt."],
   ]],
 ];
 

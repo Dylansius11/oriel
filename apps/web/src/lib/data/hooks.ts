@@ -1,8 +1,19 @@
 "use client";
 
-import type { AccountView, Mode, NavReading, Pool, Position } from "@oriel/sdk";
+import type {
+  AccountView,
+  ActiveLoan,
+  Autopilot,
+  Balances,
+  LenderPosition,
+  Mode,
+  NavReading,
+  Pool,
+  Position,
+} from "@oriel/sdk";
+import type { OnboardStatus } from "@oriel/sdk/demo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppSession } from "./app-state";
 import {
   type FixtureBeatId,
@@ -16,8 +27,8 @@ import {
   type OwnerCallSdkBindings,
   type OwnerCallState,
 } from "./owner-call-machine";
-import { resolveKnownV03LoanId, V03_FOUNDER } from "./v03-proofs";
 import { useWallet } from "./wallet-context";
+import { fetchOnboardStatus, ORIEL_PREVIEW_ENABLED } from "./wave1-logic";
 
 /**
  * Reads a URL query parameter on the client without triggering a Next.js
@@ -38,7 +49,13 @@ export function useClientQueryParam(key: string): string | null {
 }
 
 export function useDevStateParam(): string | null {
-  return useClientQueryParam("state");
+  const val = useClientQueryParam("state");
+  return ORIEL_PREVIEW_ENABLED ? val : null;
+}
+
+export function usePreviewQueryParam(key: string): string | null {
+  const val = useClientQueryParam(key);
+  return ORIEL_PREVIEW_ENABLED ? val : null;
 }
 
 function useResolvedStep(override?: FixtureBeatId): FixtureBeatId {
@@ -46,22 +63,42 @@ function useResolvedStep(override?: FixtureBeatId): FixtureBeatId {
   return override ?? activeBeat;
 }
 
+/**
+ * Resolves the connected real wallet owner in live mode (never falls back to V03_FOUNDER
+ * or fixture Alice). Returns undefined when disconnected in live mode.
+ */
+function useLiveOwner(ownerOverride?: string): string | undefined {
+  const { mode } = useAppSession();
+  const { session, isFixtureSession } = useWallet();
+  if (mode !== "testnet") return ownerOverride;
+  return ownerOverride ?? (!isFixtureSession ? session?.owner : undefined);
+}
+
+/**
+ * Resolves the connected real wallet's Oriel contract address in live mode.
+ */
+function useLiveOrielAccount(accountOverride?: string | null): string | undefined {
+  const { mode } = useAppSession();
+  const { isFixtureSession, derivedOrielAddress } = useWallet();
+  if (mode !== "testnet") return accountOverride ?? undefined;
+  return accountOverride ?? (!isFixtureSession ? (derivedOrielAddress ?? undefined) : undefined);
+}
+
 export function useOrielAccount(stepOverride?: FixtureBeatId, ownerOverride?: string) {
   const { snapshot, mode } = useAppSession();
-  const { session, isFixtureSession } = useWallet();
   const step = useResolvedStep(stepOverride);
-  const activeOwner =
-    mode === "testnet"
-      ? (ownerOverride ?? (!isFixtureSession ? session?.owner : undefined) ?? V03_FOUNDER.owner)
-      : (ownerOverride ?? snapshot.scenario.owner);
+  const liveOwner = useLiveOwner(ownerOverride);
+  const activeOwner = mode === "testnet" ? liveOwner : (ownerOverride ?? snapshot.scenario.owner);
   const fixtureData = snapshot.beats[step].account;
 
   return useQuery<AccountView<Mode>>({
-    queryKey: ["oriel", mode, "account", step, activeOwner],
+    queryKey: ["oriel", mode, "account", step, activeOwner ?? "disconnected"],
+    enabled: mode === "fixture" || Boolean(activeOwner),
     initialData: mode === "fixture" ? fixtureData : undefined,
     staleTime: mode === "fixture" ? Number.POSITIVE_INFINITY : 15_000,
     queryFn: async () => {
       if (mode === "fixture") return fixtureData;
+      if (!activeOwner) throw new Error("Wallet not connected.");
       const client = await getTestnetClientAsync();
       const res = await client.getAccount(activeOwner);
       if (res.kind !== "success") {
@@ -72,21 +109,68 @@ export function useOrielAccount(stepOverride?: FixtureBeatId, ownerOverride?: st
   });
 }
 
+export function useOrielBalances(holder?: string | null) {
+  const { mode } = useAppSession();
+
+  return useQuery<Balances<"testnet">>({
+    queryKey: ["oriel", "testnet", "balances", holder ?? "none"],
+    enabled: mode === "testnet" && Boolean(holder),
+    staleTime: 10_000,
+    queryFn: async () => {
+      if (!holder) throw new Error("No holder address provided.");
+      const client = await getTestnetClientAsync();
+      const res = await client.getBalances(holder);
+      if (res.kind !== "success") {
+        throw new Error(res.kind === "failed" ? res.message : res.reason.name);
+      }
+      return res.value;
+    },
+  });
+}
+
+export function useOrielActiveLoan(accountOverride?: string | null) {
+  const { mode } = useAppSession();
+  const account = useLiveOrielAccount(accountOverride);
+
+  return useQuery<ActiveLoan | null>({
+    queryKey: ["oriel", "testnet", "activeLoan", account ?? "none"],
+    enabled: mode === "testnet" && Boolean(account),
+    staleTime: 10_000,
+    queryFn: async () => {
+      if (!account) return null;
+      const client = await getTestnetClientAsync();
+      const res = await client.getActiveLoan(account);
+      if (res.kind !== "success") {
+        throw new Error(res.kind === "failed" ? res.message : res.reason.name);
+      }
+      return res.value;
+    },
+  });
+}
+
 export function useOrielPosition(stepOverride?: FixtureBeatId, loanIdOverride?: string | null) {
-  const { snapshot, mode, liveLoanId } = useAppSession();
-  const { session, isFixtureSession } = useWallet();
+  const { snapshot, mode } = useAppSession();
   const step = useResolvedStep(stepOverride);
   const fixtureData = snapshot.beats[step].position;
+  const activeLoanQuery = useOrielActiveLoan();
 
-  const resolvedLoanId = useMemo(() => {
-    if (mode === "fixture") return loanIdOverride ?? "1";
-    if (loanIdOverride !== undefined) return loanIdOverride;
-    if (liveLoanId) return liveLoanId;
-    return resolveKnownV03LoanId(!isFixtureSession ? session?.owner : null);
-  }, [isFixtureSession, liveLoanId, loanIdOverride, mode, session?.owner]);
+  const resolvedLoanId =
+    mode === "fixture"
+      ? (loanIdOverride ?? "1")
+      : loanIdOverride !== undefined
+        ? loanIdOverride
+        : (activeLoanQuery.data?.loanId ?? null);
 
-  return useQuery<Position<Mode> | null>({
+  const liveActiveLoanReady =
+    mode === "fixture" ||
+    loanIdOverride !== undefined ||
+    (!activeLoanQuery.isLoading && !activeLoanQuery.isFetching);
+
+  const positionQuery = useQuery<Position<Mode> | null>({
     queryKey: ["oriel", mode, "position", step, resolvedLoanId ?? "none"],
+    enabled:
+      mode === "fixture" ||
+      (loanIdOverride !== undefined ? Boolean(loanIdOverride) : activeLoanQuery.isSuccess),
     initialData: mode === "fixture" ? fixtureData : undefined,
     staleTime: mode === "fixture" ? Number.POSITIVE_INFINITY : 15_000,
     queryFn: async () => {
@@ -94,8 +178,87 @@ export function useOrielPosition(stepOverride?: FixtureBeatId, loanIdOverride?: 
       if (!resolvedLoanId) return null;
       const client = await getTestnetClientAsync();
       const res = await client.getPosition(resolvedLoanId);
-      if (res.kind === "success") return res.value;
-      return null;
+      if (res.kind !== "success") {
+        throw new Error(res.kind === "failed" ? res.message : res.reason.name);
+      }
+      return res.value;
+    },
+  });
+
+  return {
+    ...positionQuery,
+    activeLoan: activeLoanQuery.data ?? null,
+    isLoading:
+      mode === "testnet" && loanIdOverride === undefined
+        ? activeLoanQuery.isLoading || (Boolean(resolvedLoanId) && positionQuery.isLoading)
+        : positionQuery.isLoading,
+    isError:
+      mode === "testnet" && loanIdOverride === undefined
+        ? activeLoanQuery.isError || positionQuery.isError
+        : positionQuery.isError,
+    liveActiveLoanReady,
+    refetch: async () => {
+      if (mode === "testnet" && loanIdOverride === undefined) {
+        await activeLoanQuery.refetch();
+      }
+      return positionQuery.refetch();
+    },
+  };
+}
+
+export function useOrielAutopilot(accountOverride?: string | null) {
+  const { mode } = useAppSession();
+  const account = useLiveOrielAccount(accountOverride);
+
+  return useQuery<Autopilot | null>({
+    queryKey: ["oriel", "testnet", "autopilot", account ?? "none"],
+    enabled: mode === "testnet" && Boolean(account),
+    staleTime: 15_000,
+    queryFn: async () => {
+      if (!account) return null;
+      const client = await getTestnetClientAsync();
+      const res = await client.getAutopilot(account);
+      if (res.kind !== "success") {
+        throw new Error(res.kind === "failed" ? res.message : res.reason.name);
+      }
+      return res.value;
+    },
+  });
+}
+
+export function useOrielLenderPosition(lpOverride?: string | null) {
+  const { mode } = useAppSession();
+  const liveOwner = useLiveOwner(lpOverride ?? undefined);
+  const lp = lpOverride ?? liveOwner;
+
+  return useQuery<LenderPosition>({
+    queryKey: ["oriel", "testnet", "lenderPosition", lp ?? "none"],
+    enabled: mode === "testnet" && Boolean(lp),
+    staleTime: 10_000,
+    queryFn: async () => {
+      if (!lp) throw new Error("No lender address provided.");
+      const client = await getTestnetClientAsync();
+      const res = await client.getLenderPosition(lp);
+      if (res.kind !== "success") {
+        throw new Error(res.kind === "failed" ? res.message : res.reason.name);
+      }
+      return res.value;
+    },
+  });
+}
+
+export function useOnboardStatus(ownerOverride?: string | null) {
+  const { mode } = useAppSession();
+  const liveOwner = useLiveOwner(ownerOverride ?? undefined);
+  const owner = ownerOverride ?? liveOwner;
+
+  return useQuery<OnboardStatus>({
+    queryKey: ["oriel", "onboard", owner ?? "none"],
+    enabled: mode === "testnet" && Boolean(owner),
+    staleTime: 5_000,
+    queryFn: async () => {
+      if (!owner) throw new Error("Wallet not connected.");
+      return fetchOnboardStatus(owner);
     },
   });
 }
@@ -147,14 +310,23 @@ export function useOrielPool(stepOverride?: FixtureBeatId) {
 }
 
 /**
- * Live owner_call mutation hook:
+ * Live transaction mutation hook (owner_call + wallet-call through one review pipeline):
  * idle -> building (simulate) -> review (ready | refused | failed) -> signing -> submitting -> landed | failed
- * Invalidates account, position, NAV and pool queries on landed.
+ * Invalidates all live testnet + onboard queries on landed.
  */
 export function useOwnerCallAction(customBindings?: Partial<OwnerCallSdkBindings>) {
-  const { mode, setLiveLoanId } = useAppSession();
+  const { mode } = useAppSession();
   const { session, isFixtureSession, signOwnerAction } = useWallet();
   const queryClient = useQueryClient();
+
+  const invalidateLiveQueries = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["oriel", "testnet"] }),
+      queryClient.invalidateQueries({ queryKey: ["oriel", "autopilot"] }),
+      queryClient.invalidateQueries({ queryKey: ["oriel", "route"] }),
+      queryClient.invalidateQueries({ queryKey: ["oriel", "onboard"] }),
+    ]);
+  }, [queryClient]);
 
   const bindingsRef = useRef<OwnerCallSdkBindings>({
     build: dispatchOwnerCallBuild,
@@ -163,20 +335,8 @@ export function useOwnerCallAction(customBindings?: Partial<OwnerCallSdkBindings
       const { submitOwnerCall } = await import("@oriel/sdk/owner-call");
       return submitOwnerCall(signedXdr);
     },
-    onLanded: async (landed) => {
-      if (
-        landed.descriptor.kind === "open_loan" &&
-        typeof landed.prepared.result === "bigint" &&
-        landed.prepared.result > 0n
-      ) {
-        setLiveLoanId(landed.prepared.result.toString());
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "account"] }),
-        queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "position"] }),
-        queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "nav"] }),
-        queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "pool"] }),
-      ]);
+    onLanded: async () => {
+      await invalidateLiveQueries();
     },
   });
 
@@ -189,23 +349,10 @@ export function useOwnerCallAction(customBindings?: Partial<OwnerCallSdkBindings
         const { submitOwnerCall } = await import("@oriel/sdk/owner-call");
         return submitOwnerCall(signedXdr);
       }),
-    onLanded:
-      customBindings?.onLanded ??
-      (async (landed) => {
-        if (
-          landed.descriptor.kind === "open_loan" &&
-          typeof landed.prepared.result === "bigint" &&
-          landed.prepared.result > 0n
-        ) {
-          setLiveLoanId(landed.prepared.result.toString());
-        }
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "account"] }),
-          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "position"] }),
-          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "nav"] }),
-          queryClient.invalidateQueries({ queryKey: ["oriel", "testnet", "pool"] }),
-        ]);
-      }),
+    onLanded: async (landed) => {
+      await invalidateLiveQueries();
+      await customBindings?.onLanded?.(landed);
+    },
   };
 
   const controllerRef = useRef<OwnerCallController | null>(null);

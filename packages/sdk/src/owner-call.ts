@@ -1,124 +1,46 @@
 import {
-  Address, BASE_FEE, Contract, Keypair, Networks, rpc, scValToNative, StrKey, Transaction, TransactionBuilder, type xdr,
+  Address, Asset, Contract, Keypair, nativeToScVal, Networks, rpc, scValToNative, StrKey, Transaction, TransactionBuilder, type xdr,
 } from "@stellar/stellar-sdk";
 import type { OwnerCall } from "oriel-account";
+import { z } from "zod";
 import { deriveOrielAddress } from "./address.js";
 import { parseAmount7 } from "./amounts.js";
 import type { ContractAddress, LoanId, WalletSession } from "./domain.js";
-import { loadManifest } from "./manifest.js";
 import { encodeOwnerCall } from "./owner-call-abi.js";
-import { decodeSimulationRefusal, type Refusal } from "./refusals.js";
+import { decodeSimulationRefusal } from "./refusals.js";
+import { routeAddressFor, routeCreateArgs } from "./route-address.js";
+import { createTestnetReader, loanIdArg } from "./testnet.js";
+import {
+  actionReadFailure, type CallFailure, type CallRefusal, checkBuildSession, defaultServer, invalidBuild, manifest,
+  type OwnerCallBuildOptions, type OwnerCallBuildResult, prepareWalletAction, type PreparedOwnerCall,
+} from "./transaction-build.js";
 import { type WalletAdapter, WalletNetworkError } from "./wallet.js";
 
 export type { OwnerCall } from "oriel-account";
 
-const manifest = loadManifest();
+export type {
+  OwnerCallBuildOptions, OwnerCallBuildResult, OwnerCallFeeEstimate, OwnerCallRepayment, OwnerCallValue, PreparedOwnerCall,
+} from "./transaction-build.js";
+
 const accountMethod = "owner_call";
-const defaultServer = new rpc.Server(manifest.rpcUrl, { timeout: 15_000 });
-
-export interface OwnerCallBuildOptions {
-  server?: Pick<rpc.Server, "getAccount" | "simulateTransaction">;
-}
-
-export interface OwnerCallFeeEstimate {
-  /** All fee values are stroops of XLM. */
-  totalFee: bigint;
-  minResourceFee: bigint;
-  instructions: number;
-  diskReadBytes: number;
-  writeBytes: number;
-}
-
-export interface OwnerCallRepayment {
-  paid: bigint;
-  debt_remaining: bigint;
-  closed: boolean;
-}
-
-/** Bigint quantities are raw ABI units. Actions returning nothing decode to null. */
-export type OwnerCallValue = bigint | OwnerCallRepayment | null;
-
-export interface PreparedOwnerCall {
-  kind: "ready";
-  unsignedXdr: string;
-  account: ContractAddress;
-  result: OwnerCallValue;
-  estimate: OwnerCallFeeEstimate;
-  simulatedLedger: number;
-}
-
-type CallFailure<Stage extends string, Reason extends string> = {
-  kind: "failed"; stage: Stage; reason: Reason; message: string;
-};
-type CallRefusal<Stage extends string> = { kind: "refused"; stage: Stage; refusal: Refusal };
-
-export type OwnerCallBuildResult = PreparedOwnerCall | CallRefusal<"simulate">
-  | CallFailure<"build" | "simulate", "invalid-input" | "wrong-network" | "rpc-unavailable" | "simulation-failed" | "restore-required" | "additional-auth">;
+const routeMethods = ["set_payee_limit", "pay", "set_auto_repay", "sweep_repay"];
 
 function loanNumber(id: LoanId | bigint): bigint {
-  if (typeof id === "string" && !/^[1-9]\d{0,19}$/.test(id)) throw new RangeError("Expected a positive u64 loan ID.");
-  const value = BigInt(id);
-  if (value <= 0n || value >= (1n << 64n)) throw new RangeError("Expected a positive u64 loan ID.");
+  const value = loanIdArg(id);
+  if (value === null) throw new RangeError("Expected a positive u64 loan ID.");
   return value;
 }
 
-function decodeOwnerResult(value: xdr.ScVal): OwnerCallValue {
-  const result: unknown = scValToNative(value);
-  if (result === null || typeof result === "bigint") return result;
-  if (result && typeof result === "object" && "paid" in result && "debt_remaining" in result && "closed" in result
-    && typeof result.paid === "bigint" && typeof result.debt_remaining === "bigint" && typeof result.closed === "boolean") {
-    return { paid: result.paid, debt_remaining: result.debt_remaining, closed: result.closed };
-  }
-  throw new TypeError("Unexpected owner_call result.");
-}
-
-async function simulateOwnerCall(session: WalletSession, call: () => OwnerCall, options: OwnerCallBuildOptions = {}): Promise<OwnerCallBuildResult> {
-  if (session.networkPassphrase !== null && session.networkPassphrase !== manifest.networkPassphrase) {
-    return { kind: "failed", stage: "build", reason: "wrong-network", message: "Switch the wallet to Stellar Testnet." };
-  }
-  let account: ContractAddress;
-  let operation: xdr.Operation;
+async function simulateOwnerCall(session: WalletSession, call: () => OwnerCall, options?: OwnerCallBuildOptions): Promise<OwnerCallBuildResult> {
+  const invalid = checkBuildSession(session);
+  if (invalid) return invalid;
   try {
-    account = deriveOrielAddress(session.owner, manifest);
-    operation = new Contract(account).call(accountMethod, encodeOwnerCall(call()));
+    const account = deriveOrielAddress(session.owner, manifest);
+    const action = call();
+    const operation = new Contract(account).call(accountMethod, encodeOwnerCall(action));
+    return prepareWalletAction(session, account, { operation, padForAccrual: action.tag === "StrategyWithdraw" }, options);
   } catch (error) {
-    return { kind: "failed", stage: "build", reason: "invalid-input", message: error instanceof Error ? error.message : "Invalid owner_call arguments." };
-  }
-
-  const server = options.server ?? defaultServer;
-  let raw: Transaction;
-  let simulation: rpc.Api.SimulateTransactionResponse;
-  try {
-    raw = new TransactionBuilder(await server.getAccount(session.owner), {
-      fee: BASE_FEE, networkPassphrase: manifest.networkPassphrase,
-    }).addOperation(operation).setTimeout(120).build();
-    simulation = await server.simulateTransaction(raw, undefined, "record");
-  } catch {
-    return { kind: "failed", stage: "simulate", reason: "rpc-unavailable", message: "Testnet RPC could not load the owner or simulate the transaction." };
-  }
-  if (rpc.Api.isSimulationError(simulation)) {
-    const refusal = decodeSimulationRefusal(simulation);
-    return refusal ? { kind: "refused", stage: "simulate", refusal }
-      : { kind: "failed", stage: "simulate", reason: "simulation-failed", message: simulation.error };
-  }
-  if (rpc.Api.isSimulationRestore(simulation)) {
-    return { kind: "failed", stage: "simulate", reason: "restore-required", message: "Restore the archived contract state before trying again." };
-  }
-  const { result } = simulation;
-  if (!result) return { kind: "failed", stage: "simulate", reason: "simulation-failed", message: "Testnet RPC did not return an invocation result." };
-  if (!result.auth.length || result.auth.some(({ credentials }) => credentials.type !== "sorobanCredentialsSourceAccount")) {
-    return { kind: "failed", stage: "simulate", reason: "additional-auth", message: "The simulation did not return source-account-only authorization." };
-  }
-  try {
-    const assembled = rpc.assembleTransaction(raw, simulation).build();
-    const { instructions, diskReadBytes, writeBytes } = simulation.transactionData.build().resources;
-    return {
-      kind: "ready", unsignedXdr: assembled.toXDR(), account, result: decodeOwnerResult(result.retval),
-      simulatedLedger: simulation.latestLedger,
-      estimate: { totalFee: BigInt(assembled.fee), minResourceFee: BigInt(simulation.minResourceFee), instructions, diskReadBytes, writeBytes },
-    };
-  } catch {
-    return { kind: "failed", stage: "simulate", reason: "simulation-failed", message: "Could not decode or assemble the simulation result." };
+    return invalidBuild(error instanceof Error ? error.message : "Invalid owner_call arguments.");
   }
 }
 
@@ -163,6 +85,22 @@ export function buildRepayAndClose(session: WalletSession, input: { loanId: Loan
   return buildLoanAction(session, "RepayAndClose", { loanId: input.loanId, amount: input.maxAmount }, options);
 }
 
+/** Quote live debt and leave one percent of headroom; the contract debits only the payoff. */
+export async function buildRepayInFull(
+  session: WalletSession, input: { loanId: LoanId | bigint }, options?: OwnerCallBuildOptions,
+): Promise<OwnerCallBuildResult> {
+  const invalid = checkBuildSession(session);
+  if (invalid) return invalid;
+  const loanId = loanIdArg(input.loanId);
+  if (loanId === null) return invalidBuild("Expected a positive u64 loan ID.");
+  const read = createTestnetReader(manifest, options?.server ?? defaultServer);
+  const debt = await read(manifest.contracts["oriel-market"].contractId, "loan_debt",
+    [nativeToScVal(loanId, { type: "u64" })], z.bigint().nonnegative(), (amount) => amount);
+  if (debt.kind !== "success") return actionReadFailure(debt);
+  if (debt.value === 0n) return invalidBuild("There is no outstanding debt to repay.");
+  return simulateOwnerCall(session, () => ({ tag: "RepayAndClose", values: [loanId, debt.value + (debt.value + 99n) / 100n] }), options);
+}
+
 /** Move an unpledged seven-decimal asset out of the account. */
 export function buildTransferAsset(session: WalletSession, input: { asset: ContractAddress; to: string; amount: string }, options?: OwnerCallBuildOptions) {
   return simulateOwnerCall(session, () => ({ tag: "TransferAsset", values: [input.asset, input.to, parseAmount7(input.amount)] }), options);
@@ -188,6 +126,9 @@ export type OwnerCallSignResult = { kind: "signed"; signedXdr: string }
 
 /** Request ordinary wallet signing only. A changed envelope or non-Testnet signature is not returned. */
 export async function signOwnerCall(wallet: Pick<WalletAdapter, "signTransaction">, session: WalletSession, prepared: PreparedOwnerCall): Promise<OwnerCallSignResult> {
+  if (session.networkPassphrase !== null && session.networkPassphrase !== Networks.TESTNET) {
+    return { kind: "failed", stage: "sign", reason: "wrong-network", message: "Switch the wallet to Stellar Testnet." };
+  }
   let signedXdr: string;
   try {
     signedXdr = await wallet.signTransaction(prepared.unsignedXdr, session);
@@ -226,7 +167,7 @@ export interface OwnerCallSubmitOptions {
 
 export type OwnerCallSubmitResult = { kind: "landed"; hash: string; ledger: number; events: readonly OwnerCallEvent[] }
   | (CallRefusal<"submit"> & { hash: string; ledger?: number })
-  | (CallFailure<"submit", "invalid-input" | "rpc-busy" | "submission-unknown" | "rejected" | "transaction-failed" | "timeout"> & { hash?: string; ledger?: number });
+  | (CallFailure<"submit", "invalid-input" | "rpc-busy" | "submission-unknown" | "rejected" | "transaction-failed" | "insufficient-xlm" | "timeout"> & { hash?: string; ledger?: number });
 
 function decodeEvents(events: rpc.Api.TransactionEvents, account: string): OwnerCallEvent[] {
   return events.contractEventsXdr.flatMap((operationEvents) => operationEvents.map((event) => {
@@ -238,35 +179,75 @@ function decodeEvents(events: rpc.Api.TransactionEvents, account: string): Owner
   }));
 }
 
+function transactionKind(transaction: Transaction, account: string): "classic" | "soroban" | null {
+  const operations = transaction.operations;
+  if (operations.length === 2) {
+    const assets = Object.values({ shares: manifest.assets.fundShare, stable: manifest.assets.usdc });
+    const assetIds = new Set(assets.map(({ code, issuer }) => new Asset(code, issuer).toString()));
+    const valid = operations.every((op) => op.type === "changeTrust" && op.source === undefined
+      && op.line instanceof Asset && op.limit === "922337203685.4775807" && assetIds.delete(op.line.toString()));
+    return valid ? "classic" : null;
+  }
+  const [operation] = operations;
+  if (operations.length !== 1 || operation.type !== "invokeHostFunction" || operation.source !== undefined) return null;
+  // Creating the wallet's own Route: the whole call must be byte for byte the one this SDK builds.
+  if (operation.func.type === "hostFunctionTypeCreateContractV2") {
+    return operation.func.value.equals(routeCreateArgs(transaction.source)) ? "soroban" : null;
+  }
+  if (operation.func.type !== "hostFunctionTypeInvokeContract") return null;
+  const call = operation.func.value;
+  const target = Address.fromScAddress(call.contractAddress).toString();
+  const method = call.functionName.toString();
+  if (target === account && method === accountMethod) return "soroban";
+  const source = transaction.source;
+  const route = routeAddressFor(source);
+  if (target === route) return routeMethods.includes(method) ? "soroban" : null;
+  if (scValToNative(call.args[0]) !== source) return null;
+  if (target === manifest.contracts["oriel-market"].contractId) return method === "deposit" || method === "withdraw" ? "soroban" : null;
+  if (method !== "transfer") return null;
+  const to = scValToNative(call.args[1]);
+  return (target === manifest.assets.fundShare.contractId && to === account)
+    || (target === manifest.assets.usdc.contractId && to === route) ? "soroban" : null;
+}
+
+function tooLittleXlm(result: xdr.TransactionResult | undefined): boolean {
+  const outcome = result?.result;
+  return outcome?.type === "txInsufficientBalance" || (outcome?.type === "txFailed" && outcome.results.some((op) =>
+    op.type === "opInner" && op.tr.type === "changeTrust" && op.tr.changeTrustResult.type === "changeTrustLowReserve"));
+}
+
 /** Submit once, then poll by hash. Timeout or transport failure is not proof the transaction failed. */
 export async function submitOwnerCall(signedXdr: string, options: OwnerCallSubmitOptions = {}): Promise<OwnerCallSubmitResult> {
   let transaction: Transaction;
   let hash: string;
   let account: string;
+  let kind: "classic" | "soroban";
   try {
     const parsed = TransactionBuilder.fromXDR(signedXdr, manifest.networkPassphrase);
     if (!(parsed instanceof Transaction)) throw new TypeError();
     const digest = parsed.hash();
-    const [operation] = parsed.operations;
     account = deriveOrielAddress(parsed.source, manifest);
-    if (parsed.operations.length !== 1 || operation.type !== "invokeHostFunction" || operation.source !== undefined
-      || operation.func.type !== "hostFunctionTypeInvokeContract" || operation.func.value.functionName.toString() !== accountMethod
-      || Address.fromScAddress(operation.func.value.contractAddress).toString() !== account || !verifyOwnerSignature(parsed, digest)) throw new TypeError();
+    const supported = transactionKind(parsed, account);
+    if (!supported || !verifyOwnerSignature(parsed, digest)) throw new TypeError();
+    kind = supported;
     transaction = parsed;
     hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   } catch {
-    return { kind: "failed", stage: "submit", reason: "invalid-input", message: "Expected a Testnet owner_call envelope signed by its source account." };
+    return { kind: "failed", stage: "submit", reason: "invalid-input", message: "Expected a supported Testnet transaction signed by its source account." };
   }
 
   const { server = defaultServer, timeoutMs = 45_000, pollIntervalMs = 1_000 } = options;
   const deadline = Date.now() + timeoutMs;
   const timeout: OwnerCallSubmitResult = { kind: "failed", stage: "submit", reason: "timeout", hash, message: "Confirmation timed out. Check this hash before retrying." };
+  const insufficient = { kind: "failed", stage: "submit", reason: "insufficient-xlm", hash,
+    message: "The wallet needs more test XLM for the trustline reserves and transaction fee." } as const;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const bounded = new Promise<OwnerCallSubmitResult>((resolve) => { timer = setTimeout(() => resolve(timeout), timeoutMs); });
   async function confirm(): Promise<OwnerCallSubmitResult> {
     try {
       const sent = await server.sendTransaction(transaction);
       if (sent.status === "ERROR") {
+        if (kind === "classic" && tooLittleXlm(sent.errorResult)) return insufficient;
         const refusal = decodeSimulationRefusal({ events: sent.diagnosticEvents });
         return refusal ? { kind: "refused", stage: "submit", hash, refusal }
           : { kind: "failed", stage: "submit", hash, reason: "rejected", message: "Testnet rejected the transaction before confirmation." };
@@ -277,9 +258,10 @@ export async function submitOwnerCall(signedXdr: string, options: OwnerCallSubmi
       while (Date.now() < deadline) {
         const final = await server.getTransaction(hash);
         if (final.status === rpc.Api.GetTransactionStatus.SUCCESS) {
-          return { kind: "landed", hash, ledger: final.ledger, events: decodeEvents(final.events, account) };
+          return { kind: "landed", hash, ledger: final.ledger, events: kind === "classic" ? [] : decodeEvents(final.events, account) };
         }
         if (final.status === rpc.Api.GetTransactionStatus.FAILED) {
+          if (kind === "classic" && tooLittleXlm(final.resultXdr)) return { ...insufficient, ledger: final.ledger };
           const refusal = decodeSimulationRefusal({ events: final.diagnosticEventsXdr });
           return refusal ? { kind: "refused", stage: "submit", hash, ledger: final.ledger, refusal }
             : { kind: "failed", stage: "submit", hash, ledger: final.ledger, reason: "transaction-failed", message: "The transaction failed on Testnet." };

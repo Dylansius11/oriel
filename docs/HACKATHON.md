@@ -110,8 +110,8 @@ Exact pins and the reasoning live in `docs/technical/ARCHITECTURE.md` and `docs/
 ## 9. Eligibility traps, ranked
 
 1. **In-window rule:** no earlier code as the product. New repo, new commits [V S4].
-2. **Age:** Bagas's age is unconfirmed. Blocker B-01 in `docs/OPEN-DECISIONS.md` [U].
-3. **Payout:** the payee is not chosen yet. Blocker B-02 [U].
+2. **Age:** both founders are over 18 (B-01, resolved 2026-12-19).
+3. **Payout:** the payee is settled (B-02, Dylan, 2026-12-22). Didit, tax form and Stellar address are still due within 14 days of notice.
 4. **Mocked claims:** every simulation labelled in README and UI, or it counts as not done [V S4].
 5. **Repo and proof hygiene:** private repo, missing contract IDs or a run command that fails on a clean clone all cost Working product points [V S1].
 6. **Accounts:** one DoraHacks account submits; several accounts disqualify [V S4].

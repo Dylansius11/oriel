@@ -38,14 +38,6 @@ export const V03_OPEN_LOANS = {
   },
 } as const;
 
-/** Resolve the known live v0.3 loan ID for a given Stellar owner G-address, or null if none yet. */
-export function resolveKnownV03LoanId(owner: string | null | undefined): string | null {
-  if (!owner) return null;
-  if (owner === V03_OPEN_LOANS.alice.owner) return V03_OPEN_LOANS.alice.loanId;
-  if (owner === V03_OPEN_LOANS.bob.owner) return V03_OPEN_LOANS.bob.loanId;
-  return null;
-}
-
 export const V03_LATEST_LEDGER = Math.max(
   v03Manifest.deploymentLedger,
   ...v03Receipts.beats.map((b) => b.ledger ?? 0),

@@ -4,8 +4,12 @@ import { WaxSeal } from "../engraving";
 export interface AstrolabeDialProps {
   /** Current LTV percentage in 0..100 */
   ltvPercent: number;
-  /** Optional simulated target LTV percentage (e.g. after planned repayment) */
+  /** Optional simulated target LTV percentage (e.g. after planned repayment or borrow more) */
   projectedLtvPercent?: number | null;
+  /** Label shown beside projectedLtvPercent (defaults to "After repay") */
+  projectionLabel?: string;
+  /** Optional tone override for projected arc/label ("ok" for repay, "ochre"/"oxblood" for borrow more) */
+  projectionTone?: "ok" | "ochre" | "oxblood";
   statusLabel: string;
   statusCode?: string;
   statusTone: "ok" | "ochre" | "oxblood" | "ink" | "sim" | "bone";
@@ -44,6 +48,8 @@ const THRESHOLD_TICKS = [85, 87, 90] as const;
 export function AstrolabeDial({
   ltvPercent,
   projectedLtvPercent,
+  projectionLabel = "After repay",
+  projectionTone = "ok",
   statusLabel,
   statusCode,
   statusTone,
@@ -84,7 +90,18 @@ export function AstrolabeDial({
 
   const trackColor = isDark ? "rgba(243, 238, 227, 0.14)" : "var(--hairline)";
   const hairlineColor = isDark ? "rgba(243, 238, 227, 0.22)" : "rgba(21, 20, 18, 0.22)";
-  const projColor = isDark ? "var(--ok-dark)" : "var(--ok)";
+  const projColor =
+    projectionTone === "oxblood"
+      ? isDark
+        ? "var(--danger-dark)"
+        : "var(--oxblood)"
+      : projectionTone === "ochre"
+        ? isDark
+          ? "var(--gilt-200)"
+          : "var(--ochre-text)"
+        : isDark
+          ? "var(--ok-dark)"
+          : "var(--ok)";
 
   const ptrDot = polarToCartesian(cx, cy, radius, angle);
   const projDot = polarToCartesian(cx, cy, radius - 14, projAngle);
@@ -250,10 +267,20 @@ export function AstrolabeDial({
             <span
               className={cn(
                 "mt-1 font-mono text-[10.5px] font-medium tabular-nums",
-                isDark ? "text-ok-dark" : "text-ok",
+                projectionTone === "oxblood"
+                  ? isDark
+                    ? "text-danger-dark"
+                    : "text-oxblood"
+                  : projectionTone === "ochre"
+                    ? isDark
+                      ? "text-gilt-200"
+                      : "text-ochre-text"
+                    : isDark
+                      ? "text-ok-dark"
+                      : "text-ok",
               )}
             >
-              After repay {projClamped.toFixed(1)}%
+              {projectionLabel} {projClamped.toFixed(1)}%
             </span>
           )}
         </div>
@@ -290,7 +317,7 @@ export function AstrolabeDial({
               isDark ? "text-bone-muted" : "text-muted",
             )}
           >
-            NAV
+            Share price
           </span>
           <span
             className={cn(
@@ -308,7 +335,7 @@ export function AstrolabeDial({
               isDark ? "text-bone-muted" : "text-muted",
             )}
           >
-            Liquidation NAV
+            Risk price
           </span>
           <span
             className={cn(
@@ -316,7 +343,7 @@ export function AstrolabeDial({
               isDark ? "text-gilt-200" : "text-ink",
             )}
           >
-            {liquidationNavText ?? "$0.9282"}
+            {liquidationNavText ?? "None"}
           </span>
         </div>
       </div>

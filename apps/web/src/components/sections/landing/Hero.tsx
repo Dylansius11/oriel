@@ -94,19 +94,19 @@ export function Hero({ manifest }: HeroProps) {
         {/* Dedicated upper art theater: guarantees arms & coin arc never touch headline */}
         <div
           ref={artStageRef}
-          className="relative z-10 mt-16 md:mt-14 h-[215px] sm:h-[260px] md:h-[43vh] md:min-h-[310px] md:max-h-[450px] w-full shrink-0 origin-center will-change-transform"
+          className="relative z-10 mt-16 md:mt-14 min-h-[240px] flex-1 md:h-[43vh] md:min-h-[310px] md:max-h-[450px] md:flex-none w-full shrink-0 origin-center will-change-transform"
         >
           {/* Left arm (oxblood silk holding phone) */}
           <div
             ref={leftArmRef}
-            className="pointer-events-none absolute -left-6 sm:-left-4 md:left-[-1.5%] top-6 md:top-[8%] w-[165px] sm:w-[215px] md:w-[clamp(240px,22vw,380px)] will-change-transform"
+            className="pointer-events-none absolute -left-7 sm:-left-4 md:left-[-1.5%] top-[27%] md:top-[8%] w-[208px] sm:w-[250px] md:w-[clamp(240px,22vw,380px)] will-change-transform"
           >
             <div className="relative w-full">
               <Art
                 id="A01"
                 manifest={manifest}
                 priority
-                sizes="(min-width: 1440px) 380px, (min-width: 768px) 24vw, 175px"
+                sizes="(min-width: 1440px) 380px, (min-width: 768px) 24vw, 190px"
                 className="w-full"
               />
             </div>
@@ -115,14 +115,14 @@ export function Hero({ manifest }: HeroProps) {
           {/* Right arm (cobalt silk holding phone) */}
           <div
             ref={rightArmRef}
-            className="pointer-events-none absolute -right-8 sm:-right-4 md:right-[-2%] top-10 md:top-[14%] w-[195px] sm:w-[255px] md:w-[clamp(275px,27vw,460px)] will-change-transform"
+            className="pointer-events-none absolute -right-10 sm:-right-4 md:right-[-2%] top-[46%] md:top-[14%] w-[242px] sm:w-[292px] md:w-[clamp(275px,27vw,460px)] will-change-transform"
           >
             <div className="relative w-full">
               <Art
                 id="A02"
                 manifest={manifest}
                 priority
-                sizes="(min-width: 1440px) 460px, (min-width: 768px) 28vw, 205px"
+                sizes="(min-width: 1440px) 460px, (min-width: 768px) 28vw, 225px"
                 className="w-full"
               />
             </div>
@@ -133,7 +133,7 @@ export function Hero({ manifest }: HeroProps) {
         </div>
 
         {/* Lower monumental left-aligned typography band */}
-        <div className="relative z-20 pad-x flex flex-1 flex-col justify-end pt-3 md:pt-4 pb-6 md:pb-8">
+        <div className="relative z-20 pad-x flex flex-col justify-end pt-2 md:flex-1 md:pt-4 pb-5 md:pb-8">
           <div className="w-full">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
               <p className="inline-flex items-center gap-2.5 font-mono-label text-ink-2">
@@ -147,10 +147,7 @@ export function Hero({ manifest }: HeroProps) {
               </div>
             </div>
 
-            <h1
-              className="font-display text-ink max-w-[14ch]"
-              style={{ fontSize: "clamp(52px, 8.2vw, 168px)" }}
-            >
+            <h1 className="font-display text-ink text-[clamp(40px,10.6vw,64px)] md:max-w-[14ch] md:text-[clamp(52px,8.2vw,168px)]">
               <span ref={line1Ref} className="block will-change-transform">
                 {HERO_CONTENT.headlineLines[0]}
               </span>
@@ -161,13 +158,13 @@ export function Hero({ manifest }: HeroProps) {
 
             <div
               ref={copyMetaRef}
-              className="mt-5 md:mt-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5 border-t border-hairline pt-4 md:pt-5 will-change-transform"
+              className="mt-4 md:mt-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 md:gap-5 border-t border-hairline pt-4 md:pt-5 will-change-transform"
             >
               <p className="max-w-[46ch] text-[16px] sm:text-[18px] leading-[1.48] text-ink-2">
                 {HERO_CONTENT.lead}
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap sm:gap-3 shrink-0">
                 <Button variant="primary" size="lg" href={HERO_CONTENT.primaryCta.href}>
                   {HERO_CONTENT.primaryCta.label}
                   <ArrowRightIcon size={14} />

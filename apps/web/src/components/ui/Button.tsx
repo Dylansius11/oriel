@@ -140,6 +140,7 @@ export function Button({
           href={href}
           target="_blank"
           rel="noreferrer noopener"
+          data-variant={variant}
           className={classes}
           title={resolvedTitle}
         >
@@ -148,7 +149,7 @@ export function Button({
       );
     }
     return (
-      <Link href={href} prefetch={prefetch ?? false} className={classes} title={resolvedTitle}>
+      <Link href={href} prefetch={prefetch ?? false} data-variant={variant} className={classes} title={resolvedTitle}>
         {inner}
       </Link>
     );
@@ -160,6 +161,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       title={resolvedTitle}
+      data-variant={variant}
       className={classes}
       {...rest}
     >

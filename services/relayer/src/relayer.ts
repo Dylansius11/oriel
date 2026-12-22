@@ -30,7 +30,7 @@ export interface SponsorResult {
 
 const DEFAULT_MANIFEST_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../deployments/testnet.json"
+  "../../../deployments/testnet-owner-call.json"
 );
 
 export function loadRelayerConfig(
@@ -59,6 +59,9 @@ export function loadRelayerConfig(
     manifest.assets.fundShare.contractId,
     manifest.assets.usdc.contractId,
   ]);
+  if (manifest.contracts["safe-strategy"]?.contractId) {
+    allowedContracts.add(manifest.contracts["safe-strategy"].contractId);
+  }
 
   return {
     rpcUrl: env.ORIEL_RPC_URL || manifest.rpcUrl,

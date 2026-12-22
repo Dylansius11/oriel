@@ -89,6 +89,36 @@ export interface Pool<M extends Mode = Mode> {
   asOfLedger: number;
 }
 
+export interface Balances<M extends Mode = Mode> {
+  source: M;
+  holder: OwnerAddress | ContractAddress;
+  shares: Amount7 | null;
+  usdc: Amount7 | null;
+  sharesAuthorized: boolean;
+  asOfLedger: number;
+}
+
+export interface ActiveLoan {
+  loanId: LoanId;
+  pledged: Amount7;
+}
+
+export interface Autopilot {
+  enabled: boolean;
+  helper: OwnerAddress | ContractAddress;
+  warningBps: BasisPoints;
+  buffer: Amount7;
+  perCall: Amount7;
+  dailyCap: Amount7;
+  daySpent: Amount7;
+}
+
+export interface LenderPosition {
+  lpShares: Amount7;
+  value: Amount7;
+  asOfLedger: number;
+}
+
 export type Result<T, M extends Mode = Mode> = { mode: M; source: M } & (
   | { kind: "success"; value: T }
   | { kind: "refused"; reason: Refusal; errorNumber: number; stage: "read" | "simulate" }
@@ -115,6 +145,10 @@ export interface OrielSdk<M extends Mode = Mode> {
   getNav(asset?: AssetId | ContractAddress): Promise<Result<NavReading<M>, M>>;
   getOrielAddress(owner: OwnerAddress): ContractAddress;
   getAccount(owner: OwnerAddress): Promise<Result<AccountView<M>, M>>;
+  getBalances(holder: OwnerAddress | ContractAddress): Promise<Result<Balances<M>, M>>;
+  getActiveLoan(account: ContractAddress): Promise<Result<ActiveLoan | null, M>>;
+  getAutopilot(account: ContractAddress): Promise<Result<Autopilot | null, M>>;
+  getLenderPosition(lp: OwnerAddress | ContractAddress): Promise<Result<LenderPosition, M>>;
   getPosition(loanId: LoanId | bigint): Promise<Result<Position<M>, M>>;
   poolState(): Promise<Result<Pool<M>, M>>;
   decodeRefusal(errorNumber: number): Refusal;
