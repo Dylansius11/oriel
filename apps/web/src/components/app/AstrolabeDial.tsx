@@ -317,7 +317,7 @@ export function AstrolabeDial({
               isDark ? "text-bone-muted" : "text-muted",
             )}
           >
-            NAV
+            Share price
           </span>
           <span
             className={cn(
@@ -335,7 +335,7 @@ export function AstrolabeDial({
               isDark ? "text-bone-muted" : "text-muted",
             )}
           >
-            Liquidation NAV
+            Risk price
           </span>
           <span
             className={cn(

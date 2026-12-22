@@ -19,7 +19,7 @@ export function PayScreen({ manifest }: { manifest: ArtManifest }) {
         anchor="edge"
         title="Send money only where you said."
         lead="You choose who can be paid and how much. The contract refuses anyone you did not add and anything over the limit."
-        steps={PAY_STEPS}
+        steps={session ? undefined : PAY_STEPS}
       />
       <RouteSection key={session?.owner ?? "no-wallet"} />
     </div>

@@ -18,6 +18,7 @@ export interface FeatureHeroProps {
   title: ReactNode;
   lead: ReactNode;
   actions?: ReactNode;
+  /** Phones show the first two only, so put the most useful ones first. */
   stats?: ReadonlyArray<FeatureHeroStat>;
   /** "How it works" in a few words each, numbered along the foot of the panel. */
   steps?: ReadonlyArray<string>;
@@ -110,7 +111,7 @@ export function FeatureHero({
                 )}
               >
                 {stats.map((stat) => (
-                  <div key={stat.label}>
+                  <div key={stat.label} className="max-sm:[&:nth-child(n+3)]:hidden">
                     <dt className="text-[12px] text-bone-muted">{stat.label}</dt>
                     <dd className="font-display-num mt-0.5 text-[22px] leading-tight text-bone">{stat.value}</dd>
                   </div>

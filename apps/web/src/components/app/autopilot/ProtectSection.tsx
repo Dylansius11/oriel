@@ -221,6 +221,23 @@ export function ProtectSection({
     setPerCallInput(formatAmount7Plain(half > 0n ? half : nextBuffer));
   };
 
+  const simulator = (
+    <ProtectSimulator
+      shares={simulatorPosition.shares}
+      debt={simulatorPosition.debt}
+      anchoredNav={anchoredNavRaw > 0n ? anchoredNavRaw : 10_000_000n}
+      buffer={simBuffer}
+      perCall={simPerCall}
+      dailyCap={simDailyCap}
+      warningBps={simWarningBps}
+      isProjection={simulatorPosition.isProjection}
+      projectionSourceLabel={simulatorPosition.sourceLabel}
+      armedBuffer={isArmed && effectivePolicy ? effectivePolicy.buffer : null}
+      onSelectBuffer={handleSelectSimulatorBuffer}
+      initialNavOverride={preview?.initialNav ?? null}
+    />
+  );
+
   return (
     <section aria-label="Protect automatic rescue" className="space-y-5">
       {/* Clear Part 1 Header distinguishing Protect from Earn */}
@@ -236,21 +253,8 @@ export function ProtectSection({
         </span>
       </div>
 
-      {/* Centrepiece: Interactive Price Drop Simulator */}
-      <ProtectSimulator
-        shares={simulatorPosition.shares}
-        debt={simulatorPosition.debt}
-        anchoredNav={anchoredNavRaw > 0n ? anchoredNavRaw : 10_000_000n}
-        buffer={simBuffer}
-        perCall={simPerCall}
-        dailyCap={simDailyCap}
-        warningBps={simWarningBps}
-        isProjection={simulatorPosition.isProjection}
-        projectionSourceLabel={simulatorPosition.sourceLabel}
-        armedBuffer={isArmed && effectivePolicy ? effectivePolicy.buffer : null}
-        onSelectBuffer={handleSelectSimulatorBuffer}
-        initialNavOverride={preview?.initialNav ?? null}
-      />
+      {/* The price drop simulator teaches first; once armed, your own rule comes first. */}
+      {!isArmed && simulator}
 
       {/* Arming Form / Armed Policy Ledger */}
       <ProtectArmingForm
@@ -290,6 +294,8 @@ export function ProtectSection({
         actionBusy={actionBusy}
         onSubmitAction={onSubmitAction}
       />
+
+      {isArmed && simulator}
 
       {/* On-chain Activity Feed (real events only) */}
       <ProtectActivityList

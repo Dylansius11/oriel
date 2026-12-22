@@ -282,7 +282,7 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
         art="A13"
         title="Lend spare dollars. Earn interest."
         lead="Borrowers pay interest into the pool and lenders share it. The rate moves with demand, so it is not a promise."
-        steps={EARN_STEPS}
+        steps={hasLiveWallet ? undefined : EARN_STEPS}
         stats={[
           {
             label: "You could earn a year",
@@ -293,19 +293,19 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
             ),
           },
           {
-            label: "Lent out",
-            value: poolLoading ? (
-              <ValueSkeleton surface="dark" className="h-6 w-28" />
-            ) : (
-              <Odometer value={`$${formatUnits(borrows, { maxFractionDigits: 0 })}`} triggerOnView={false} />
-            ),
-          },
-          {
             label: "Free to withdraw",
             value: poolLoading ? (
               <ValueSkeleton surface="dark" className="h-6 w-28" />
             ) : (
               <Odometer value={`$${formatUnits(availableCash, { maxFractionDigits: 0 })}`} triggerOnView={false} />
+            ),
+          },
+          {
+            label: "Lent out",
+            value: poolLoading ? (
+              <ValueSkeleton surface="dark" className="h-6 w-28" />
+            ) : (
+              <Odometer value={`$${formatUnits(borrows, { maxFractionDigits: 0 })}`} triggerOnView={false} />
             ),
           },
           {
@@ -321,7 +321,8 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
 
       {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-7">
+        {/* Phones get the deposit ticket first; the rate chart explains it underneath. */}
+        <div className="order-2 xl:order-1 xl:col-span-7">
           <InteractiveKinkDesk
             manifest={manifest}
             cash={cash}
@@ -340,7 +341,7 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
           />
         </div>
 
-        <aside className="xl:col-span-5 space-y-5">
+        <aside className="order-1 space-y-5 xl:order-2 xl:col-span-5">
           {/* Live Lender Position Ledger (testnet mode) */}
           {hasLiveWallet && (
             <RegistrationFrame surface="vellum" className="space-y-3.5">

@@ -57,6 +57,7 @@ import {
   OwnerCallSheet,
 } from "./OwnerCallSheet";
 import { FeatureHero } from "./FeatureHero";
+import { BorrowPreview } from "./BorrowPreview";
 
 const BORROW_STEPS = ["Keep your shares", "Pick an amount", "Pay back any time"] as const;
 
@@ -413,6 +414,15 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
             onRetry={retryLiveReads}
           />
         )}
+        {safeNavPrice > 0n && (
+          <BorrowPreview
+            navPrice={safeNavPrice}
+            aprBps={poolQuery.data?.aprBps ?? null}
+            maxLtvBps={MAX_LTV_BPS}
+            liquidationLtvBps={LIQ_LTV_BPS}
+            originationBps={ORIG_FEE_BPS}
+          />
+        )}
 
       </div>
     );
@@ -428,7 +438,9 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           liveDataLoading ? (
             <ValueSkeleton surface="dark" className="h-4 w-72" />
           ) : (
-            `Put up ${pledgedSharesFormatted} and borrow up to ${formatUsdc(maxBorrow, 0)}. Your shares stay in your account.`
+            collateralShares > 0n
+              ? `Put up ${pledgedSharesFormatted} and borrow up to ${formatUsdc(maxBorrow, 0)}. Your shares stay in your account.`
+              : "Borrow test dollars against your fund shares. Move shares into your account to begin."
           )
         }
         stats={[

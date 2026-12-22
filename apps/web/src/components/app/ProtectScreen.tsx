@@ -26,7 +26,7 @@ export function ProtectScreen({ manifest }: { manifest: ArtManifest }) {
         art="A18"
         title="Stay safe when prices fall."
         lead="Your buffer pays the loan down before your shares are at risk. The helper can never take shares. If the buffer runs out, they can still be taken."
-        steps={PROTECT_STEPS}
+        steps={loan.hasLiveWallet ? undefined : PROTECT_STEPS}
       />
 
       <section

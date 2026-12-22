@@ -459,7 +459,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
 
   const basaltMetrics = [
     {
-      label: "Debt",
+      label: "You owe",
       value: hasOpenLoan ? `$${formatUnits(debtRaw, { maxFractionDigits: 2 })}` : "$0",
       tone: "text-bone",
       sub: !hasOpenLoan ? "No active loan" : activeLoanId ? `Loan #${activeLoanId}` : showTestTokenLabel ? `Debt ${loanAmountDisplay}` : `Principal ${loanAmountDisplay}`,
@@ -520,14 +520,14 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
           tickTone="gilt"
           data-surface="basalt"
           aria-label="Position summary"
-          className="xl:col-span-7 relative overflow-hidden bg-basalt flex flex-col justify-between gap-7"
+          className="xl:col-span-7 relative overflow-hidden bg-basalt flex flex-col justify-between gap-4 md:gap-7"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.13]"
+            className="pointer-events-none absolute inset-0 opacity-50"
             style={{
-              maskImage: "radial-gradient(ellipse 70% 80% at 90% 30%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.3) 55%, transparent 100%)",
-              WebkitMaskImage: "radial-gradient(ellipse 70% 80% at 90% 30%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.3) 55%, transparent 100%)",
+              maskImage: "radial-gradient(ellipse 62% 75% at 92% 28%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)",
+              WebkitMaskImage: "radial-gradient(ellipse 62% 75% at 92% 28%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)",
             }}
           >
             <Art id="A17" manifest={manifest} fill priority sizes="(min-width: 1280px) 55vw, 100vw" />
@@ -546,7 +546,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
             />
             {orielAddress && (
               <div className="inline-flex items-center gap-2 border border-bone/15 bg-basalt-2/80 px-2.5 py-1 font-mono text-[11px] text-bone-muted tabular-nums">
-                <span>ACCT</span>
+                <span>Account</span>
                 <a href={contractExplorerUrl(orielAddress)} target="_blank" rel="noreferrer noopener" className="text-bone hover:text-gilt-200 transition-colors">
                   {shortenAddress(orielAddress, 6, 4)}
                 </a>
@@ -559,7 +559,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
 
           <div className="relative z-10 space-y-2">
             <span className="block font-mono-label text-bone-muted">
-              {isForeclosed ? "RESIDUAL COLLATERAL · TEST ORSH" : hasOpenLoan ? "PLEDGED COLLATERAL · TEST ORSH" : "UNPLEDGED COLLATERAL · TEST ORSH"}
+              {isForeclosed ? "Test ORSH shares left, worth" : hasOpenLoan ? "Your pledged test ORSH shares are worth" : "Your test ORSH shares are worth"}
             </span>
             <h1 className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
               {liveVaultLoading ? (
@@ -574,21 +574,21 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
               )}
             </h1>
             <p className="font-mono text-[11.5px] text-bone-muted tabular-nums">
-              NAV {navDisplay} · Issuer {fundIssuerShort} · Simulated share
+              Share price {navDisplay} · Issuer {fundIssuerShort} · Simulated share
               {showTestTokenLabel && accountUsdcRaw !== null ? ` · Account cash ${formatUsdc(accountUsdcRaw, 2)}` : ""}
             </p>
           </div>
 
-          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 border-y border-bone/12 py-4">
+          <div className="relative z-10 grid grid-cols-3 gap-3 border-y border-bone/12 py-3 md:gap-4 md:py-4">
             {basaltMetrics.map((m) => (
               <div key={m.label}>
                 <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-bone-muted">{m.label}</span>
                 {liveVaultLoading ? (
                   <ValueSkeleton surface="dark" className="mt-1.5 h-6 w-24" />
                 ) : (
-                  <span className={cn("mt-1 block font-mono text-[20px] font-medium tabular-nums", m.tone)}>{m.value}</span>
+                  <span className={cn("mt-1 block font-mono text-[15px] font-medium tabular-nums md:text-[20px]", m.tone)}>{m.value}</span>
                 )}
-                <span className="block font-mono text-[11px] text-bone-muted tabular-nums">{m.sub}</span>
+                <span className="hidden font-mono text-[11px] text-bone-muted tabular-nums md:block">{m.sub}</span>
               </div>
             ))}
           </div>
@@ -599,7 +599,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                 <button
                   type="button"
                   onClick={() => scrollToActionPanel("borrow_more")}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-[var(--r-xs)] bg-gilt-200 px-5 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-ink transition-colors duration-[var(--d-press)] hover:bg-gilt-50 active:scale-[0.98] cursor-pointer"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gilt-200 px-6 text-[14px] font-semibold text-ink transition-colors duration-[var(--d-press)] hover:bg-gilt-50 active:scale-[0.98] cursor-pointer"
                 >
                   <span>Borrow more</span>
                   <ArrowRightIcon size={13} />
@@ -607,7 +607,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                 <button
                   type="button"
                   onClick={() => scrollToActionPanel("repay")}
-                  className="inline-flex min-h-10 items-center rounded-[var(--r-xs)] border border-bone/25 px-4 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-bone transition-colors duration-[var(--d-press)] hover:border-bone hover:bg-bone/10 cursor-pointer"
+                  className="inline-flex min-h-11 items-center rounded-full border border-bone/25 px-5 text-[14px] font-semibold text-bone transition-colors duration-[var(--d-press)] hover:border-bone hover:bg-bone/10 cursor-pointer"
                 >
                   Repay
                 </button>
@@ -616,7 +616,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
               <>
                 <Link
                   href="/app/borrow"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-[var(--r-xs)] bg-gilt-200 px-5 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-ink transition-colors duration-[var(--d-press)] hover:bg-gilt-50 active:scale-[0.98]"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gilt-200 px-6 text-[14px] font-semibold text-ink transition-colors duration-[var(--d-press)] hover:bg-gilt-50 active:scale-[0.98]"
                 >
                   <span>{showTestTokenLabel ? "Borrow test USDC" : "Borrow USDC"}</span>
                   <ArrowRightIcon size={13} />
@@ -625,7 +625,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                   <button
                     type="button"
                     onClick={() => setAddingMoreShares(true)}
-                    className="inline-flex min-h-10 items-center rounded-[var(--r-xs)] border border-bone/25 px-4 font-mono text-[11.5px] font-medium uppercase tracking-[0.08em] text-bone transition-colors duration-[var(--d-press)] hover:border-bone hover:bg-bone/10 cursor-pointer"
+                    className="inline-flex min-h-11 items-center rounded-full border border-bone/25 px-5 text-[14px] font-semibold text-bone transition-colors duration-[var(--d-press)] hover:border-bone hover:bg-bone/10 cursor-pointer"
                   >
                     Move shares in
                   </button>
@@ -658,7 +658,7 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
                 projectedLtvPercent={dialProjectedLtv}
                 projectionLabel={dialProjectionLabel}
                 projectionTone={dialProjectionTone}
-                previewBadge={isScrubbing ? "Simulated NAV" : "LTV"}
+                previewBadge={isScrubbing ? "Simulated price" : "Borrowed"}
                 statusLabel={statusLabel}
                 statusTone={statusTone}
                 navText={navDisplay}
