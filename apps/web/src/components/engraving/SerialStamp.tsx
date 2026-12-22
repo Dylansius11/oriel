@@ -32,7 +32,8 @@ export function SerialStamp({
   const classes = cn(
     "inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.09em] tabular-nums",
     tone === "ink" ? "text-muted" : "text-bone/65",
-    href && (tone === "ink" ? "hover:text-ink underline-offset-4 hover:underline" : "hover:text-bone underline-offset-4 hover:underline"),
+    href && "-my-3.5 py-3.5 underline-offset-4 hover:underline",
+    href && (tone === "ink" ? "hover:text-ink" : "hover:text-bone"),
     className,
   );
 

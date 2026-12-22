@@ -52,6 +52,7 @@ export function ReadErrorStrip({
       <Button
         variant={surface === "dark" ? "inverted-secondary" : "secondary"}
         size="sm"
+        className="min-h-11"
         onClick={onRetry}
       >
         Retry
