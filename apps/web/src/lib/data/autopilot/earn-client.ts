@@ -66,6 +66,7 @@ export interface EarnPreviewSnapshot {
   earn: EarnPositions | null;
   positionsError: string | null;
   hasOpenLoan?: boolean;
+  protectArmed: boolean | null;
   walletConnected: boolean;
   canExecuteLive: boolean;
   postFullExitStrategy: string | null;
@@ -98,6 +99,7 @@ export function buildEarnPreviewFixture(previewState: string): EarnPreviewSnapsh
         },
         positionsError: null,
         hasOpenLoan: false,
+        protectArmed: true,
         walletConnected: true,
         canExecuteLive: true,
         postFullExitStrategy: null,
@@ -127,6 +129,7 @@ export function buildEarnPreviewFixture(previewState: string): EarnPreviewSnapsh
         },
         positionsError: null,
         hasOpenLoan: false,
+        protectArmed: true,
         walletConnected: true,
         canExecuteLive: true,
         postFullExitStrategy: null,
@@ -150,6 +153,7 @@ export function buildEarnPreviewFixture(previewState: string): EarnPreviewSnapsh
         },
         positionsError: null,
         hasOpenLoan: true,
+        protectArmed: true,
         walletConnected: true,
         canExecuteLive: true,
         postFullExitStrategy: null,
@@ -177,6 +181,7 @@ export function buildEarnPreviewFixture(previewState: string): EarnPreviewSnapsh
         },
         positionsError: null,
         hasOpenLoan: false,
+        protectArmed: false,
         walletConnected: true,
         canExecuteLive: true,
         postFullExitStrategy: PREVIEW_ZENEX_ADDRESS,
@@ -188,6 +193,7 @@ export function buildEarnPreviewFixture(previewState: string): EarnPreviewSnapsh
         earn: null,
         positionsError: "Testnet RPC did not return the account ledger entries.",
         hasOpenLoan: false,
+        protectArmed: null,
         walletConnected: true,
         canExecuteLive: true,
         postFullExitStrategy: null,
