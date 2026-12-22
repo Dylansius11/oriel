@@ -94,7 +94,7 @@ export function CommandPalette() {
         group: "Navigate",
         label: "Safeguards (On-chain rules)",
         hint: "/app/safeguards",
-        keywords: "safeguards rules touchstone clawback guardian delay refusals",
+        keywords: "safeguards rules touchstone clawback guardian delay refusals route auto-repay payee zenex",
         run: () => router.push("/app/safeguards"),
       },
       {

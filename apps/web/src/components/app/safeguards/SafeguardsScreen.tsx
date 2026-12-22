@@ -36,6 +36,7 @@ import { ORIEL_PREVIEW_ENABLED } from "../../../lib/data/wave1-logic";
 import { ClawbackClockSection } from "./ClawbackClockSection";
 import { GuardianSection } from "./GuardianSection";
 import { OtherProofsList } from "./OtherProofsList";
+import { RouteSection } from "./RouteSection";
 import { SafeguardsActionSheet } from "./SafeguardsActionSheet";
 import { type TouchstoneAnswerState, TouchstoneInstrument } from "./TouchstoneInstrument";
 
@@ -450,8 +451,11 @@ export function SafeguardsScreen() {
           <a href="#guardian" className="hover:text-ink transition-colors">
             03 Guardian
           </a>
+          <a href="#route" className="hover:text-ink transition-colors">
+            04 Route
+          </a>
           <a href="#other-proofs" className="hover:text-ink transition-colors">
-            04 Route &amp; Zenex
+            05 Zenex
           </a>
         </nav>
       </header>
@@ -577,7 +581,10 @@ export function SafeguardsScreen() {
         nowUnixOverride={devOverride ? DEV_PREVIEW_NOW : undefined}
       />
 
-      {/* 4. OTHER PROOFS (ROUTE & ZENEX) */}
+      {/* 4. ROUTE (REAL FEATURE) */}
+      <RouteSection key={session?.owner ?? "no-wallet"} />
+
+      {/* 5. RECORDED STRATEGY PROOF (ZENEX) */}
       <OtherProofsList />
 
       {/* Review / Refusal / Receipt Modal for Guardian actions */}

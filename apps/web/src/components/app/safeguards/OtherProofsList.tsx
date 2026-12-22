@@ -4,22 +4,24 @@ import { OTHER_SAFEGUARD_PROOFS, TIER2_CAPTURED_DATE } from "../../../lib/data/s
 import { RegistrationFrame } from "../../engraving";
 import { ArrowUpRightIcon } from "../../ui/Icons";
 
+const ZENEX_PROOFS = OTHER_SAFEGUARD_PROOFS.filter((row) => row.id === "zenex-strategy");
+
 /**
- * Section 4: Compact hairline list for Route and Zenex recorded proofs from
- * deployments/testnet-tier2-receipts.json. Strictly list/table rows, no cards.
+ * Section 5: Zenex stays as one compact recorded hairline row below the interactive Route section.
+ * Recorded Route proof links live inside RouteSection itself. No cards.
  */
 export function OtherProofsList() {
   return (
     <section id="other-proofs" aria-labelledby="other-proofs-heading">
       <RegistrationFrame surface="vellum" tickTone="ink" padded={false} className="overflow-hidden">
-        <div className="px-5 sm:px-7 py-5 border-b border-hairline flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-1">
-            <span className="font-mono-label text-muted">04 . OTHER RECORDED PROOFS</span>
+        <div className="px-5 sm:px-7 py-4 border-b border-hairline flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-0.5">
+            <span className="font-mono-label text-muted">05 . RECORDED STRATEGY PROOF</span>
             <h2
               id="other-proofs-heading"
-              className="font-display text-[clamp(24px,2.4vw,30px)] leading-tight text-ink"
+              className="font-display text-[clamp(22px,2.2vw,28px)] leading-tight text-ink"
             >
-              Route and Zenex
+              Zenex
             </h2>
           </div>
           <span className="font-mono text-[11px] uppercase tracking-[0.07em] text-muted tabular-nums">
@@ -28,7 +30,7 @@ export function OtherProofsList() {
         </div>
 
         <ul className="divide-y divide-hairline">
-          {OTHER_SAFEGUARD_PROOFS.map((row) => (
+          {ZENEX_PROOFS.map((row) => (
             <li
               key={row.id}
               className="px-5 sm:px-7 py-4 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-6 items-start"
