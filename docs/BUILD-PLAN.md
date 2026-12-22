@@ -158,7 +158,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | [ ] | LD-12 | Wallet connection (Stellar Wallets Kit, Freighter first) and deterministic Oriel address | F2, F9 | LD-10 | Connect, disconnect, network check; address matches factory formula. **Headless adapter done 2026-12-19** (address matched the live factory for Alice [V]); browser connect proof pending with LD-14 |
 | [x] | LD-13 | Pair with Bagas on S4 (browser signs a CAP-71 delegated auth entry) | F1 | LB-05 | **Closed 2026-12-20 as no-go [V]:** no browser pairing needed. Release source of Freighter #2838 and Varial 5.54.0 shows the signature cannot be obtained; `@oriel/sdk/delegated` and the dev-only `/s4-harness` document the CAP-71 path. Replaced by LD-15 |
 | [ ] | LD-14 | Custom Connect sheet: our own UI over Stellar Wallets Kit (no built-in modal), auto-reconnect, network guard, friendly errors (D-15) | F2, F9 | LD-12, LD-04 | Connect and sign in two taps with any Stellar wallet through `signTransaction` (D-15 revised, no wallet carries a "cannot authorize Oriel" note once `owner_call` lands); rejection, locked and missing-wallet states handled. **UI built 2026-12-19** over `@oriel/sdk/wallet` as a centred modal; real wallet connect not yet tried |
-| [ ] | LD-15 | Owner actions through `owner_call` and `signTransaction` in `@oriel/sdk` and the app (spec `docs/technical/OWNER-CALL-SPEC.md` section 7) | F1, F2, F7 | LB-35 | **SDK half done 2026-12-21 [V]:** `@oriel/sdk/owner-call` builders, signing check and bounded submit; v0.3 manifest is the SDK default; live read-only checks at ledger 6359909 (founder account 1.5M ORSH, loans #2 and #3 open, pool utilization 48.17%, `LienActive #100` through `owner_call`); dev harness simulates and signs, never submits. **App half built 2026-12-21 [V]** (`be914bc`, on `main` via PR #3, Web CI green): Borrow, Repay, Move out through a review sheet, refusal state, receipt, wallet-neutral Connect modal, new app shell. **Still open:** one real wallet signature landed on testnet from the founder's account (needs the founder's ACC), live data mode run end to end, then promote `testnet-owner-call.json` to `testnet.json` |
+| [x] | LD-15 | Owner actions through `owner_call` and `signTransaction` in `@oriel/sdk` and the app (spec `docs/technical/OWNER-CALL-SPEC.md` section 7) | F1, F2, F7 | LB-35 | [V] SDK builders, signing check and bounded submit; v0.3 manifest is the SDK default; Borrow, Repay and Move out go through a review sheet (`be914bc`). **Browser proof 2026-12-21, signed by Bagas with Varial:** OpenLoan `e15327580f408297c1c9e02cd8d26b44b8d9a93339cf476f47c61575ff74ad81` (ledger 6367315) and Repay `2f9f1098707b31dd0b3a660d0098b4e1da9418a0d9ec417ca40a885c89b6e356` (ledger 6367351). Remaining live-mode gaps moved to wave W1; promoting `testnet-owner-call.json` to `testnet.json` moved to W5 |
 
 ### D3. Screens on fixtures (2026-12-20 to 2026-12-23)
 
@@ -187,10 +187,26 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 
 | | Id | Task | Feature | After |
 | --- | --- | --- | --- | --- |
-| [ ] | LD-40 | Autopilot screen: arm, buffer, log, strategies, net carry | F11, F12 | LB-30, LB-31 |
-| [ ] | LD-41 | Passkey login and sponsored fees in the UI | F13 | LB-32 |
-| [ ] | LD-42 | Agent tools and MCP server on the SDK, token benchmark measured | F15 | LD-30 |
-| [ ] | LD-43 | Guardian UI (queue, cancel) and free surplus display | F16, F14 | LB-33, LB-34 |
+| [ ] | LD-40 | Autopilot: arm Protect, buffer, rescue log; Earn router limits ("Safe only" or "Allow higher risk") and simulated strategy ranking | F11, F12, F18 | LB-30, LB-31, OpenSpec `live-autopilot-and-demo-ops` |
+| [ ] | LD-41 | Passkey login and sponsored fees in the UI. **On hold: waits for Dylan's confirmation** | F13 | LB-32 |
+| [ ] | LD-42 | Agent tools as one MCP server reached by URL; prepares transactions, never holds a key. **Later, by Dylan 2026-12-22** | F15 | LD-30 |
+| [ ] | LD-43 | Guardian on the Safeguards screen (set, queue, cancel) and free surplus display. The screen states that a Guardian can be removed while no loan or queue exists | F16, F14 | LB-33, LB-34 |
+| [ ] | LD-44 | Safeguards screen: Touchstone price check against the live contract, Clawback Clock, Guardian, other Tier 2 receipts | F16, F19, F20 | LB-40, LB-42 |
+| [ ] | LD-45 | Route demo: payee limits, refusal, auto-repay sweep on the one deployed Route | F17 | LB-43 |
+
+The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into real venues (Blend, DeFindex) is roadmap only: their testnet USDC is a different token from ours.
+
+### D6. Delivery waves (approved by Dylan, 2026-12-22)
+
+| | Wave | Contents | Who | Done when |
+| --- | --- | --- | --- | --- |
+| [ ] | W1 | Live balances and loan discovery, full repay, Move in with test funds, Earn deposit and withdraw, borrow more | Sol, agy | An empty wallet can move in, borrow, refresh, repay in full, move out and lend |
+| [ ] | W2 | LD-40 | Sol, agy, Bagas (bot) | One unattended rescue and one unattended strategy move landed on testnet |
+| [ ] | W3 | LD-44, LD-43 | Sol, agy, Bagas (key, state) | A manipulated price is refused by the contract live on screen |
+| [ ] | W4 | LD-45 | Sol, agy, Bagas (state) | A payment, a refusal and a sweep are visible |
+| [ ] | W5 | Manifest promotion, full wallet test, hosting, README, video, public repo, submission | Dylan, lead | Submitted on DoraHacks |
+
+Feature freeze is 2026-12-27. If time runs short, cut in this order: LD-42, W4, the Earn router part of LD-40. W1 and the submission are never cut.
 
 ## Shared tasks
 
