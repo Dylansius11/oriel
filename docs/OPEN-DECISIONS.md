@@ -120,14 +120,14 @@ Dylan, 2026-12-19: build our own Connect sheet (our wallet list, our styling, au
 | Id | Missing prerequisite | Owner | Status | Blocks plan ids | Next action / proof |
 | --- | --- | --- | --- | --- | --- |
 | B-01 | Bagas is 18 or older | Dylan | resolved | SH-08 (submission) | 2026-12-19: Bagas told Dylan he is 22; Dylan records it here. Documents, if any are asked for, stay out of Git |
-| B-02 | Payee chosen (Didit, tax form, Stellar address within 14 days) | Dylan | open | Payout after results | Dylan names the payee (LD-03) |
-| B-03 | Name check for "Oriel" (web, domains, X, trademarks) | Dylan | open | SH-06, SH-08 | Findings in `docs/research/FINDINGS.md` section 11. 2026-12-19 lean (Bagas and lead): display name "Oriel Protocol" in README, UI and video; repo, packages and contracts stay `oriel`. Dylan said to decide later; the display name lives in one constant, so a change is cheap |
+| B-02 | Payee chosen (Didit, tax form, Stellar address within 14 days) | Dylan | resolved | Payout after results | 2026-12-22: Dylan confirmed the payee is settled. The details stay out of Git |
+| B-03 | Name check for "Oriel" (web, domains, X, trademarks) | Dylan | resolved | SH-06, SH-08 | 2026-12-22: Dylan accepted the name. Findings in `docs/research/FINDINGS.md` section 11. Display name "Oriel Protocol", hosted at `oriel-protocol.vercel.app`; repo, packages and contracts stay `oriel` |
 | B-04 | Spikes S1 to S3 pass (core design stands) | Bagas | resolved | LB-10 to LB-24, gate G1 | [V 2026-12-18] S1, S2 (+ read probe), S3, and S4 contract CAP-71 side all PASSED on live testnet Protocol 30 (`deployments/spike-s1-s4.json`); browser Freighter pairing tracks under LD-13 |
 | B-05 | Bagas confirms D-05 and D-06 | Bagas | resolved | LB-10, LB-24, gate G0 | 2026-12-18: Bagas confirmed D-05 Option B, D-06 TS+pnpm+Cargo, D-07, D-09, D-10, D-13 |
 | B-06 | GitHub remote created and Bagas invited | Dylan | resolved | Every push from either lane | 2026-12-18: Bagas cloned `origin` (`Dylansius11/oriel`) and pushed Lane B onboarding to `dev` |
 
 ### B-01. Bagas's age
-Every team member must be 18 or older and of age of majority [V, rules S4]. Dylan is over 18 [V]. Bagas's age is unconfirmed. Does not block building; blocks submitting with him named.
+Every team member must be 18 or older and of age of majority [V, rules S4]. Dylan is over 18 [V]. Bagas is 22, confirmed by Bagas 2026-12-19.
 
 ### B-02. Payee
 One payee per project must pass Didit (ID plus live selfie), submit a tax form and give a Stellar address within 14 days of notice, or the prize is forfeited [V, rules S4].

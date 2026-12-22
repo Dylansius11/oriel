@@ -145,7 +145,7 @@ Owned paths: `docs/prd.md`, `docs/HACKATHON.md`, `docs/research/`, `docs/screens
 | --- | --- | --- | --- |
 | [x] | LD-01 | Lock PRD scope | Status line in `docs/prd.md` says locked, with date (2026-12-19) |
 | [x] | LD-02 | Create the GitHub repo, add `origin`, invite Bagas (B-06) | [V 2026-12-18] Bagas cloned and pushed |
-| [ ] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22) and recorded 2026-12-19; B-02 and B-03 still open (B-03 lean: display name "Oriel Protocol", repo and packages stay `oriel`) |
+| [x] | LD-03 | Close B-01 (Bagas's age), B-02 (payee), B-03 (name check) | B-01 confirmed by Bagas (22), recorded 2026-12-19; B-02 and B-03 closed on Dylan's confirmation, 2026-12-22 |
 | [x] | LD-04 | Design direction: references (galleries, X through the relay, research worker), 2 or 3 directions, Dylan picks one, then the contract pack in `docs/screens/`: design tokens, a screen spec per screen SC-00 to SC-08 (including the custom Connect sheet) and the motion spec | Pack exists and Dylan approved it; founder brief is in D-14. **Done 2026-12-19:** "Renaissance Ledger" from Dylan's reference video; `docs/screens/` holds tokens, landing, app and motion specs |
 | [x] | LD-05 | Asset plan and generated assets: copy-ready prompts (hero, textures, OG image, empty states, badges); Dylan generates with his image generator and saves files under `apps/web/public/` | Every asset in the plan exists, optimised. **Done 2026-12-19:** 18 paintings (A01 to A18) in `apps/web/public/art/` as WebP, 4.5 MB; prompts and raw files stay local by Dylan's choice |
 
