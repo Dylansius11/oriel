@@ -1,6 +1,7 @@
 import { Address, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import type { Amount7, ContractAddress, LoanId, Result } from "./domain.js";
+import { scanEventsNewestFirst } from "./rpc-event-scan.js";
 import { defaultServer, manifest } from "./transaction-build.js";
 
 type EventDetails =
@@ -14,8 +15,6 @@ export interface AutopilotActivity {
 }
 
 const market = manifest.contracts["oriel-market"].contractId;
-const ledgerRange = 10_000;
-const pageSize = 100;
 const source = { mode: "testnet", source: "testnet" } as const;
 const amount = z.bigint().nonnegative();
 const rescueData = z.tuple([amount, amount]);
@@ -65,51 +64,8 @@ export async function getAutopilotActivity(
   ];
 
   try {
-    const health = await server.getHealth();
-    let oldestAvailable = Math.max(health.oldestLedger, manifest.deploymentLedger);
-    let oldestLedgerSearched = Math.min(oldestAvailable, health.latestLedger);
-    const events: AutopilotEvent[] = [];
-    scan: for (let end = health.latestLedger + 1; end > oldestAvailable && events.length < limit;) {
-      let start = Math.max(oldestAvailable, end - ledgerRange);
-      const window: AutopilotEvent[] = [];
-      let cursor: string | undefined;
-      while (true) {
-        let page: rpc.Api.GetEventsResponse;
-        try {
-          page = await server.getEvents(cursor
-            ? { filters, limit: pageSize, cursor }
-            : { filters, limit: pageSize, startLedger: start, endLedger: end });
-        } catch (error) {
-          // The retention floor can advance between getHealth and the oldest range request.
-          if (cursor || start !== oldestAvailable) throw error;
-          const current = await server.getHealth();
-          if (current.oldestLedger <= start) throw error;
-          start = oldestAvailable = current.oldestLedger;
-          if (start >= end) break scan;
-          page = await server.getEvents({ filters, limit: pageSize, startLedger: start, endLedger: end });
-        }
-        oldestAvailable = Math.max(oldestAvailable, page.oldestLedger);
-        let pastWindow = false;
-        for (const event of page.events) {
-          if (event.ledger >= end) {
-            pastWindow = true;
-            break;
-          }
-          if (event.ledger < start) continue;
-          const decoded = decodeEvent(event, account);
-          if (decoded) window.push(decoded);
-        }
-        const excess = window.length - (limit - events.length);
-        if (excess > 0) window.splice(0, excess);
-        if (pastWindow || page.events.length < pageSize) break;
-        if (!page.cursor || page.cursor === cursor) throw new Error("Testnet RPC event pagination did not advance.");
-        cursor = page.cursor;
-      }
-      for (let i = window.length - 1; i >= 0; i--) events.push(window[i]);
-      oldestLedgerSearched = start;
-      end = start;
-    }
-    return { ...source, kind: "success", value: { events, oldestLedgerSearched } };
+    const value = await scanEventsNewestFirst(server, filters, manifest.deploymentLedger, limit, (event) => decodeEvent(event, account));
+    return { ...source, kind: "success", value };
   } catch (error) {
     if (error instanceof z.ZodError) {
       return { ...source, kind: "failed", stage: "read", reason: "simulation-failed", message: "Testnet RPC returned an unexpected Autopilot event payload." };
