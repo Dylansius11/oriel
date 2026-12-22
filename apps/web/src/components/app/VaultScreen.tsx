@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ArtManifest } from "../../lib/art-catalog";
 import { cn } from "../../lib/cn";
 import { useAppSession } from "../../lib/data/app-state";
+import { PROTECT_HELPER_ADDRESS } from "../../lib/data/autopilot/protect-logic";
 import type { FixtureBeatId } from "../../lib/data/client";
 import {
   useClientQueryParam,
@@ -46,6 +47,8 @@ import { ReadErrorStrip, ValueSkeleton } from "../ui/LiveDataPrimitives";
 import { Odometer } from "../ui/Odometer";
 import { useToast } from "../ui/Toast";
 import { AstrolabeDial } from "./AstrolabeDial";
+import { EarnRouterPanel } from "./autopilot/EarnRouterPanel";
+import { ProtectSection } from "./autopilot/ProtectSection";
 import { CustodyTopologyPlate } from "./CustodyTopologyPlate";
 import { MoveInFlow } from "./MoveInFlow";
 import {
@@ -100,6 +103,8 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const tabParam = useClientQueryParam("tab");
   const sheetParam = usePreviewQueryParam("sheet");
   const moveInPreviewParam = usePreviewQueryParam("movein");
+  const autopilotPreviewParam = usePreviewQueryParam("autopilot");
+  const earnPreviewParam = usePreviewQueryParam("earn");
   const fixtureManifest = useOrielManifest();
   const fixtureScenario = useOrielScenario();
 
@@ -461,19 +466,6 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
   const dialProjectedLtv = actionPanel === "repay" ? repayProjectedLtv : actionPanel === "borrow_more" ? borrowProjection.projectedLtv : null;
   const dialProjectionLabel = actionPanel === "borrow_more" ? "After borrow" : "After repay";
   const dialProjectionTone: "ok" | "ochre" | "oxblood" = actionPanel === "borrow_more" ? (borrowProjection.overMaxLtv ? "oxblood" : "ochre") : "ok";
-
-  const liveAutopilotMetrics = autopilotQuery.data?.enabled
-    ? [
-        { label: "Trigger", value: `${formatBps(autopilotQuery.data.warningBps)} LTV`, tone: "text-ink" },
-        { label: "Buffer", value: `$${formatUnits(autopilotQuery.data.buffer, { maxFractionDigits: 2 })}`, tone: "text-ink" },
-        {
-          label: "Daily cap",
-          value: `$${formatUnits(autopilotQuery.data.daySpent, { maxFractionDigits: 0 })} / $${formatUnits(autopilotQuery.data.dailyCap, { maxFractionDigits: 0 })}`,
-          tone: "text-ink",
-        },
-        { label: "Withdraw cap", value: "0%", tone: "text-ok" },
-      ]
-    : [];
 
   const basaltMetrics = [
     {
@@ -996,71 +988,55 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
         )}
 
         {tab === "autopilot" && (
-          <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-9 space-y-4">
-              <span className="font-mono-label text-muted">TIER 1 · RESCUE BUFFER</span>
-              {isLiveMode ? (
-                autopilotQuery.isLoading ? (
-                  <div className="space-y-3">
-                    <ValueSkeleton className="h-7 w-64" />
-                    <ValueSkeleton className="h-16 w-full" />
-                  </div>
-                ) : autopilotQuery.isError ? (
-                  <ReadErrorStrip message="Could not read Autopilot policy from your Oriel account." onRetry={() => void autopilotQuery.refetch()} />
-                ) : !autopilotQuery.data?.enabled ? (
-                  <div className="space-y-3">
-                    <WaxSeal label="Not armed" tone="ink" size="sm" />
-                    <h3 className="font-display text-[24px] leading-tight text-ink">Autopilot is not armed on this account.</h3>
-                    <p className="text-[14px] leading-relaxed text-ink-2 max-w-[56ch]">
-                      Arming authorizes a scoped helper key to repay your loan from a dedicated USDC buffer if LTV rises, with zero permission to withdraw your shares.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <WaxSeal label="Armed" tone="ok" size="sm" />
-                      <span className="font-mono text-[11.5px] text-muted tabular-nums">
-                        Helper {shortenAddress(autopilotQuery.data.helper, 6, 4)}
-                      </span>
-                    </div>
-                    <h3 className="font-display text-[24px] leading-tight text-ink">
-                      Scoped helper repays at {formatBps(autopilotQuery.data.warningBps)} LTV; zero withdraw authority.
-                    </h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline bg-paper">
-                      {liveAutopilotMetrics.map((m) => (
-                        <div key={m.label} className="p-3">
-                          <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted">{m.label}</span>
-                          <span className={cn("mt-1 block font-mono text-[15px] font-medium tabular-nums", m.tone)}>{m.value}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )
-              ) : (
-                <>
-                  <h3 className="font-display text-[24px] leading-tight text-ink">
-                    Scoped helper repays at 87% LTV; zero withdraw authority.
-                  </h3>
-                  <div className="grid grid-cols-3 border border-hairline divide-x divide-hairline bg-paper">
-                    {[
-                      { label: "Trigger", value: "87.0% LTV", tone: "text-ink" },
-                      { label: "Buffer", value: "$20,000", tone: "text-ink" },
-                      { label: "Withdraw cap", value: "0%", tone: "text-ok" },
-                    ].map((m) => (
-                      <div key={m.label} className="p-3">
-                        <span className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted">{m.label}</span>
-                        <span className={cn("mt-1 block font-mono text-[15px] font-medium tabular-nums", m.tone)}>{m.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
+          <div>
+            <div className="p-5 sm:p-6">
+              <ProtectSection
+                key={liveOrielAddress ?? "no-account"}
+                isLiveMode={isLiveMode}
+                accountAddress={hasLiveWallet ? liveOrielAddress : null}
+                hasOpenLoan={hasOpenLoan}
+                sharesRaw={accountSharesRaw}
+                debtRaw={debtRaw}
+                anchoredNavRaw={safeAnchoredNav}
+                accountUsdcRaw={accountUsdcRaw}
+                accountBalancesLoading={hasLiveWallet && accountBalancesQuery.isLoading}
+                accountBalancesError={hasLiveWallet && accountBalancesQuery.isError}
+                policy={autopilotQuery.data ?? null}
+                policyLoading={hasLiveWallet && autopilotQuery.isLoading}
+                policyError={hasLiveWallet && autopilotQuery.isError}
+                onRetryPolicy={() => void autopilotQuery.refetch()}
+                actionBusy={
+                  actionBusy ||
+                  ownerCall.state.phase === "building" ||
+                  ownerCall.state.phase === "submitting"
+                }
+                previewParam={autopilotPreviewParam}
+                onSubmitAction={(req) => {
+                  if (isLiveMode) {
+                    if (!ensureLiveWallet()) return;
+                    void ownerCall.simulate(req);
+                    return;
+                  }
+                  push({
+                    title: req.kind === "arm_protect" ? "Protect arming preview" : "Disarm Protect preview",
+                    description: "Connect a Stellar wallet on testnet to sign Protect rules.",
+                    tone: "info",
+                  });
+                }}
+              />
             </div>
-            <div className="lg:col-span-3 flex justify-center">
-              <div className="w-[128px]">
-                <Art id="A18" manifest={manifest} sizes="128px" />
-              </div>
-            </div>
+
+            <EarnRouterPanel
+              key={liveOrielAddress ?? "no-account"}
+              accountAddress={hasLiveWallet ? liveOrielAddress : null}
+              hasOpenLoan={hasOpenLoan}
+              protectArmed={
+                hasLiveWallet && autopilotQuery.data
+                  ? autopilotQuery.data.enabled && autopilotQuery.data.helper === PROTECT_HELPER_ADDRESS
+                  : null
+              }
+              previewState={earnPreviewParam ?? devState}
+            />
           </div>
         )}
       </RegistrationFrame>
