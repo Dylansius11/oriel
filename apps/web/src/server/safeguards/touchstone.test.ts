@@ -1,4 +1,4 @@
-import { Address, Contract, hash, Keypair, nativeToScVal, Networks, rpc, scValToNative, SorobanDataBuilder, Transaction, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract, hash, Keypair, nativeToScVal, Networks, type rpc, scValToNative, SorobanDataBuilder, Transaction, xdr } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readTouchstonePools, type TouchstonePool } from "@oriel/sdk/safeguards";
 import deployment from "../../../../../deployments/testnet-tier2-receipts.json";

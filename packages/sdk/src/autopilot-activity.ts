@@ -1,4 +1,4 @@
-import { Address, rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Address, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import type { Amount7, ContractAddress, LoanId, Result } from "./domain.js";
 import { defaultServer, manifest } from "./transaction-build.js";

@@ -1,4 +1,4 @@
-import { Address, rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Address, type rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import { z } from "zod";
 import tier2 from "../../../deployments/testnet-tier2-receipts.json" with { type: "json" };
 import { deriveOrielAddress } from "./address.js";

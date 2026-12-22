@@ -1,4 +1,4 @@
-import { Account, Address, Contract, nativeToScVal, Networks, rpc, scValToNative, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, nativeToScVal, Networks, type rpc, scValToNative, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { Client as AccountClient } from "oriel-account";
 import { expect, it, vi } from "vitest";
 import tier2 from "../../../deployments/testnet-tier2-receipts.json" with { type: "json" };

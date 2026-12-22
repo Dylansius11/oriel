@@ -89,7 +89,7 @@ export function createTouchstoneRoutes({
     return { kind: "ready" as const, navFeed: chain.value.nav_feed };
   }
 
-  async function GET(request: Request): Promise<Response> {
+  async function get(request: Request): Promise<Response> {
     const settings = config();
     if ("reason" in settings) return reply({ enabled: false, reason: settings.reason });
     const wait = takeSlot(request);
@@ -116,7 +116,7 @@ export function createTouchstoneRoutes({
     }
   }
 
-  async function POST(request: Request): Promise<Response> {
+  async function post(request: Request): Promise<Response> {
     const settings = config();
     if ("reason" in settings) return reply({ kind: "disabled", message: settings.reason }, 503);
     const wait = takeSlot(request);
@@ -148,5 +148,5 @@ export function createTouchstoneRoutes({
       return reply({ kind: "failed", message: "Could not simulate the Touchstone quote on Testnet." }, 502);
     }
   }
-  return { GET, POST };
+  return { GET: get, POST: post };
 }

@@ -1,5 +1,5 @@
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
-import { Account, Address, Contract, nativeToScVal, Networks, rpc, scValToNative, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Contract, nativeToScVal, Networks, type rpc, scValToNative, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import tier1 from "../../../deployments/testnet-tier1-receipts.json" with { type: "json" };
 import { deriveOrielAddress } from "../src/address.js";
