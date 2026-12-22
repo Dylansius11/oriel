@@ -35,9 +35,9 @@ The contract struct is the source of truth [V `contracts/oriel-account/src/types
 | `helper` | bot's G-address | must be a G-address and not the owner |
 | `enabled` | on or off | |
 | `warning_bps` | trigger LTV | the market uses the higher of this and its own warning (8700) |
-| `buffer` | USDC reserved for rescue | shrinks after each rescue |
+| `buffer` | USDC reserved for rescue | the account must already hold it when arming, before any loan; shrinks after each rescue |
 | `per_call` | maximum per rescue | |
-| `daily_cap` | maximum per day | |
+| `daily_cap` | maximum per day | at least `per_call` |
 | `day_spent`, `day_index` | counters | must be `0` when set |
 
 `TIER1-UI-INTEGRATION.md` lists `max_per_rescue` and `max_per_day`, which do not exist, and omits the two counters. The SDK encoder already matches the contract.

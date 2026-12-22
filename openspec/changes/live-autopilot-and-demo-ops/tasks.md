@@ -14,7 +14,7 @@ Testnet only. Secrets stay in ignored env files. One commit per behaviour.
 - [ ] 2.1 Limit foreclosure to loan ids passed on the command line. No list means no foreclosure.
 - [ ] 2.2 Add the Autopilot worker: discover accounts, check policy and helper, compute the amount, submit, log.
 - [ ] 2.3 Unit-test the amount calculation (each limit binding, new day, zero result) and the skip rules.
-- [ ] 2.4 Create the twin loan. Order: authorize and fund the account, set the policy, set strategy caps, open the loan, hold the buffer in USDC.
+- [ ] 2.4 Create the twin loan. Order matters: authorize the account, fund it with shares and at least 20,000 USDC, set the policy, set strategy caps, then open the loan. Arming without the USDC is refused with `ProtectedBalance` #115, and arming with a loan open is refused with `AccountLocked` #101.
 - [ ] 2.5 Live run at NAV 0.9550: one unattended rescue. Restore the NAV to 1.0000. Save the hash, and LTV before and after, in `deployments/`.
 
 ## 3. Earn router
