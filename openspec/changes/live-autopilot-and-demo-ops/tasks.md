@@ -25,7 +25,7 @@ Testnet only. Secrets stay in ignored env files. One commit per behaviour.
 
 ## 4. Safeguards and Route state
 
-- [ ] 4.1 Publish the Touchstone pool ids and limits. Add the signer to the ignored env through `scripts/export-demo-env.ps1`. If the original key is lost, rotate it with `set_quote_signer`.
+- [ ] 4.1 Add the Touchstone pool ids to `deployments/testnet-tier2-receipts.json` at `proofs.lb40TouchstoneGuard.pools`, next to `guardedPrice`: `[{ "id": "DEEP", "label": "deep" }, { "id": "THIN", "label": "thin" }]`. Both ids come from the `PoolRegistered` events at ledgers 6349898 and 6349899. The app reads the limits from the chain, so do not copy them. Add the matching signer to the ignored env as `ORIEL_TOUCHSTONE_SIGNER_SECRET` through `scripts/export-demo-env.ps1`. If the original key is lost, rotate it with `set_quote_signer`.
 - [ ] 4.2 Point the demo Route at an open loan, renew one payee rule, and run one `pay` and one `sweep_repay`.
 - [ ] 4.3 When Dylan gives the recording time: announce one action more than 24 hours before it and one a few hours before it. Publish both ids.
 
