@@ -5,9 +5,12 @@ import { cn } from "../../lib/cn";
 import {
   formatStroopsXlm,
   getPreparedStrategyWithdrawal,
+  isRouteActionKind,
   isWalletActionKind,
   type OwnerCallState,
+  type RouteActionKind,
 } from "../../lib/data/owner-call-machine";
+import { formatRouteUsdc } from "../../lib/data/route/logic";
 import { V03_FOUNDER, V03_LIEN_CAPTURE, V03_RECEIPTS } from "../../lib/data/v03-proofs";
 import { txExplorerUrl } from "../../lib/explorer";
 import { formatUnits, shortenAddress, shortenHash } from "../../lib/format";
@@ -117,38 +120,77 @@ export function buildPreviewOwnerCallState(kind: OwnerCallPreviewMode): OwnerCal
   };
 }
 
+/** 0.01 test USDC in 7-decimal units. */
+const ONE_CENT = 100_000n;
+
 function formatSimulationResult(
   state: Extract<OwnerCallState, { phase: "review"; outcome: "ready" }>,
 ): string | null {
   const withdrawal = getPreparedStrategyWithdrawal(state.prepared);
   if (withdrawal) {
-    return `${withdrawal.fullExit ? "Quoted full exit" : "Withdraws"} ${formatUnits(withdrawal.requested, { maxFractionDigits: 2 })} test USDC (ledger ${withdrawal.quoteLedger})`;
+    // A full exit below one cent must not read as 0.00.
+    const dust = withdrawal.requested < ONE_CENT;
+    const amount = formatUnits(withdrawal.requested, {
+      maxFractionDigits: dust ? 7 : 2,
+      trimTrailingZeros: dust,
+    });
+    return `${withdrawal.fullExit ? "Quoted full exit" : "Withdraws"} ${amount} test USDC (ledger ${withdrawal.quoteLedger})`;
   }
+  const { kind } = state.descriptor;
   const { result } = state.prepared;
+  if (isRouteActionKind(kind)) {
+    switch (kind) {
+      case "create_route":
+        return "Creates your Route";
+      case "set_auto_repay":
+        return "Saves the loan share";
+      case "set_payee":
+        return "Saves the payee limit";
+      case "remove_payee":
+        return "Removes the payee";
+      case "send_to_route":
+        return "Adds the USDC to your Route";
+      case "route_pay":
+        return typeof result === "bigint" ? `Pays ${formatRouteUsdc(result)}` : null;
+      case "route_sweep":
+        return typeof result === "bigint" ? `Pays ${formatRouteUsdc(result)} to your loan` : null;
+    }
+  }
   if (result === null) {
-    if (state.descriptor.kind === "add_test_assets") {
+    if (kind === "add_test_assets") {
       return "2 classic trustlines (test ORSH + test USDC)";
     }
     return null;
   }
   if (typeof result === "bigint") {
-    if (state.descriptor.kind === "open_loan") return `Opens Loan #${result.toString()}`;
-    if (state.descriptor.kind === "pool_deposit") {
+    if (kind === "open_loan") return `Opens Loan #${result.toString()}`;
+    if (kind === "pool_deposit") {
       return `Mints ${formatUnits(result, { maxFractionDigits: 2 })} oLP shares`;
     }
-    if (state.descriptor.kind === "pool_withdraw") {
+    if (kind === "pool_withdraw") {
       return `Receives ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
     }
-    if (state.descriptor.kind === "strategy_deposit") {
+    if (kind === "strategy_deposit") {
       return `Allocates ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
     }
-    if (state.descriptor.kind === "strategy_withdraw") {
+    if (kind === "strategy_withdraw") {
       return `Returns ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
     }
     return `${formatUnits(result, { maxFractionDigits: 2 })} units`;
   }
   return `Paid ${formatUnits(result.paid, { maxFractionDigits: 2 })} test USDC · Remaining ${formatUnits(result.debt_remaining, { maxFractionDigits: 2 })} test USDC${result.closed ? " · Lien cleared" : ""}`;
 }
+
+/** Receipt line for a landed Route action. */
+const ROUTE_LANDED_RESULT: Record<RouteActionKind, string> = {
+  create_route: "Your Route is ready",
+  set_auto_repay: "Loan share saved",
+  set_payee: "Payee limit saved",
+  remove_payee: "Payee removed",
+  send_to_route: "The USDC is in your Route",
+  route_pay: "Payee paid",
+  route_sweep: "Loan payment made",
+};
 
 export interface OwnerCallSheetProps {
   state: OwnerCallState;
@@ -285,6 +327,8 @@ export function OwnerCallSheet({
         : null;
 
   const isWalletAction = isWalletActionKind(state.descriptor.kind);
+  const isRouteAction = isRouteActionKind(state.descriptor.kind);
+  const accountLabel = isRouteAction ? "Route" : "Oriel account";
 
   return (
     <div
@@ -320,7 +364,7 @@ export function OwnerCallSheet({
             className="overflow-hidden shadow-[var(--shadow-overlay)]"
           >
             <MicroTextBorder
-              text={`ORIEL SELF-CUSTODY GUARD . ${activeRefusal.name.toUpperCase()} #${activeRefusal.code} . ENFORCED BY ACCOUNT CONTRACT . `}
+              text={`${isRouteAction ? "ORIEL ROUTE GUARD" : "ORIEL SELF-CUSTODY GUARD"} . ${activeRefusal.name.toUpperCase()} #${activeRefusal.code} . ENFORCED BY ${isRouteAction ? "CONTRACT" : "ACCOUNT CONTRACT"} . `}
               className="border-t-0"
             />
 
@@ -333,7 +377,7 @@ export function OwnerCallSheet({
 
               <div className="relative z-10 flex items-start justify-between gap-4">
                 <WaxSeal
-                  label="Refused by account"
+                  label={isRouteAction ? "Refused by contract" : "Refused by account"}
                   code={`${activeRefusal.name} #${activeRefusal.code}`}
                   tone="oxblood"
                   size="md"
@@ -342,7 +386,7 @@ export function OwnerCallSheet({
                   type="button"
                   onClick={onCancel}
                   aria-label="Close refusal certificate"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--r-xs)] border border-hairline bg-vellum text-ink hover:border-ink cursor-pointer"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--r-xs)] border border-hairline bg-vellum text-ink hover:border-ink cursor-pointer"
                 >
                   <CloseIcon size={14} />
                 </button>
@@ -462,8 +506,16 @@ export function OwnerCallSheet({
                     <dd className="font-mono font-medium text-ink tabular-nums">{row.value}</dd>
                   </div>
                 ))}
+                {isRouteActionKind(state.descriptor.kind) && (
+                  <div className="flex items-center justify-between gap-3 py-2.5">
+                    <dt className="text-muted">Result</dt>
+                    <dd className="font-mono font-medium text-ok">
+                      {ROUTE_LANDED_RESULT[state.descriptor.kind]}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-muted">Oriel account</dt>
+                  <dt className="text-muted">{accountLabel}</dt>
                   <dd className="font-mono text-ink tabular-nums">
                     {shortenAddress(state.prepared.account, 7, 5)}
                   </dd>
@@ -476,7 +528,7 @@ export function OwnerCallSheet({
                       type="button"
                       onClick={() => void copyHash(state.hash)}
                       aria-label="Copy transaction hash"
-                      className="inline-flex size-6 items-center justify-center rounded-[var(--r-xs)] hover:bg-paper text-muted hover:text-ink cursor-pointer"
+                      className="-my-2 inline-flex size-11 items-center justify-center rounded-[var(--r-xs)] hover:bg-paper text-muted hover:text-ink cursor-pointer"
                     >
                       {copiedHash ? <CheckIcon size={12} className="text-ok" /> : <CopyIcon size={12} />}
                     </button>
@@ -516,7 +568,9 @@ export function OwnerCallSheet({
                   {state.phase === "building"
                     ? isWalletAction
                       ? "PREPARING WALLET TRANSACTION"
-                      : "SIMULATING OWNER CALL"
+                      : isRouteAction
+                        ? "SIMULATING ON TESTNET"
+                        : "SIMULATING OWNER CALL"
                     : state.phase === "signing"
                       ? "WALLET SIGNATURE"
                       : state.phase === "submitting"
@@ -542,7 +596,7 @@ export function OwnerCallSheet({
                   type="button"
                   onClick={onCancel}
                   aria-label="Close review sheet"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--r-xs)] border border-hairline bg-vellum text-ink hover:border-ink cursor-pointer"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--r-xs)] border border-hairline bg-vellum text-ink hover:border-ink cursor-pointer"
                 >
                   <CloseIcon size={14} />
                 </button>
@@ -593,7 +647,9 @@ export function OwnerCallSheet({
                   <div className="border border-hairline bg-paper px-4 py-3 font-mono text-[11.5px] text-muted">
                     {isWalletAction
                       ? "Preparing and simulating wallet transaction on Stellar Testnet..."
-                      : "Running read-only simulation on your Oriel account..."}
+                      : isRouteAction
+                        ? "Running a read-only simulation on Stellar Testnet..."
+                        : "Running read-only simulation on your Oriel account..."}
                   </div>
                   <div className="flex justify-end">
                     <Button variant="secondary" size="sm" onClick={onCancel}>
@@ -609,6 +665,11 @@ export function OwnerCallSheet({
                   <p className="text-[14px] leading-relaxed text-ink-2">
                     {state.descriptor.summary}
                   </p>
+                  {state.descriptor.note && (
+                    <p className="border border-gilt-600/45 bg-warn-fill/40 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">
+                      {state.descriptor.note}
+                    </p>
+                  )}
 
                   <dl className="divide-y divide-hairline border border-hairline bg-paper px-4 text-[12.5px]">
                     {state.descriptor.amounts.map((row) => (
@@ -632,7 +693,7 @@ export function OwnerCallSheet({
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2.5">
-                      <dt className="text-muted">Oriel account</dt>
+                      <dt className="text-muted">{accountLabel}</dt>
                       <dd className="font-mono text-ink tabular-nums" title={state.prepared.account}>
                         {shortenAddress(state.prepared.account, 7, 5)}
                       </dd>
@@ -675,7 +736,7 @@ export function OwnerCallSheet({
               {state.phase === "signing" && (
                 <div className="space-y-4">
                   <p className="text-[14px] text-ink-2">
-                    {isWalletAction ? (
+                    {isWalletAction || isRouteAction ? (
                       "Approve this transaction in your Stellar wallet."
                     ) : (
                       <>
@@ -735,7 +796,7 @@ export function OwnerCallSheet({
                           type="button"
                           onClick={() => void copyHash(hashValue)}
                           aria-label="Copy transaction hash"
-                          className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.07em] text-muted hover:text-ink cursor-pointer"
+                          className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-end gap-1.5 text-[11px] uppercase tracking-[0.07em] text-muted hover:text-ink cursor-pointer"
                         >
                           {copiedHash ? <CheckIcon size={12} className="text-ok" /> : <CopyIcon size={12} />}
                           <span>{copiedHash ? "Copied" : "Copy"}</span>

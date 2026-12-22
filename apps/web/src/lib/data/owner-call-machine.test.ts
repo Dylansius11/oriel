@@ -12,7 +12,9 @@ import {
   formatStroopsXlm,
   getPreparedStrategyWithdrawal,
   isAutopilotActionKind,
+  isRouteActionKind,
   normalizeDecimalInput,
+  type OwnerActionRequest,
   OwnerCallController,
   type OwnerCallState,
 } from "./owner-call-machine";
@@ -306,5 +308,37 @@ describe("OwnerCallController (LD-15 state machine)", () => {
     };
     expect(getPreparedStrategyWithdrawal(withMeta)?.quoteLedger).toBe(6379118);
     expect(getPreparedStrategyWithdrawal(MOCK_PREPARED)).toBeNull();
+  });
+
+  it("describes all seven Route actions with their exact amounts", () => {
+    const route = "CAVHCFFN2GVUNPXH26UCFGGZLPULR6NOD6WRGXLZYRMS3PRWTO6K3YAG";
+    const payee = V03_FOUNDER.owner;
+    const requests: OwnerActionRequest[] = [
+      { kind: "create_route", predictedAddress: route },
+      { kind: "set_payee", payee, cap: "250.5", expiresAt: 1_798_000_000 },
+      { kind: "remove_payee", payee },
+      { kind: "set_auto_repay", loanId: 2n, sweepBps: 5000 },
+      { kind: "send_to_route", amount: "1000", routeAddress: route },
+      { kind: "route_pay", to: payee, amount: "0.0000396" },
+      {
+        kind: "route_sweep",
+        amountDisplay: "750.00 test USDC",
+        loanId: 2n,
+        debtBeforeDisplay: "750.00 test USDC",
+        debtAfterDisplay: "0.00 test USDC",
+        closesLoan: true,
+      },
+    ];
+    const described = requests.map((request) => describeOwnerAction(request, V03_FOUNDER.owner));
+
+    expect(described.map((d) => d.kind)).toEqual(requests.map((r) => r.kind));
+    expect(requests.every((r) => isRouteActionKind(r.kind))).toBe(true);
+    for (const d of described) {
+      expect(d.title).not.toBe("");
+      expect(d.summary).not.toBe("");
+    }
+    expect(described[1].amounts).toContainEqual({ label: "Total limit", value: "250.5 test USDC" });
+    expect(described[5].amounts).toContainEqual({ label: "Amount", value: "0.0000396 test USDC" });
+    expect(described[6].note).toContain("closes the loan");
   });
 });

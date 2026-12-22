@@ -7,6 +7,9 @@ import type {
   PreparedOwnerCall,
 } from "@oriel/sdk/owner-call";
 import { formatBps, formatUnits, shortenAddress } from "../format";
+import { dispatchRouteBuild } from "./route/client";
+import { describeRouteAction } from "./route/logic";
+import type { RouteActionRequest } from "./route/types";
 import { V03_MANIFEST } from "./v03-proofs";
 
 export interface PreparedStrategyWithdrawal {
@@ -36,7 +39,26 @@ export type OwnerActionRequest =
   | { kind: "disarm_protect" }
   | { kind: "set_earn_limit"; strategy: string; strategyName: string; cap: bigint; totalCap: bigint }
   | { kind: "strategy_deposit"; strategy: string; strategyName: string; amount: bigint }
-  | { kind: "strategy_withdraw"; strategy: string; strategyName: string; amount?: bigint; all?: boolean };
+  | { kind: "strategy_withdraw"; strategy: string; strategyName: string; amount?: bigint; all?: boolean }
+  | RouteActionRequest;
+
+export type RouteActionKind = RouteActionRequest["kind"];
+
+export function isRouteActionKind(kind: OwnerActionRequest["kind"]): kind is RouteActionKind {
+  return (
+    kind === "create_route" ||
+    kind === "set_payee" ||
+    kind === "remove_payee" ||
+    kind === "set_auto_repay" ||
+    kind === "send_to_route" ||
+    kind === "route_pay" ||
+    kind === "route_sweep"
+  );
+}
+
+function isRouteActionRequest(request: OwnerActionRequest): request is RouteActionRequest {
+  return isRouteActionKind(request.kind);
+}
 
 export type AutopilotActionKind =
   | "arm_protect"
@@ -87,6 +109,8 @@ export interface OwnerActionDescriptor {
   summary: string;
   amounts: ReadonlyArray<{ label: string; value: string }>;
   owner: string;
+  /** One plain warning or rule shown on the review step. */
+  note?: string;
 }
 
 export type OwnerCallState =
@@ -407,6 +431,14 @@ export function describeOwnerAction(
         owner,
       };
     }
+    case "create_route":
+    case "set_payee":
+    case "remove_payee":
+    case "set_auto_repay":
+    case "send_to_route":
+    case "route_pay":
+    case "route_sweep":
+      return describeRouteAction(request, owner);
   }
 }
 
@@ -414,6 +446,10 @@ export async function dispatchOwnerCallBuild(
   session: WalletSession,
   request: OwnerActionRequest,
 ): Promise<OwnerCallBuildResult> {
+  if (isRouteActionRequest(request)) {
+    return dispatchRouteBuild(session, request);
+  }
+
   if (isAutopilotActionKind(request.kind)) {
     const autopilotSdk = await import("@oriel/sdk/autopilot");
     switch (request.kind) {
