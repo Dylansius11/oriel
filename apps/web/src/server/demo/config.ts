@@ -8,23 +8,31 @@ import { Keypair, rpc } from "@stellar/stellar-sdk";
 
 const manifest = loadManifest();
 
-export interface DemoConfig {
+export interface OnboardConfig {
   manifest: typeof manifest;
   rpcUrl: string;
   server: rpc.Server;
   issuer: Keypair;
-  keeper: Keypair;
   liquidator: Keypair;
+}
+
+export interface DemoConfig extends OnboardConfig {
+  keeper: Keypair;
 }
 
 function disabled(reason: string): DemoDisabled {
   return { kind: "disabled", reason };
 }
 
-export function demoGate(): DemoDisabled | undefined {
+export function testnetDemoGate(): DemoDisabled | undefined {
   if (process.env.ORIEL_NETWORK !== "testnet" || process.env.ORIEL_DEMO_MODE !== "1") {
     return disabled("Demo routes require testnet and demo mode.");
   }
+}
+
+export function demoGate(): DemoDisabled | undefined {
+  const gate = testnetDemoGate();
+  if (gate) return gate;
   if (!process.env.ORIEL_DEMO_OPERATOR_TOKEN) {
     return disabled("The demo operator token is not configured.");
   }
@@ -38,17 +46,28 @@ export function operatorFailure(request: Request): DemoFailed | undefined {
   }
 }
 
-export function demoConfig(): DemoConfig | DemoDisabled {
+export function onboardConfig(): OnboardConfig | DemoDisabled {
   try {
     const issuer = Keypair.fromSecret(process.env.ORIEL_ISSUER_SECRET ?? "");
-    const keeper = Keypair.fromSecret(process.env.ORIEL_KEEPER_SECRET ?? "");
     const liquidator = Keypair.fromSecret(process.env.ORIEL_LIQUIDATOR_SECRET ?? "");
     if (issuer.publicKey() !== manifest.roles.issuer || issuer.publicKey() !== manifest.roles.navPublisher
-      || keeper.publicKey() !== manifest.roles.keeper || liquidator.publicKey() !== manifest.roles.liquidator) {
+      || liquidator.publicKey() !== manifest.roles.liquidator) {
       return disabled("Demo actors do not match the testnet deployment.");
     }
     const rpcUrl = process.env.ORIEL_RPC_URL ?? manifest.rpcUrl;
-    return { manifest, rpcUrl, server: new rpc.Server(rpcUrl, { timeout: 15_000 }), issuer, keeper, liquidator };
+    return { manifest, rpcUrl, server: new rpc.Server(rpcUrl, { timeout: 15_000 }), issuer, liquidator };
+  } catch {
+    return disabled("The testnet demo actors or RPC are not configured.");
+  }
+}
+
+export function demoConfig(): DemoConfig | DemoDisabled {
+  const config = onboardConfig();
+  if ("kind" in config) return config;
+  try {
+    const keeper = Keypair.fromSecret(process.env.ORIEL_KEEPER_SECRET ?? "");
+    if (keeper.publicKey() !== manifest.roles.keeper) return disabled("Demo actors do not match the testnet deployment.");
+    return { ...config, keeper };
   } catch {
     return disabled("The testnet demo actors or RPC are not configured.");
   }

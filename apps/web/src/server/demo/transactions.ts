@@ -3,7 +3,7 @@ import "server-only";
 import { setTimeout as delay } from "node:timers/promises";
 import { decodeSimulationRefusal } from "@oriel/sdk";
 import type { DemoFailed, DemoRefused } from "@oriel/sdk/demo";
-import { Address, authorizeEntry, type Keypair, Networks, rpc, type Transaction, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
+import { type Account, Address, authorizeEntry, type Keypair, Networks, rpc, type Transaction, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
 
 type MutationFailure = DemoFailed | DemoRefused;
 
@@ -14,6 +14,23 @@ type Prepared = {
 };
 
 type Landed = { kind: "landed"; hash: string; ledger: number; returnValue?: xdr.ScVal };
+
+const locks = new Map<string, Promise<void>>();
+
+/** Hold all participating signer queues from sequence lookup to confirmation. */
+export async function withDemoAccounts<T>(accounts: string[], work: () => Promise<T>): Promise<T> {
+  const keys = [...new Set(accounts)];
+  const previous = keys.map((key) => locks.get(key));
+  const { promise: held, resolve: unlock } = Promise.withResolvers<void>();
+  for (const key of keys) locks.set(key, held);
+  try {
+    await Promise.all(previous);
+    return await work();
+  } finally {
+    unlock();
+    for (const key of keys) if (locks.get(key) === held) locks.delete(key);
+  }
+}
 
 function failure(message: string): DemoFailed {
   return { kind: "failed", message };
@@ -27,10 +44,10 @@ function simulationFailure(diagnostics: Parameters<typeof decodeSimulationRefusa
 
 export async function prepareDemoTransaction(
   server: rpc.Server,
-  source: string,
+  source: string | Account,
   operation: xdr.Operation,
 ): Promise<Prepared | MutationFailure> {
-  const account = await server.getAccount(source);
+  const account = typeof source === "string" ? await server.getAccount(source) : source;
   const raw = new TransactionBuilder(account, { fee: "100", networkPassphrase: Networks.TESTNET })
     .addOperation(operation)
     .setTimeout(60)
@@ -74,7 +91,10 @@ export async function submitDemoTransaction(
     transaction = rpc.assembleTransaction(transaction, enforced).build();
   }
   transaction.sign(source);
+  return confirmDemoTransaction(server, transaction);
+}
 
+export async function confirmDemoTransaction(server: rpc.Server, transaction: Transaction): Promise<Landed | MutationFailure> {
   const sent = await server.sendTransaction(transaction);
   if (sent.status === "ERROR") return simulationFailure({ events: sent.diagnosticEvents }, "Demo transaction was rejected.");
   if (sent.status === "TRY_AGAIN_LATER") return failure("Testnet is busy. Check Demo Console state before retrying.");

@@ -6,7 +6,7 @@ import { Address, Contract, type Keypair, nativeToScVal, scValToNative, xdr } fr
 import { Client as NavClient } from "nav-feed";
 import { Client as MarketClient, type ForeclosureReceipt } from "oriel-market";
 import type { DemoConfig } from "./config";
-import { prepareDemoTransaction, submitDemoTransaction } from "./transactions";
+import { prepareDemoTransaction, submitDemoTransaction, withDemoAccounts } from "./transactions";
 
 const shareGrant = 12_000_000_000_000n;
 const address = (value: string) => new Address(value).toScVal();
@@ -36,7 +36,8 @@ export async function applyNav(config: DemoConfig, input: SetNavInput, price: bi
     price,
     override_step: input.override ?? false,
   };
-  const result = await execute(config, config.issuer, boundCall(binding, id, "set_nav", args));
+  const result = await withDemoAccounts([config.issuer.publicKey()], () =>
+    execute(config, config.issuer, boundCall(binding, id, "set_nav", args)));
   if (result.kind !== "landed") return result;
   return { kind: "success", hash: result.hash, ledger: result.ledger, nav: input.nav };
 }
@@ -51,7 +52,11 @@ function foreclosureReceipt(value?: xdr.ScVal): Pick<ForeclosureReceipt, "procee
   return { proceeds, debt, bad_debt, fee_collected, shares_sold, shares_unsold };
 }
 
-export async function closeLoan(config: DemoConfig, loanId: bigint): Promise<ForecloseResult> {
+export function closeLoan(config: DemoConfig, loanId: bigint): Promise<ForecloseResult> {
+  return withDemoAccounts([config.keeper.publicKey(), config.liquidator.publicKey()], () => settleForeclosure(config, loanId));
+}
+
+async function settleForeclosure(config: DemoConfig, loanId: bigint): Promise<ForecloseResult> {
   const { server, manifest, keeper, liquidator } = config;
   const id = manifest.contracts["oriel-market"].contractId;
   const binding = new MarketClient(bindingOptions(config, id));
@@ -98,7 +103,11 @@ export async function closeLoan(config: DemoConfig, loanId: bigint): Promise<For
   };
 }
 
-export async function fundHolder(config: DemoConfig, owner: string): Promise<FundResult> {
+export function fundHolder(config: DemoConfig, owner: string): Promise<FundResult> {
+  return withDemoAccounts([config.issuer.publicKey()], () => grantShares(config, owner));
+}
+
+async function grantShares(config: DemoConfig, owner: string): Promise<FundResult> {
   const token = new Contract(config.manifest.assets.fundShare.contractId);
   const holder = address(owner);
   const authorized = await execute(config, config.issuer, token.call("set_authorized", holder, nativeToScVal(true)));
