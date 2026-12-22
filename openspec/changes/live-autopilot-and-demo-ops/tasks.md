@@ -7,8 +7,8 @@ Testnet only. Secrets stay in ignored env files. One commit per behaviour.
 ## 1. Prove the helper path, and keep NAV alive
 
 - [x] 1.1 Enforce-simulate `repay(loan, account, amount, Rescue)` signed by the helper key on `v0.3`. Below the warning LTV, the expected refusal is `RescueNotAllowed` #317 from the market. `HelperScopeViolation` or an auth error means the signing is wrong. Result: #317 reached; a wrong key, arm or mode is refused.
-- [ ] 1.2 Refresh the NAV before 2026-12-24 13:00 UTC (20:00 WIB). Repeat before every 72-hour limit until judging ends.
-- [ ] 1.3 Correct `RescuePolicy` and the helper entrypoint in `docs/technical/TIER1-UI-INTEGRATION.md`.
+- [x] 1.2 Refresh the NAV before 2026-12-24 13:00 UTC (20:00 WIB). Repeat before every 72-hour limit until judging ends. *(Refreshed to `1.0000` on 2026-12-22: tx `830ce3a5...7a688`, ledger `6381476`; next refresh due before 2026-12-25 09:17 UTC.)*
+- [x] 1.3 Correct `RescuePolicy` and the helper entrypoint in `docs/technical/TIER1-UI-INTEGRATION.md`.
 
 ## 2. Protect
 
@@ -26,7 +26,7 @@ Testnet only. Secrets stay in ignored env files. One commit per behaviour.
 
 ## 4. Safeguards and Route state
 
-- [ ] 4.1 Add the Touchstone pool ids to `deployments/testnet-tier2-receipts.json` at `proofs.lb40TouchstoneGuard.pools`, next to `guardedPrice`: `[{ "id": "DEEP", "label": "deep" }, { "id": "THIN", "label": "thin" }]`. Both ids come from the `PoolRegistered` events at ledgers 6349898 and 6349899. The app reads the limits from the chain, so do not copy them. Add the matching signer to the ignored env as `ORIEL_TOUCHSTONE_SIGNER_SECRET` through `scripts/export-demo-env.ps1`. If the original key is lost, rotate it with `set_quote_signer`.
+- [x] 4.1 Add the Touchstone pool ids to `deployments/testnet-tier2-receipts.json` at `proofs.lb40TouchstoneGuard.pools`, next to `guardedPrice`: `[{ "id": "DEEP", "label": "deep" }, { "id": "THIN", "label": "thin" }]`. Both ids come from the `PoolRegistered` events at ledgers 6349898 and 6349899. The app reads the limits from the chain, so do not copy them. Add the matching signer to the ignored env as `ORIEL_TOUCHSTONE_SIGNER_SECRET` through `scripts/export-demo-env.ps1`. If the original key is lost, rotate it with `set_quote_signer`. *(Rotated to `GDMX...3WMS` via tx `a19296c6...3422`, ledger `6381477`; pools added & exported via `scripts/export-demo-env.ps1`; live `/api/touchstone` verified.)*
 - [x] 4.2 Dropped: each wallet now creates its own Route from the app, so the demo Route needs no new state.
 - [ ] 4.3 When Dylan gives the recording time: announce one action more than 24 hours before it and one a few hours before it. Publish both ids.
 
