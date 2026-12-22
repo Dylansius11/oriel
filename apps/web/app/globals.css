@@ -399,6 +399,52 @@
   animation: oriel-ring-flash 650ms var(--ease-out) forwards;
 }
 
+/* Signature Move-in ownership transit: glides once across bridge in 520ms after tx lands */
+@keyframes oriel-share-transit-x {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0) scale(0.96);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes oriel-share-transit-y {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.96);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-share-transit-x {
+  animation: oriel-share-transit-x 520ms var(--ease-out) forwards;
+}
+
+.animate-share-transit-y {
+  animation: oriel-share-transit-y 520ms var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-share-transit-x,
+  .animate-share-transit-y {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Engraved mechanical Vernier slider (replaces raw browser range chrome) */
 .oriel-vernier-range {
   -webkit-appearance: none;

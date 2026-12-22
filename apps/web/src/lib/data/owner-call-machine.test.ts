@@ -13,7 +13,7 @@ import {
   OwnerCallController,
   type OwnerCallState,
 } from "./owner-call-machine";
-import { resolveKnownV03LoanId, V03_FOUNDER, V03_OPEN_LOANS } from "./v03-proofs";
+import { V03_FOUNDER } from "./v03-proofs";
 
 const MOCK_SESSION: WalletSession = {
   owner: V03_FOUNDER.owner,
@@ -227,13 +227,6 @@ describe("OwnerCallController (LD-15 state machine)", () => {
     deferred.resolve?.(MOCK_PREPARED);
     await pending;
     expect(controller.getState().phase).toBe("idle");
-  });
-
-  it("resolves live v0.3 loan IDs without falling back to fixture loan 1", () => {
-    expect(resolveKnownV03LoanId(V03_OPEN_LOANS.alice.owner)).toBe("2");
-    expect(resolveKnownV03LoanId(V03_OPEN_LOANS.bob.owner)).toBe("3");
-    expect(resolveKnownV03LoanId(V03_FOUNDER.owner)).toBeNull();
-    expect(resolveKnownV03LoanId(null)).toBeNull();
   });
 
   it("formats XLM stroop estimates and normalizes decimal display amounts", () => {

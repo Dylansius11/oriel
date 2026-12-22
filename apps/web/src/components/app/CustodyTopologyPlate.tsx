@@ -11,12 +11,16 @@ export interface CustodyTopologyPlateProps {
   manifest: ArtManifest;
   orielAddress: string;
   pledgedDisplay: string;
-  principalDisplay: string;
+  loanAmountDisplay: string;
+  loanAmountLabel?: string;
   hasOpenLoan: boolean;
   isForeclosed: boolean;
   ltvPercent: number;
+  sharesLoading?: boolean;
   onTestLienRefusal: () => void;
   onSimulateMoveOut: () => void;
+  onMoveInMore?: () => void;
+  walletSharesHint?: string | null;
 }
 
 /**
@@ -27,12 +31,16 @@ export interface CustodyTopologyPlateProps {
 export function CustodyTopologyPlate({
   orielAddress,
   pledgedDisplay,
-  principalDisplay,
+  loanAmountDisplay,
+  loanAmountLabel = "Debt",
   hasOpenLoan,
   isForeclosed,
   ltvPercent,
+  sharesLoading = false,
   onTestLienRefusal,
   onSimulateMoveOut,
+  onMoveInMore,
+  walletSharesHint,
 }: CustodyTopologyPlateProps) {
   const [recoilKey, setRecoilKey] = useState(0);
   const [blockedVisible, setBlockedVisible] = useState(false);
@@ -98,10 +106,21 @@ export function CustodyTopologyPlate({
           </div>
 
           <div className="font-display-num text-[32px] leading-none text-ink">
-            {pledgedDisplay}
+            {sharesLoading ? (
+              <span
+                aria-hidden="true"
+                className="inline-block h-8 w-36 rounded-[var(--r-xs)] bg-paper-2 border border-hairline/70 animate-pulse"
+              />
+            ) : (
+              pledgedDisplay
+            )}
           </div>
           <span className="block font-mono text-[11px] text-muted">
-            {isForeclosed ? "ORSH residual" : "ORSH pledged"}
+            {isForeclosed
+              ? "test ORSH residual"
+              : hasOpenLoan
+                ? "test ORSH pledged"
+                : "test ORSH unpledged"}
           </span>
         </div>
 
@@ -119,7 +138,7 @@ export function CustodyTopologyPlate({
             0
           </div>
           <span className="block font-mono text-[11px] text-muted tabular-nums">
-            Lent {principalDisplay} USDC
+            {loanAmountLabel} {loanAmountDisplay} USDC
           </span>
         </div>
       </div>
@@ -133,17 +152,28 @@ export function CustodyTopologyPlate({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 pt-1 border-t border-hairline">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-hairline">
         <span className="font-mono text-[11px] text-muted">
-          {hasOpenLoan ? "Transfers blocked while lien is active" : "Lien cleared"}
+          {walletSharesHint
+            ? walletSharesHint
+            : hasOpenLoan
+              ? "Transfers blocked while lien is active"
+              : "Lien cleared"}
         </span>
-        <Button
-          variant={hasOpenLoan ? "secondary" : "primary"}
-          size="sm"
-          onClick={handleAction}
-        >
-          {hasOpenLoan ? "Try move out" : "Withdraw shares"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onMoveInMore && (
+            <Button variant="secondary" size="sm" onClick={onMoveInMore}>
+              Move shares in
+            </Button>
+          )}
+          <Button
+            variant={hasOpenLoan ? "secondary" : "primary"}
+            size="sm"
+            onClick={handleAction}
+          >
+            {hasOpenLoan ? "Try move out" : "Withdraw shares"}
+          </Button>
+        </div>
       </div>
     </RegistrationFrame>
   );

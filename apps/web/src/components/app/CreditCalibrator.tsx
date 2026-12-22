@@ -17,7 +17,7 @@ export interface CreditCalibratorProps {
   isOverLimit: boolean;
   snapAlert: boolean;
   orielAccountShort: string;
-  pledgedSharesLabel?: string;
+  pledgedSharesLabel: string;
   onSliderChange: (nextVal: number) => void;
   onApplyMax: () => void;
 }
@@ -39,10 +39,11 @@ export function CreditCalibrator({
   isOverLimit,
   snapAlert,
   orielAccountShort,
-  pledgedSharesLabel = "1,200,000 ORSH",
+  pledgedSharesLabel,
   onSliderChange,
   onApplyMax,
 }: CreditCalibratorProps) {
+  const sliderStep = sliderUpperUsdc >= 500_000 ? 5000 : sliderUpperUsdc >= 50_000 ? 500 : 100;
   const totalColl = Math.max(1, Number(collateralUsd));
   const drawnPct = Math.min(100, (Number(parsedDraw) / totalColl) * 100);
   const feePct = Math.min(100 - drawnPct, (Number(feeAmount) / totalColl) * 100);
@@ -156,7 +157,7 @@ export function CreditCalibrator({
             aria-label="Borrow amount in USDC"
             min={0}
             max={sliderUpperUsdc}
-            step={5000}
+            step={sliderStep}
             value={Math.min(sliderUpperUsdc, Math.max(0, sliderNumeric))}
             onChange={(e) => onSliderChange(Number(e.target.value))}
             className="oriel-vernier-range relative z-10 w-full"

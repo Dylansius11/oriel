@@ -16,6 +16,7 @@ import {
   hydrateFixtureSnapshot,
   type SerializedFixtureSnapshot,
 } from "./snapshot-types";
+import { ORIEL_PREVIEW_ENABLED } from "./wave1-logic";
 
 export type DemoConsoleTab = "story" | "issuer" | "keeper";
 
@@ -24,8 +25,6 @@ export interface AppSessionValue {
   snapshot: HydratedFixtureSnapshot;
   activeBeat: FixtureBeatId;
   setActiveBeat: (beat: FixtureBeatId) => void;
-  liveLoanId: string | null;
-  setLiveLoanId: (loanId: string | null) => void;
   paletteOpen: boolean;
   openPalette: () => void;
   closePalette: () => void;
@@ -51,7 +50,6 @@ export function AppSessionProvider({
   const mode = getConfiguredDataMode();
   const snapshot = useMemo(() => hydrateFixtureSnapshot(initialSnapshot), [initialSnapshot]);
   const [activeBeat, setActiveBeat] = useState<FixtureBeatId>("B04");
-  const [liveLoanId, setLiveLoanId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [consoleTab, setConsoleTab] = useState<DemoConsoleTab>("story");
@@ -71,7 +69,7 @@ export function AppSessionProvider({
     setRecentCommands((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 4));
   }, []);
 
-  // Honor ?console=story|issuer|keeper, ?state=..., and ?loan=<id> without blocking SSR
+  // Honor ?console=story|issuer|keeper and ?state=... without blocking SSR
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const consoleParam = params.get("console") as DemoConsoleTab | null;
@@ -79,15 +77,12 @@ export function AppSessionProvider({
       setConsoleTab(consoleParam);
       setConsoleOpen(true);
     }
-    const stateParam = params.get("state");
-    if (stateParam === "at-risk") setActiveBeat("B06");
-    else if (stateParam === "foreclosable") setActiveBeat("B08");
-    else if (stateParam === "foreclosed") setActiveBeat("B09");
-    else if (stateParam === "empty") setActiveBeat("B02b");
-
-    const loanParam = params.get("loan");
-    if (loanParam && /^[1-9]\d{0,19}$/.test(loanParam)) {
-      setLiveLoanId(loanParam);
+    if (ORIEL_PREVIEW_ENABLED) {
+      const stateParam = params.get("state");
+      if (stateParam === "at-risk") setActiveBeat("B06");
+      else if (stateParam === "foreclosable") setActiveBeat("B08");
+      else if (stateParam === "foreclosed") setActiveBeat("B09");
+      else if (stateParam === "empty") setActiveBeat("B02b");
     }
   }, []);
 
@@ -110,8 +105,6 @@ export function AppSessionProvider({
         snapshot,
         activeBeat,
         setActiveBeat,
-        liveLoanId,
-        setLiveLoanId,
         paletteOpen,
         openPalette,
         closePalette,

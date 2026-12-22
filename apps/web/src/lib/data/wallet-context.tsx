@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useAppSession } from "./app-state";
 import { getTestnetClientAsync } from "./client";
+import { ORIEL_PREVIEW_ENABLED } from "./wave1-logic";
 
 export type ConnectModalState =
   | "idle"
@@ -342,6 +343,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!ORIEL_PREVIEW_ENABLED) return;
     const param = new URLSearchParams(window.location.search).get(
       "connect",
     ) as ConnectModalState | null;

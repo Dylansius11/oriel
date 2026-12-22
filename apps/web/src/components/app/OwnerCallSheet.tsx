@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import {
   formatStroopsXlm,
+  isWalletActionKind,
   type OwnerCallState,
 } from "../../lib/data/owner-call-machine";
 import { V03_FOUNDER, V03_LIEN_CAPTURE, V03_RECEIPTS } from "../../lib/data/v03-proofs";
@@ -115,14 +116,27 @@ export function buildPreviewOwnerCallState(kind: OwnerCallPreviewMode): OwnerCal
   };
 }
 
-function formatSimulationResult(state: Extract<OwnerCallState, { phase: "review"; outcome: "ready" }>): string | null {
+function formatSimulationResult(
+  state: Extract<OwnerCallState, { phase: "review"; outcome: "ready" }>,
+): string | null {
   const { result } = state.prepared;
-  if (result === null) return null;
+  if (result === null) {
+    if (state.descriptor.kind === "add_test_assets") {
+      return "2 classic trustlines (test ORSH + test USDC)";
+    }
+    return null;
+  }
   if (typeof result === "bigint") {
     if (state.descriptor.kind === "open_loan") return `Opens Loan #${result.toString()}`;
+    if (state.descriptor.kind === "pool_deposit") {
+      return `Mints ${formatUnits(result, { maxFractionDigits: 2 })} oLP shares`;
+    }
+    if (state.descriptor.kind === "pool_withdraw") {
+      return `Receives ${formatUnits(result, { maxFractionDigits: 2 })} test USDC`;
+    }
     return `${formatUnits(result, { maxFractionDigits: 2 })} units`;
   }
-  return `Paid ${formatUnits(result.paid, { maxFractionDigits: 2 })} USDC · Remaining ${formatUnits(result.debt_remaining, { maxFractionDigits: 2 })} USDC${result.closed ? " · Lien cleared" : ""}`;
+  return `Paid ${formatUnits(result.paid, { maxFractionDigits: 2 })} test USDC · Remaining ${formatUnits(result.debt_remaining, { maxFractionDigits: 2 })} test USDC${result.closed ? " · Lien cleared" : ""}`;
 }
 
 export interface OwnerCallSheetProps {
@@ -258,6 +272,8 @@ export function OwnerCallSheet({
       : state.phase === "failed"
         ? state.refusal ?? null
         : null;
+
+  const isWalletAction = isWalletActionKind(state.descriptor.kind);
 
   return (
     <div
@@ -487,7 +503,9 @@ export function OwnerCallSheet({
               <div>
                 <span className="font-mono-label text-muted">
                   {state.phase === "building"
-                    ? "SIMULATING OWNER CALL"
+                    ? isWalletAction
+                      ? "PREPARING WALLET TRANSACTION"
+                      : "SIMULATING OWNER CALL"
                     : state.phase === "signing"
                       ? "WALLET SIGNATURE"
                       : state.phase === "submitting"
@@ -562,7 +580,9 @@ export function OwnerCallSheet({
                 <div className="space-y-4">
                   <p className="text-[14px] text-ink-2">{state.descriptor.summary}</p>
                   <div className="border border-hairline bg-paper px-4 py-3 font-mono text-[11.5px] text-muted">
-                    Running read-only simulation on your Oriel account...
+                    {isWalletAction
+                      ? "Preparing and simulating wallet transaction on Stellar Testnet..."
+                      : "Running read-only simulation on your Oriel account..."}
                   </div>
                   <div className="flex justify-end">
                     <Button variant="secondary" size="sm" onClick={onCancel}>
@@ -644,8 +664,14 @@ export function OwnerCallSheet({
               {state.phase === "signing" && (
                 <div className="space-y-4">
                   <p className="text-[14px] text-ink-2">
-                    Approve the <code className="font-mono text-[12.5px] text-ink">owner_call</code>{" "}
-                    transaction in your Stellar wallet.
+                    {isWalletAction ? (
+                      "Approve this transaction in your Stellar wallet."
+                    ) : (
+                      <>
+                        Approve the <code className="font-mono text-[12.5px] text-ink">owner_call</code>{" "}
+                        transaction in your Stellar wallet.
+                      </>
+                    )}
                   </p>
                   <div className="flex items-center justify-between border border-hairline bg-paper px-4 py-3 font-mono text-[11.5px] tabular-nums">
                     <span className="text-muted">Fee estimate</span>
