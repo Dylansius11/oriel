@@ -110,3 +110,17 @@
 [data-app-shell] :is(.text-\[11px\], .text-\[11\.5px\]) {
   font-size: 13px;
 }
+
+/* Cards rise into place once, one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-app-shell] :is([data-hero], [data-rise]) {
+    animation: oriel-rise 0.55s var(--ease-out) backwards;
+  }
+}
+
+@keyframes oriel-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}

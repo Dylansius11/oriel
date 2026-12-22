@@ -228,11 +228,11 @@ export function ProtectSection({
         <div>
           <span className="font-mono-label text-gilt-600">Automatic repayment</span>
           <h2 className="mt-1 font-display text-[clamp(24px,2.4vw,30px)] leading-tight text-ink">
-            Repays from your buffer before foreclosure
+            Repays your loan before shares are taken
           </h2>
         </div>
         <span className="font-mono text-[11px] text-muted">
-          Scoped helper · zero share withdraw authority
+          The helper can only repay. It cannot take shares.
         </span>
       </div>
 

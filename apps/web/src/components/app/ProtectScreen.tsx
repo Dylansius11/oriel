@@ -6,16 +6,11 @@ import { useWallet } from "../../lib/data/wallet-context";
 import { useToast } from "../ui/Toast";
 import { ProtectSection } from "./autopilot/ProtectSection";
 import { FeatureHero } from "./FeatureHero";
-import { HowItWorks } from "./HowItWorks";
 import { OwnerCallSheet } from "./OwnerCallSheet";
 import { GuardianPanel } from "./safeguards/GuardianPanel";
 import { useLoanContext } from "./use-loan-context";
 
-const PROTECT_STEPS = [
-  { title: "Set money aside", body: "You choose a buffer of test dollars that may only be used to repay your loan." },
-  { title: "The price drops", body: "When your loan gets close to the limit, a helper is allowed to step in." },
-  { title: "Loan gets smaller", body: "It repays from your buffer. If the buffer runs out, shares can still be taken." },
-] as const;
+const PROTECT_STEPS = ["Set money aside", "Price drops near your limit", "Loan gets paid down"] as const;
 
 export function ProtectScreen({ manifest }: { manifest: ArtManifest }) {
   const previewParam = usePreviewQueryParam("autopilot");
@@ -29,12 +24,10 @@ export function ProtectScreen({ manifest }: { manifest: ArtManifest }) {
       <FeatureHero
         manifest={manifest}
         art="A18"
-        compact={loan.hasLiveWallet}
-        name="Protect"
         title="Stay safe when prices fall."
-        lead="Your loan can be paid down automatically before your shares are at risk. The helper can never take your shares."
+        lead="Your buffer pays the loan down before your shares are at risk. The helper can never take shares. If the buffer runs out, they can still be taken."
+        steps={PROTECT_STEPS}
       />
-      <HowItWorks steps={PROTECT_STEPS} />
 
       <section
         id="autopilot"

@@ -57,22 +57,8 @@ import {
   OwnerCallSheet,
 } from "./OwnerCallSheet";
 import { FeatureHero } from "./FeatureHero";
-import { HowItWorks } from "./HowItWorks";
 
-const BORROW_STEPS = [
-  {
-    title: "Keep your shares",
-    body: "Your fund shares sit in your own Oriel account. They are not sold.",
-  },
-  {
-    title: "Choose an amount",
-    body: "Pick how many test dollars you need, up to your limit. Check it, then sign.",
-  },
-  {
-    title: "Pay back any time",
-    body: "Repay to unlock your shares. If the price falls too far first, shares can be taken to cover the loan.",
-  },
-] as const;
+const BORROW_STEPS = ["Keep your shares", "Pick an amount", "Pay back any time"] as const;
 
 const FIXTURE_COLLATERAL_SHARES = 12_000_000_000_000n; // 1,200,000 ORSH (fixture mode only)
 const MAX_LTV_BPS = 8500;
@@ -391,9 +377,9 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
         <FeatureHero
           manifest={manifest}
           art="A11"
-          name="Borrow"
           title="Get cash. Keep your shares."
-          lead="Borrow test dollars against your fund shares. You do not have to sell them, and nothing moves until you sign."
+          lead="Borrow test dollars against your fund shares. If the price falls too far before you repay, shares can be taken to cover the loan."
+          steps={BORROW_STEPS}
           actions={
             <>
               <Button variant="inverted" size="md" onClick={openModal}>
@@ -428,7 +414,6 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
           />
         )}
 
-        <HowItWorks steps={BORROW_STEPS} />
       </div>
     );
   }
@@ -438,8 +423,6 @@ export function BorrowForm({ manifest }: BorrowFormProps) {
       <FeatureHero
         manifest={manifest}
         art="A11"
-        compact
-        name="Borrow"
         title="Get cash. Keep your shares."
         lead={
           liveDataLoading ? (

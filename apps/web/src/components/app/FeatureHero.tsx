@@ -15,97 +15,125 @@ export interface FeatureHeroProps {
   layout?: "object" | "scene";
   /** Where the cut-out sits. "edge" is for art cropped on its right side, such as the hands. */
   anchor?: "center" | "edge";
-  name: string;
   title: ReactNode;
   lead: ReactNode;
   actions?: ReactNode;
   stats?: ReadonlyArray<FeatureHeroStat>;
-  /** Shorter panel for a screen whose controls should stay above the fold. */
-  compact?: boolean;
+  /** "How it works" in a few words each, numbered along the foot of the panel. */
+  steps?: ReadonlyArray<string>;
 }
 
-/** The one opening panel of every app page: what this place does, in plain words, with its painting. */
+/**
+ * The one opening panel of every app page. Deliberately short, so the page's
+ * controls are already on screen below it.
+ */
 export function FeatureHero({
   manifest,
   art,
   layout = "object",
   anchor = "center",
-  name,
   title,
   lead,
   actions,
   stats,
-  compact = false,
+  steps,
 }: FeatureHeroProps) {
+  const scene = layout === "scene";
+
   return (
-    <section
-      data-surface="basalt"
-      data-hero=""
-      className="relative isolate overflow-hidden bg-basalt text-bone"
-    >
-      {layout === "scene" ? (
-        <div aria-hidden="true" className="absolute inset-0 -z-10">
-          <Art id={art} manifest={manifest} alt="" fill priority sizes="(min-width: 768px) 80vw, 100vw" />
-          <div className="absolute inset-0 bg-gradient-to-t from-basalt via-basalt/85 to-basalt/35 md:bg-gradient-to-r md:from-basalt md:via-basalt/80 md:to-transparent" />
-        </div>
-      ) : (
-        <>
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-[radial-gradient(60%_90%_at_82%_45%,color-mix(in_srgb,var(--gilt-200)_26%,transparent),transparent_70%)]"
-          />
-          <div
-            aria-hidden="true"
-            className={cn(
-              "relative mx-auto mt-6 h-40 w-56 md:absolute md:inset-y-6 md:mx-0 md:mt-0 md:h-auto md:w-[36%]",
-              anchor === "edge" ? "mr-0 md:right-0" : "md:right-8",
-            )}
-          >
+    <section data-surface="basalt" data-hero="" className="relative isolate overflow-hidden bg-basalt text-bone">
+      <div aria-hidden="true" className="absolute inset-0 -z-10">
+        {scene ? (
+          <>
             <Art
               id={art}
               manifest={manifest}
               alt=""
               fill
               priority
-              sizes="(min-width: 768px) 36vw, 224px"
-              imageClassName={cn(
-                "object-contain drop-shadow-[0_24px_30px_rgba(0,0,0,0.45)]",
-                anchor === "edge" && "object-right",
-              )}
+              sizes="(min-width: 768px) 80vw, 100vw"
+              imageClassName="object-cover object-[50%_62%]"
             />
-          </div>
-        </>
+            <div className="absolute inset-0 bg-gradient-to-r from-basalt from-30% via-basalt/80 to-basalt/10" />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-[radial-gradient(45%_110%_at_86%_40%,color-mix(in_srgb,var(--gilt-200)_24%,transparent),transparent_70%)]" />
+        )}
+      </div>
+
+      {!scene && (
+        <div
+          aria-hidden="true"
+          className={cn(
+            "absolute top-3 size-20 md:inset-y-4 md:h-auto md:w-[230px]",
+            anchor === "edge" ? "right-0" : "right-3 md:right-8",
+          )}
+        >
+          <Art
+            id={art}
+            manifest={manifest}
+            alt=""
+            fill
+            priority
+            sizes="(min-width: 768px) 230px, 96px"
+            imageClassName={cn(
+              "object-contain drop-shadow-[0_16px_20px_rgba(0,0,0,0.45)]",
+              anchor === "edge" && "object-right",
+            )}
+          />
+        </div>
       )}
 
-      <div
-        className={cn(
-          "flex flex-col gap-6 px-6 py-8 sm:px-10 md:justify-center md:pr-0",
-          compact ? "md:py-8" : "md:min-h-[320px] md:py-11",
-          layout === "scene" ? "pt-36 md:max-w-[58%] md:pt-11" : "md:max-w-[62%]",
-        )}
-      >
-        <div className="space-y-3">
-          <p className="flex items-center gap-2.5 text-[13px] font-medium text-gilt-200">
-            <span aria-hidden="true" className="h-px w-7 bg-gilt-200/70" />
-            {name}
-          </p>
-          <h1 className="font-display text-balance text-[clamp(34px,3.8vw,54px)] leading-[1.02] text-bone">
+      <div className={cn("flex flex-col gap-4 px-5 py-5 sm:px-8 md:py-6", !scene && "md:pr-[280px]")}>
+        <div className="space-y-2">
+          <h1
+            className={cn(
+              "font-display text-balance text-[clamp(27px,2.7vw,38px)] leading-[1.05] text-bone",
+              !scene && "flex min-h-[72px] items-center pr-20 md:block md:min-h-0 md:pr-0",
+            )}
+          >
             {title}
           </h1>
-          <p className="max-w-[52ch] text-[15.5px] leading-relaxed text-bone-muted">{lead}</p>
+          <p className={cn("text-[14.5px] leading-relaxed text-bone-muted", scene ? "max-w-[48ch]" : "max-w-[68ch]")}>
+            {lead}
+          </p>
         </div>
 
-        {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+        {(actions || stats) && (
+          <div className="flex flex-wrap items-center gap-x-9 gap-y-3">
+            {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+            {stats && (
+              <dl
+                className={cn(
+                  "w-full grid-cols-2 gap-x-7 gap-y-3 sm:flex sm:w-auto sm:flex-wrap",
+                  actions ? "hidden" : "grid",
+                )}
+              >
+                {stats.map((stat) => (
+                  <div key={stat.label}>
+                    <dt className="text-[12px] text-bone-muted">{stat.label}</dt>
+                    <dd className="font-display-num mt-0.5 text-[22px] leading-tight text-bone">{stat.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )}
 
-        {stats && (
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-bone/12 pt-5 sm:flex sm:flex-wrap">
-            {stats.map((stat) => (
-              <div key={stat.label}>
-                <dt className="text-[12.5px] text-bone-muted">{stat.label}</dt>
-                <dd className="font-display-num mt-1 text-[26px] leading-none text-bone">{stat.value}</dd>
-              </div>
+        {steps && (
+          <ol aria-label="How it works" className="grid grid-cols-3 gap-3 border-t border-bone/12 pt-3 md:flex md:gap-8">
+            {steps.map((step, index) => (
+              <li key={step} className="flex flex-col items-start gap-1.5 md:flex-row md:items-center md:gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="font-display-num flex size-6 shrink-0 items-center justify-center rounded-full border border-gilt-200/45 text-[13px] leading-none text-gilt-200"
+                >
+                  {index + 1}
+                </span>
+                <span className="text-[12.5px] leading-snug text-bone md:text-[13.5px]">{step}</span>
+              </li>
             ))}
-          </dl>
+          </ol>
         )}
       </div>
     </section>

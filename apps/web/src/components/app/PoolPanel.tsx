@@ -38,13 +38,8 @@ import {
   OwnerCallSheet,
 } from "./OwnerCallSheet";
 import { FeatureHero } from "./FeatureHero";
-import { HowItWorks } from "./HowItWorks";
 
-const EARN_STEPS = [
-  { title: "Put dollars in", body: "Deposit test USDC into the lending pool and sign in your wallet." },
-  { title: "Borrowers pay interest", body: "People who borrow from the pool pay interest. Your share of it adds up." },
-  { title: "Take it out", body: "Withdraw when the pool has free cash. Cash that is lent out has to come back first." },
-] as const;
+const EARN_STEPS = ["Put dollars in", "Borrowers pay interest", "Take it out when cash is free"] as const;
 
 type PoolAction = "deposit" | "withdraw";
 
@@ -285,10 +280,9 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
       <FeatureHero
         manifest={manifest}
         art="A13"
-        compact={hasLiveWallet}
-        name="Earn"
         title="Lend spare dollars. Earn interest."
         lead="Borrowers pay interest into the pool and lenders share it. The rate moves with demand, so it is not a promise."
+        steps={EARN_STEPS}
         stats={[
           {
             label: "You could earn a year",
@@ -324,8 +318,6 @@ export function PoolPanel({ manifest }: PoolPanelProps) {
           },
         ]}
       />
-
-      <HowItWorks steps={EARN_STEPS} />
 
       {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">

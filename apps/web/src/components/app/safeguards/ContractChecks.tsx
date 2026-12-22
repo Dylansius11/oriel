@@ -12,17 +12,12 @@ import {
 } from "../../../lib/data/safeguards/client";
 import type { ClawbackClock, TouchstoneStatus } from "../../../lib/data/safeguards/types";
 import { FeatureHero } from "../FeatureHero";
-import { HowItWorks } from "../HowItWorks";
 import { ClawbackClockSection } from "./ClawbackClockSection";
 import { OtherProofsList } from "./OtherProofsList";
 import { DEV_PREVIEW_NOW, resolveDevShotOverride } from "./shot-overrides";
 import { TouchstoneInstrument } from "./TouchstoneInstrument";
 
-const PROOF_STEPS = [
-  { title: "Pick a rule", body: "Price checks, issuer freezes and limits are each written into a contract." },
-  { title: "Try to break it", body: "Push a bad price or an early payment and read what the contract answers." },
-  { title: "Open the receipt", body: "Every recorded result links to the transaction anyone can read on Stellar." },
-] as const;
+const PROOF_STEPS = ["Pick a rule", "Try to break it", "Open the receipt"] as const;
 
 /** The "try to cheat" half of Proof: live contract checks and recorded receipts. */
 export function ContractChecks({ manifest }: { manifest: ArtManifest }) {
@@ -54,11 +49,10 @@ export function ContractChecks({ manifest }: { manifest: ArtManifest }) {
       <FeatureHero
         manifest={manifest}
         art="A12"
-        name="Proof"
         title="Do not trust us. Check."
         lead="Every rule lives in a contract on the Stellar test network. Try to cheat one, watch it say no, then open the receipt."
+        steps={PROOF_STEPS}
       />
-      <HowItWorks steps={PROOF_STEPS} />
 
       <TouchstoneInstrument
         key={shotParam ?? "live"}

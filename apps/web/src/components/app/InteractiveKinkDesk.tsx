@@ -139,9 +139,9 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <span className="font-mono-label text-muted">Utilization</span>
+            <span className="font-mono-label text-muted">Lending pool</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
-              Pool liquidity
+              Where the money is
             </h2>
           </div>
           <span className="font-mono text-[12px] font-medium text-ink tabular-nums">
@@ -217,9 +217,9 @@ export function InteractiveKinkDesk({
       <RegistrationFrame surface="vellum" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <span className="font-mono-label text-muted">Rate model</span>
+            <span className="font-mono-label text-muted">Interest rate</span>
             <h2 className="mt-1 font-display text-[22px] leading-tight text-ink">
-              {kinkPct}% kink curve
+              The rate rises when cash runs low
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] tabular-nums">

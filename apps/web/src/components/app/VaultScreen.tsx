@@ -302,9 +302,12 @@ export function VaultScreen({ manifest }: VaultScreenProps) {
           manifest={manifest}
           art="A17"
           layout="scene"
-          name="Vault"
           title="Your money stays yours."
-          lead="Keep your fund shares in your own account and still get cash when you need it. Test money only, on Stellar testnet."
+          lead="Get cash from your fund shares without giving them up. Test money only, on Stellar testnet."
+          stats={[
+            { label: "Share price today", value: nav ? `$${formatNav(nav.price)}` : "..." },
+            { label: "Cash ready to lend", value: pool ? formatUsdc(pool.availableCash, 0) : "..." },
+          ]}
           actions={
             <>
               <Button variant="inverted" size="md" onClick={openModal}>

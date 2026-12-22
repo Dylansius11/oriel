@@ -127,10 +127,10 @@ export function RouteSectionView({
           className="border-t-0"
         />
 
-        <div className="flex flex-col justify-between gap-4 border-b border-hairline p-4 sm:p-7 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-3 border-b border-hairline px-4 py-4 sm:px-7 lg:flex-row lg:items-center">
           <div className="max-w-[64ch] space-y-1.5">
             <span className="font-mono-label text-muted">Your Route</span>
-            <h2 id="route-heading" className="font-display text-[clamp(26px,2.8vw,34px)] leading-[1.06] text-ink">
+            <h2 id="route-heading" className="font-display text-[24px] leading-tight text-ink">
               Where your money goes
             </h2>
           </div>
@@ -157,7 +157,7 @@ export function RouteSectionView({
           </div>
         </div>
 
-        <div className="space-y-5 p-4 sm:p-7">
+        <div className="space-y-4 p-4 sm:px-7 sm:py-5">
           <RouteFlowDiagram
             metrics={metrics}
             status={status}

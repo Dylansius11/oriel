@@ -10,11 +10,10 @@ import { useAppSession } from "../../lib/data/app-state";
 import { DATA_PROVENANCE } from "../../lib/data/client";
 import {
   useOrielNav,
-  useOrielPool,
   useOrielPosition,
 } from "../../lib/data/hooks";
 import { useWallet } from "../../lib/data/wallet-context";
-import { formatBps, formatNav } from "../../lib/format";
+import { formatNav } from "../../lib/format";
 import { AccountCapsule } from "../app/AccountCapsule";
 import { Logo } from "../brand/Logo";
 import { Tooltip } from "../ui/Tooltip";
@@ -157,8 +156,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
   } = useAppSession();
   const { session, isFixtureSession, modalOpen } = useWallet();
   const { data: navData, isLoading: navLoading } = useOrielNav(activeBeat);
-  const { data: poolData, isLoading: poolLoading } = useOrielPool(activeBeat);
-  const { data: posData, isLoading: posLoading } = useOrielPosition(activeBeat);
+  const { data: posData } = useOrielPosition(activeBeat);
   const isLiveMode = mode === "testnet";
   const hasLiveWallet = isLiveMode && Boolean(session) && !isFixtureSession;
 
@@ -224,13 +222,6 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
   const navPrice = navData?.price ?? (isLiveMode ? null : 10_000_000n);
   const navText =
     navPrice !== null ? `$${formatNav(navPrice)}` : navLoading ? "..." : "--";
-  const aprText = poolData
-    ? formatBps(poolData.aprBps)
-    : isLiveMode
-      ? poolLoading
-        ? "..."
-        : undefined
-      : "5.00%";
 
   const isForeclosed =
     posData?.closeReason === "Foreclosed" ||
@@ -250,27 +241,6 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         : ltvNum >= 87
           ? "bg-ochre-text"
           : "bg-ok";
-
-  const vaultReadout = isLiveMode
-    ? !hasLiveWallet
-      ? undefined
-      : posLoading
-        ? "..."
-        : isForeclosed
-          ? "Settled"
-          : hasOpenLoan
-            ? `${ltvNum.toFixed(1)}%`
-            : "0%"
-    : isForeclosed
-      ? "Settled"
-      : hasOpenLoan
-        ? `${ltvNum.toFixed(1)}%`
-        : "0%";
-
-  const railReadouts: Partial<Record<AppDestination["id"], string>> = {
-    vault: vaultReadout,
-    earn: aprText,
-  };
 
   return (
     <div
@@ -338,7 +308,6 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
           <nav aria-label="Primary navigation" className="flex flex-col gap-0.5 px-2">
             {APP_DESTINATIONS.map((dest, idx) => {
               const isActive = idx === activeIdx;
-              const readout = railReadouts[dest.id];
               const Glyph = dest.Glyph;
               const startsGroup = APP_DESTINATIONS[idx - 1]?.group !== dest.group;
 
@@ -348,39 +317,27 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                   aria-current={isActive ? "page" : undefined}
                   aria-label={collapsed ? `${dest.label} (${dest.shortcut})` : undefined}
                   className={cn(
-                    "group flex h-[52px] w-full items-center rounded-[var(--r-sm)] transition-[background-color,color,box-shadow] duration-[var(--d-fast)] ease-[var(--ease-out)]",
-                    collapsed ? "justify-center px-0" : "justify-between gap-3 px-3",
+                    "group relative flex h-[50px] w-full items-center rounded-[var(--r-sm)] transition-[background-color,color] duration-[var(--d-fast)] ease-[var(--ease-out)]",
+                    "before:absolute before:left-0 before:top-1/2 before:h-7 before:w-[3px] before:-translate-y-1/2 before:rounded-r-full before:transition-colors",
+                    collapsed ? "justify-center px-0" : "gap-3 px-3.5",
                     isActive
-                      ? "bg-basalt text-bone shadow-[0_14px_24px_-16px_rgba(20,14,4,0.7)]"
-                      : "text-ink-2 hover:bg-paper hover:text-ink",
+                      ? "bg-paper-2/70 text-ink before:bg-gilt-600"
+                      : "text-ink-2 before:bg-transparent hover:bg-paper hover:text-ink",
                   )}
                 >
-                  <span
+                  <Glyph
+                    active={isActive}
                     className={cn(
-                      "inline-flex items-center min-w-0",
-                      collapsed ? "justify-center" : "gap-3",
+                      "shrink-0 transition-colors duration-[var(--d-press)]",
+                      isActive ? "text-ink" : "text-muted group-hover:text-ink",
                     )}
-                  >
-                    <Glyph
-                      active={isActive}
-                      className={cn(
-                        "transition-colors duration-[var(--d-press)]",
-                        isActive ? "text-gilt-200" : "text-muted group-hover:text-ink",
-                      )}
-                    />
-                    {!collapsed && (
-                      <span className="flex min-w-0 flex-col gap-1">
-                        <span className="truncate text-[15px] font-semibold leading-none">{dest.label}</span>
-                        <span className={cn("truncate text-[12px] leading-none", isActive ? "text-bone-muted" : "text-muted")}>
-                          {dest.hint}
-                        </span>
+                  />
+                  {!collapsed && (
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className={cn("truncate text-[15px] leading-none", isActive ? "font-semibold" : "font-medium")}>
+                        {dest.label}
                       </span>
-                    )}
-                  </span>
-
-                  {!collapsed && readout && (
-                    <span className={cn("shrink-0 text-[12.5px] tabular-nums", isActive ? "text-bone-muted" : "text-muted")}>
-                      {readout}
+                      <span className="truncate text-[12px] leading-none text-muted">{dest.hint}</span>
                     </span>
                   )}
                 </Link>
@@ -581,7 +538,7 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
         {/* WORKSPACE CANVAS */}
         <main
           id="vault-main"
-          className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 md:pb-12"
+          className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 md:pt-5 md:pb-12"
         >
           {children}
         </main>
@@ -603,16 +560,18 @@ export function AppFrame({ manifest, children }: AppFrameProps) {
                 href={dest.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex min-w-0 flex-col items-center justify-center gap-1 text-[11.5px] transition-colors duration-[var(--d-press)]",
+                  "relative flex min-w-0 flex-col items-center justify-center gap-1 text-[11.5px] transition-colors duration-[var(--d-press)]",
                   isActive ? "text-ink font-semibold" : "text-muted",
                 )}
               >
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    "inline-flex h-7 w-12 items-center justify-center rounded-full",
-                    isActive && "bg-basalt text-gilt-200",
+                    "absolute inset-x-6 top-0 h-[2px] rounded-b-full",
+                    isActive ? "bg-gilt-600" : "bg-transparent",
                   )}
-                >
+                />
+                <span className="inline-flex h-6 items-center justify-center">
                   <Glyph active={isActive} />
                 </span>
                 <span className="max-w-full truncate leading-none">{dest.label}</span>
