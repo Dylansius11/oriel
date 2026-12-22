@@ -192,7 +192,7 @@ Build every state (empty, loading, error, success) and check 375, 768 and 1440 p
 | [ ] | LD-42 | Agent tools as one MCP server reached by URL; prepares transactions, never holds a key. **Later, by Dylan 2026-12-22** | F15 | LD-30 |
 | [ ] | LD-43 | Guardian on the Safeguards screen (set, queue, cancel) and free surplus display. The screen states that a Guardian can be removed while no loan or queue exists | F16, F14 | LB-33, LB-34 |
 | [ ] | LD-44 | Safeguards screen: Touchstone price check against the live contract, Clawback Clock, Guardian, other Tier 2 receipts | F16, F19, F20 | LB-40, LB-42 |
-| [ ] | LD-45 | Route demo: payee limits, refusal, auto-repay sweep on the one deployed Route | F17 | LB-43 |
+| [ ] | LD-45 | Route on the Safeguards screen: every wallet creates its own Route, links its loan with a share, allows payees with a total limit and end date, pays, sees refusals, and pays the loan from new USDC. SDK done and proven live; screen in progress | F17 | LB-43 |
 
 The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into real venues (Blend, DeFindex) is roadmap only: their testnet USDC is a different token from ours.
 
@@ -203,7 +203,7 @@ The sealed-bid Auction (F21) UI is on hold until Dylan confirms. Routing into re
 | [x] | W1 | Live balances and loan discovery, full repay, Move in with test funds, Earn deposit and withdraw, borrow more | Sol, agy | An empty wallet can move in, borrow, refresh, repay in full, move out and lend |
 | [ ] | W2 | LD-40 | Sol, agy, Bagas (bot) | One unattended rescue and one unattended strategy move landed on testnet |
 | [ ] | W3 | LD-44, LD-43. Screen, SDK and server route are built; the live price check waits for Bagas (OpenSpec task 4.1: pool ids and signer key) | Sol, agy, Bagas (key, state) | A manipulated price is refused by the contract live on screen |
-| [ ] | W4 | LD-45 | Sol, agy, Bagas (state) | A payment, a refusal and a sweep are visible |
+| [ ] | W4 | LD-45. No demo state from Bagas is needed: each wallet deploys its own Route | Sol, agy, Sonnet | A payment, a refusal and a sweep are visible |
 | [ ] | W5 | Manifest promotion, full wallet test, hosting, README, video, public repo, submission | Dylan, lead | Submitted on DoraHacks |
 
 Feature freeze is 2026-12-27. If time runs short, cut in this order: LD-42, W4, the Earn router part of LD-40. W1 and the submission are never cut.
@@ -226,6 +226,20 @@ Feature freeze is 2026-12-27. If time runs short, cut in this order: LD-42, W4, 
 | Earn withdraw | 6379715 | `3f46e57b82a037568de778764c96c9fb423f7c2b8b2e48ea9c887eeae32c5527` |
 
 Not covered by this run: signing from a browser wallet for these new steps, and Borrow more. Both belong to Dylan's full wallet test in W5.
+
+**W4 proof [V 2026-12-22].** A second throwaway wallet used only the SDK builders to create its own Route `CBPFI6WLSFMXZLYILELG3ZWPRHYCDSZOHLVNJX2DR2MBXLSJB4GVLYCU` and link loan #8 with a 50% share. All 17 transactions of the run are confirmed on Horizon. The loan was repaid in full afterwards and the shares returned to the wallet.
+
+| Step | Result | Ledger | Transaction |
+| --- | --- | --- | --- |
+| Create the Route | address as computed before signing | 6380081 | `fe790c2cdac3bf552c0ef05aa6a9630552324e98ddb258e4276ddf426e0073f2` |
+| Link the loan, 50% | stored | 6380083 | `c834dfd1a2479cfd963b6ce01a4a8fa84c06a2e7a8175fa8cddf174c116dad75` |
+| Allow a payee, total limit 5 | stored | 6380086 | `add3c53fb194333ddf22096a198331ee3a7573ade3943b0a9b8e93374cbff399` |
+| 10 test USDC in | Route holds 10 | 6380088 | `4e755f6488618ec72259f0388f151bfb2b60f04b5b1942de43e4e90085f154a8` |
+| Sweep to the loan | 5 repaid, debt 100.25 to 95.25 | 6380091 | `6fac17a21d76a8dffe2b9e16e05d435c62b4aedbf0f3891576e5a24fc9b11845` |
+| Pay the payee 2 | landed | 6380094 | `3aef9094ec8ca72bed0f040be3aceb94dea3a64b7e25473270c185ca387538d4` |
+| Pay 4 more | refused, `CapExceeded` #803, free simulation | 6380095 | none |
+| Pay an unlisted address | refused, `PayeeNotAllowed` #801, free simulation | 6380095 | none |
+| Take the rest back | own wallet allowed, then paid 3 | 6380101 | `6fca975c44bb630da02979088b8cdc94968f5da6cad989295abdca9594431add` |
 
 ## Shared tasks
 
