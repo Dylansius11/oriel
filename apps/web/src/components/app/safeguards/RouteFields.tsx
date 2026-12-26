@@ -18,7 +18,7 @@ export const INPUT_CLASS =
 /** Selectable chip with a 44px target. */
 export function chipClass(selected: boolean): string {
   return cn(
-    "min-h-11 min-w-11 border px-3 font-mono text-[11px] tabular-nums transition-colors cursor-pointer",
+    "min-h-11 min-w-11 rounded-full border px-3 font-mono text-[11px] tabular-nums transition-colors cursor-pointer",
     selected
       ? "border-ink bg-ink text-bone"
       : "border-hairline bg-paper text-ink-2 hover:border-ink hover:text-ink",

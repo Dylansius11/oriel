@@ -346,7 +346,7 @@ export function TouchstoneInstrument({
                 {isLive ? (
                   <fieldset className="m-0 p-0 border-0 min-w-0">
                     <legend className="sr-only">Choose market pool depth</legend>
-                    <div className="grid grid-cols-2 border border-hairline divide-x divide-hairline bg-paper">
+                    <div className="grid grid-cols-2 overflow-hidden border border-hairline divide-x divide-hairline bg-paper [&>button]:-outline-offset-4">
                       {pools.map((pool) => {
                         const selected = activePool?.id === pool.id;
                         const label = pool.label === "deep" ? "Deep pool" : "Thin pool";
