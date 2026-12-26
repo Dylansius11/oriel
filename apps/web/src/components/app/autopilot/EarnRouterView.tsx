@@ -329,7 +329,7 @@ export function EarnRouterView({
                 <span className="block font-mono-label text-muted">Risk choice</span>
                 <fieldset className="m-0 p-0 border-0 min-w-0">
                   <legend className="sr-only">Choose Earn strategy risk tier</legend>
-                  <div className="grid grid-cols-2 border border-hairline divide-x divide-hairline bg-paper">
+                  <div className="grid grid-cols-2 overflow-hidden border border-hairline divide-x divide-hairline bg-paper [&>button]:-outline-offset-4">
                     {(
                       [
                         {
@@ -407,7 +407,7 @@ export function EarnRouterView({
                           setUserEditedLimit(true);
                         }}
                         className={cn(
-                          "min-h-11 border px-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] tabular-nums transition-colors cursor-pointer",
+                          "min-h-11 rounded-full border px-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] tabular-nums transition-colors cursor-pointer",
                           limitInput.replaceAll(",", "").trim() === preset
                             ? "border-ink bg-ink text-bone"
                             : "border-hairline bg-vellum text-ink-2 hover:border-ink hover:text-ink",

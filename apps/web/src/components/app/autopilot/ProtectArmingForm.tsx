@@ -53,6 +53,56 @@ export interface ProtectArmingFormProps {
 
 const WARNING_OPTIONS = [8700, 8800, 8900] as const;
 
+/** Avoids `border-hairline`: app-surfaces.css turns that border transparent inside a card. */
+function LimitField({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+  invalid = false,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-[13px] font-semibold text-ink">
+        {label}
+      </label>
+      <div
+        className={cn(
+          "flex min-h-14 items-center gap-2 rounded-[var(--r-sm)] border bg-vellum px-4 transition-[border-color,box-shadow] focus-within:ring-1",
+          invalid
+            ? "border-oxblood focus-within:ring-oxblood"
+            : "border-ink/30 hover:border-ink/55 focus-within:border-ink focus-within:ring-ink",
+        )}
+      >
+        <span className="font-display-num text-[22px] text-muted" aria-hidden="true">
+          $
+        </span>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={invalid}
+          aria-describedby={`${id}-hint`}
+          className="w-full min-w-0 self-stretch bg-transparent font-mono text-[20px] font-medium text-ink tabular-nums focus:outline-none"
+        />
+      </div>
+      <p id={`${id}-hint`} className="text-[12.5px] leading-snug text-muted">
+        {hint}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Protect Arming & Status Ledger:
  * - No loan, enough USDC: form + "Arm Protect" (1 signature)
@@ -190,79 +240,29 @@ export function ProtectArmingForm({
 
       {/* 3 Numeric Limit Inputs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="protect-buffer-input"
-            className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-          >
-            Buffer (test USDC)
-          </label>
-          <div
-            className={cn(
-              "flex items-center gap-1.5 rounded-[var(--r-xs)] border bg-paper px-3 py-2 transition-colors",
-              !validation.canSubmit && validation.reason === "insufficient-usdc"
-                ? "border-oxblood"
-                : "border-hairline focus-within:border-ink",
-            )}
-          >
-            <span className="font-display-num text-[20px] text-muted">$</span>
-            <input
-              id="protect-buffer-input"
-              type="text"
-              inputMode="decimal"
-              value={bufferInput}
-              onChange={(e) => onChangeBufferInput(e.target.value)}
-              className="w-full min-w-0 bg-transparent font-mono text-[16px] font-medium text-ink tabular-nums focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="protect-per-call-input"
-            className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-          >
-            Limit per rescue
-          </label>
-          <div className="flex items-center gap-1.5 rounded-[var(--r-xs)] border border-hairline bg-paper px-3 py-2 focus-within:border-ink transition-colors">
-            <span className="font-display-num text-[20px] text-muted">$</span>
-            <input
-              id="protect-per-call-input"
-              type="text"
-              inputMode="decimal"
-              value={perCallInput}
-              onChange={(e) => onChangePerCallInput(e.target.value)}
-              className="w-full min-w-0 bg-transparent font-mono text-[16px] font-medium text-ink tabular-nums focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="protect-daily-cap-input"
-            className="block font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-          >
-            Limit per day
-          </label>
-          <div
-            className={cn(
-              "flex items-center gap-1.5 rounded-[var(--r-xs)] border bg-paper px-3 py-2 transition-colors",
-              !validation.canSubmit && validation.reason === "daily-below-per-call"
-                ? "border-oxblood"
-                : "border-hairline focus-within:border-ink",
-            )}
-          >
-            <span className="font-display-num text-[20px] text-muted">$</span>
-            <input
-              id="protect-daily-cap-input"
-              type="text"
-              inputMode="decimal"
-              value={dailyCapInput}
-              onChange={(e) => onChangeDailyCapInput(e.target.value)}
-              className="w-full min-w-0 bg-transparent font-mono text-[16px] font-medium text-ink tabular-nums focus:outline-none"
-            />
-          </div>
-        </div>
+        <LimitField
+          id="protect-buffer-input"
+          label="Buffer (test USDC)"
+          hint="Stays reserved in your account"
+          value={bufferInput}
+          onChange={onChangeBufferInput}
+          invalid={!validation.canSubmit && validation.reason === "insufficient-usdc"}
+        />
+        <LimitField
+          id="protect-per-call-input"
+          label="Limit per rescue"
+          hint="Most one rescue can repay"
+          value={perCallInput}
+          onChange={onChangePerCallInput}
+        />
+        <LimitField
+          id="protect-daily-cap-input"
+          label="Limit per day"
+          hint="Most all rescues can repay in a day"
+          value={dailyCapInput}
+          onChange={onChangeDailyCapInput}
+          invalid={!validation.canSubmit && validation.reason === "daily-below-per-call"}
+        />
       </div>
 
       {/* Warning LTV Selector + Helper Disclosure */}

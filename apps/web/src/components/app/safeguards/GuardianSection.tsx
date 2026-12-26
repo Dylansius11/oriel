@@ -656,7 +656,7 @@ export function GuardianSection({
                             type="button"
                             onClick={() => setThresholdInput(preset)}
                             className={cn(
-                              "min-h-11 border px-3 font-mono text-[11px] uppercase tracking-[0.06em] tabular-nums transition-colors cursor-pointer",
+                              "min-h-11 rounded-full border px-3 font-mono text-[11px] uppercase tracking-[0.06em] tabular-nums transition-colors cursor-pointer",
                               thresholdInput.replaceAll(",", "").trim() === preset
                                 ? "border-ink bg-ink text-bone"
                                 : "border-hairline bg-vellum text-ink-2 hover:border-ink hover:text-ink",
@@ -679,7 +679,7 @@ export function GuardianSection({
                     <span className="block font-mono-label text-muted">Waiting period</span>
                     <fieldset className="m-0 p-0 border-0 min-w-0">
                       <legend className="sr-only">Guardian waiting period</legend>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline bg-paper">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 overflow-hidden border border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline bg-paper [&>button]:-outline-offset-4">
                         {DELAY_OPTIONS.map((opt) => {
                           const selected = delaySeconds === opt.seconds;
                           return (
