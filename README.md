@@ -4,19 +4,19 @@
 
 **Oriel is the self-custody finance protocol for tokenized fund shares: every asset stays yours.**
 
-Borrow, protect, earn, pay and guard, all from one account that you own. *Your shares stay. Your capital moves.*
+Need cash from your fund? Today you sell your shares, or hand them to an exchange. With Oriel they stay in your own account and still work for you. *Your shares stay. Your capital moves.*
 
 [**Open the app**](https://oriel-protocol.vercel.app) · [**Break a rule yourself**](https://oriel-protocol.vercel.app/app/proof) (no wallet needed) · [**See the proof**](#proof) · [**Read the code**](contracts/)
 
 [![Web CI](https://github.com/Dylansius11/oriel/actions/workflows/web-ci.yml/badge.svg)](https://github.com/Dylansius11/oriel/actions/workflows/web-ci.yml) [![Contracts CI](https://github.com/Dylansius11/oriel/actions/workflows/contracts-ci.yml/badge.svg)](https://github.com/Dylansius11/oriel/actions/workflows/contracts-ci.yml) ![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar%20testnet-14110d) [![License: MIT](https://img.shields.io/badge/license-MIT-c09a45)](LICENSE)
 
-| | |
-| --- | --- |
-| **The problem** | To borrow against a tokenized fund today, you hand your shares to an exchange or a custodian. |
-| **What Oriel does** | The shares stay in your own on-chain account. The account itself locks them while you borrow, and refuses every move, even one signed by you. |
-| **The proof** | We signed a transfer of our own pledged shares. [The chain recorded the refusal](https://stellar.expert/explorer/testnet/tx/2fc56e7823758429fc690ebea390ffda29a467242858c0ef121a6784cd6f559c). |
+| [Borrow](#borrow) | [Protect](#protect-the-anti-liquidation-bot) | [Earn](#earn) | [Pay](#pay) | [Guard](#guard) |
+| --- | --- | --- | --- | --- |
+| Cash against your shares, up to 85% of their value, in one signature | A bot repays part of the loan when the price drops. It can never take your shares | Lend spare dollars and earn the interest borrowers pay | Set who, how much and until when. The contract enforces it | A post-quantum key can cancel large payments. Old prices stop new loans |
 
-Everything here runs on Stellar testnet with test money.
+**Why it works:** your account is a smart contract. While you borrow, it locks the pledged shares in place, so the lender is covered without ever holding them. If the price falls too far, just enough shares are sold to cover the loan.
+
+Live on Stellar testnet with test money.
 
 ## Contents
 
